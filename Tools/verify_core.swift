@@ -32,7 +32,7 @@ struct VerifyCore {
         }
         print("[PASS] Grammar Masterclass Encyclopedia verified: \(grammarCats.count) modules, \(topicCount) chapters.")
 
-        // 3. Verify 2007–2025 Full 19-Year Kaoyan English I Bank (171 sections, 988 questions) + 15 CET-4/6 & IELTS Papers = 186 Papers
+        // 3. Verify 2007–2025 Kaoyan I (171 sections / 988 Qs) + 2010–2025 Kaoyan II (144 sections / 768 Qs) + 15 CET-4/6 & IELTS = 330 Papers
         let skip: Set<String> = ["vocab_catalog.json", "grammar_compendium.json"]
         let examFiles = try fm.contentsOfDirectory(at: bundleDir, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" && !skip.contains($0.lastPathComponent) }
@@ -50,13 +50,21 @@ struct VerifyCore {
             }
         }
 
-        let kaoyanDocs = allDocs.filter { $0.sourceType == .kaoyan }
-        let kaoyanYears = Set(kaoyanDocs.map(\.year))
-        let kaoyanQuestionCount = kaoyanDocs.reduce(0) { $0 + $1.allQuestions.count }
-        assert(kaoyanYears == Set(2007...2025), "Expected all 19 years 2007..2025, got \(kaoyanYears.sorted())")
-        assert(kaoyanDocs.count == 171, "Expected 171 authentic Kaoyan sections (19*9), got \(kaoyanDocs.count)")
-        assert(kaoyanQuestionCount == 988, "Expected 988 authentic Kaoyan questions (19*52), got \(kaoyanQuestionCount)")
-        assert(allDocs.count == 186, "Expected 186 total exam papers (171 Kaoyan + 15 CET/IELTS), got \(allDocs.count)")
+        let kaoyan1Docs = allDocs.filter { $0.sourceType == .kaoyan }
+        let kaoyan1Years = Set(kaoyan1Docs.map(\.year))
+        let kaoyan1QuestionCount = kaoyan1Docs.reduce(0) { $0 + $1.allQuestions.count }
+        assert(kaoyan1Years == Set(2007...2025), "Expected all 19 Kaoyan I years 2007..2025, got \(kaoyan1Years.sorted())")
+        assert(kaoyan1Docs.count == 171, "Expected 171 Kaoyan I sections (19*9), got \(kaoyan1Docs.count)")
+        assert(kaoyan1QuestionCount == 988, "Expected 988 Kaoyan I questions (19*52), got \(kaoyan1QuestionCount)")
+
+        let kaoyan2Docs = allDocs.filter { $0.sourceType == .kaoyan2 }
+        let kaoyan2Years = Set(kaoyan2Docs.map(\.year))
+        let kaoyan2QuestionCount = kaoyan2Docs.reduce(0) { $0 + $1.allQuestions.count }
+        assert(kaoyan2Years == Set(2010...2025), "Expected all 16 Kaoyan II years 2010..2025, got \(kaoyan2Years.sorted())")
+        assert(kaoyan2Docs.count == 144, "Expected 144 Kaoyan II sections (16*9), got \(kaoyan2Docs.count)")
+        assert(kaoyan2QuestionCount == 768, "Expected 768 Kaoyan II questions (16*48), got \(kaoyan2QuestionCount)")
+
+        assert(allDocs.count == 330, "Expected 330 total exam papers (171 Kaoyan I + 144 Kaoyan II + 15 CET/IELTS), got \(allDocs.count)")
 
         for doc in allDocs {
             assert(!doc.sectionBadge.isEmpty && !doc.sectionName.isEmpty, "Missing section badge/name in \(doc.id)")
@@ -72,15 +80,15 @@ struct VerifyCore {
                 }
             }
         }
-        print("[PASS] Authentic 2007–2025 Kaoyan English I Bank verified: \(kaoyanDocs.count) sections, \(kaoyanQuestionCount) questions across 19 years (\(allDocs.count) total papers).")
+        print("[PASS] Authentic Kaoyan I (2007–2025: \(kaoyan1Docs.count) sections, \(kaoyan1QuestionCount) Qs) + Kaoyan II (2010–2025: \(kaoyan2Docs.count) sections, \(kaoyan2QuestionCount) Qs) verified (\(allDocs.count) total papers, \(kaoyan1QuestionCount + kaoyan2QuestionCount) Kaoyan questions).")
 
         // 4. Verify GitHub Semantic Version Comparator & Subjective Evaluator
-        assert(GitHubUpdateChecker.isRemoteNewer(remoteTag: "v0.6.0", localVersion: "0.5.0") == true)
-        assert(GitHubUpdateChecker.isRemoteNewer(remoteTag: "v0.5.0", localVersion: "0.5.0") == false)
+        assert(GitHubUpdateChecker.isRemoteNewer(remoteTag: "v0.7.0", localVersion: "0.6.0") == true)
+        assert(GitHubUpdateChecker.isRemoteNewer(remoteTag: "v0.6.0", localVersion: "0.6.0") == false)
         assert(AnswerEvaluator.isCorrect(userAnswer: "[mastered]", acceptedAnswers: ["已对照参考译文"]) == true)
         assert(AnswerEvaluator.isCorrect(userAnswer: "[review]", acceptedAnswers: ["已对照参考译文"]) == false)
         print("[PASS] GitHub SemVer update comparator & subjective self-evaluator verified.")
 
-        print("ALL v0.5.0 CORE VERIFICATION CHECKS PASSED.")
+        print("ALL v0.6.0 CORE VERIFICATION CHECKS PASSED.")
     }
 }

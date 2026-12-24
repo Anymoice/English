@@ -98,6 +98,8 @@ final class VocabStudySessionController: Identifiable {
 @MainActor
 @Observable
 final class LibraryStore {
+    private static let subjectDefaultsKey = "English.selectedExamSubject.v1"
+
     var selectedTab: MainTabItem = .vocab
 
     // Tab 1: Home + Desk
@@ -115,7 +117,7 @@ final class LibraryStore {
     var maskDefinitionsInBookList: Bool = false
     var revealedListWordIds: Set<String> = []
 
-    // Tab 2: Question Bank (2007–2025 Full 19-Year Kaoyan + CET-4/6 + IELTS)
+    // Tab 2: Question Bank (2007–2025 Kaoyan I + 2010–2025 Kaoyan II + CET-4/6 + IELTS)
     var documents: [ArticleDocument] = []
     var selectedExamSubject: DocumentSourceType = .kaoyan
     var examBrowseDimension: ExamBrowseDimension = .byYear
@@ -137,6 +139,11 @@ final class LibraryStore {
     private var examSessions: [String: ExamSessionController] = [:]
 
     init() {
+        if let savedRaw = UserDefaults.standard.string(forKey: Self.subjectDefaultsKey),
+           let savedSubject = DocumentSourceType(rawValue: savedRaw),
+           DocumentSourceType.selectableSubjects.contains(savedSubject) {
+            selectedExamSubject = savedSubject
+        }
         loadAllDocuments()
         loadGrammarCompendium()
         syncValidSidebarYear()
@@ -184,6 +191,7 @@ final class LibraryStore {
 
     func selectExamSubject(_ subject: DocumentSourceType) {
         selectedExamSubject = subject
+        UserDefaults.standard.set(subject.rawValue, forKey: Self.subjectDefaultsKey)
         syncValidSidebarYear()
     }
 
@@ -207,6 +215,7 @@ final class LibraryStore {
             "Part B 新题型",
             "新题型与段落匹配",
             "翻译 Part C",
+            "翻译 Section III",
             "长难句与翻译专项",
             "写作 Part A / B",
             "判断与摘要填空"

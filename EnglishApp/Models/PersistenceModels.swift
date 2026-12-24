@@ -19,12 +19,25 @@ enum AppearancePreference: String, Codable, CaseIterable, Identifiable, Sendable
 }
 
 enum StudyGoalTarget: String, Codable, CaseIterable, Identifiable, Sendable {
-    case kaoyan = "考研英语 80+"
+    case kaoyan = "考研英语一 80+"
+    case kaoyan2 = "考研英语二 80+"
     case ielts = "雅思冲刺 7.5+"
     case cet = "四六级 600+"
     case gaokao = "高考英语 135+"
 
     var id: String { rawValue }
+
+    init(from decoder: Decoder) throws {
+        let raw = (try? decoder.singleValueContainer().decode(String.self)) ?? "考研英语一 80+"
+        switch raw {
+        case "考研英语 80+", "考研英语一 80+": self = .kaoyan
+        case "考研英语二 80+": self = .kaoyan2
+        case "雅思冲刺 7.5+": self = .ielts
+        case "四六级 600+": self = .cet
+        case "高考英语 135+": self = .gaokao
+        default: self = .kaoyan
+        }
+    }
 }
 
 struct AttemptRecord: Codable, Identifiable, Hashable, Sendable {

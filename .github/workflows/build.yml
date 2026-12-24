@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v0.5.0 Authentic 2007-2025 Kaoyan Bank & Unified Mobile Reader/Pager)
+    name: Build Unsigned English.ipa (v0.6.0 Full Kaoyan English I & II 315-Section / 1,756-Question Bank)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,7 +49,7 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles (19-Year 2007-2025 Kaoyan 171 Sections / 988 Qs, 12 Books & 36 Grammar Chapters)
+      - name: Verify Core Bundles (Kaoyan I 2007-2025 + Kaoyan II 2010-2025 = 315 Sections / 1,756 Qs, 12 Books & 36 Grammar Chapters)
         run: |
           swiftc \
             EnglishApp/Theme/EnglishTheme.swift \
@@ -132,18 +132,18 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v0.5.0) to GitHub Releases
+      - name: Publish English.ipa (v0.6.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v0.5.0"
+            TAG_NAME="v0.6.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
             gh release create "$TAG_NAME" English.ipa \
-              --title "English ${TAG_NAME} — 2007–2025 Full 19-Year Kaoyan English I Bank & Unified Single-Screen Mobile Reader/Pager" \
-              --notes "English v0.5.0 重磅真题与交互升级：1) 完整内置 2007–2025 年共 19 年全国硕士研究生招生考试英语（一）全套真题（每年 9 大模块：完型填空、阅读 Text 1–4、Part B 新题型、翻译 Part C、写作 Part A / Part B，共计 171 篇真题模块、988 道官方真题、776 段逐段中文精译与逐题详尽答案解析）；2) 全新手机端一体化同屏阅读与答题界面：告别原文/题目来回切页，上方滚动阅读原文（支持一键开启「每段译文」或「按段点译」、点词即查即收生词、点击题号空位直达对应题目），中部支持拖动与「读文/同屏/看析」三档比例速切，下方同屏集成单题卡片、左右滑动与上下题翻页、即时原位解析展开及原文证据句联动高亮。"
+              --title "English ${TAG_NAME} — Full 2010–2025 Kaoyan English II (768 Qs) + 2007–2025 Kaoyan English I (988 Qs) Bank" \
+              --notes "English v0.6.0 题库全量升级：1) 新增 2010–2025 年共 16 年全国硕士研究生招生考试英语（二）（科目代码 204，自 2010 年首次开考起至今全部官方年份）全套真题，包含每年 9 大模块（完型填空 Q1–20、阅读理解 Text 1–4 Q21–40、Part B 新题型 Q41–45、整篇翻译 Section III Q46、应用文写作 Part A Q47、图表作文 Part B Q48），共计 144 篇真题模块、768 道经原卷严格逐题核验的官方真题、723 段逐段中文精译与详尽答案解析；2) 联合内置的 2007–2025 年全套 19 年考研英语（一）真题（171 篇、988 题）及四六级/雅思精选，离线内置总题库达 330 篇真题模块、1,756 道考研真题；3) 全面适配手机端同屏阅读、一段一译、点词查收、左右滑动翻页作答及原位解析展开工作区，并自动记忆上次所选考试科目。"
           fi

@@ -2,6 +2,7 @@ import Foundation
 
 enum DocumentSourceType: String, Codable, CaseIterable, Identifiable, Sendable {
     case kaoyan = "考研英语"
+    case kaoyan2 = "考研英语二"
     case cet4 = "CET-4"
     case cet6 = "CET-6"
     case ielts = "IELTS"
@@ -10,12 +11,13 @@ enum DocumentSourceType: String, Codable, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
 
     static var selectableSubjects: [DocumentSourceType] {
-        [.kaoyan, .cet4, .cet6, .ielts]
+        [.kaoyan, .kaoyan2, .cet4, .cet6, .ielts]
     }
 
     var dropdownTitle: String {
         switch self {
         case .kaoyan: return "考研英语（一）"
+        case .kaoyan2: return "考研英语（二）"
         case .cet4: return "大学英语四级"
         case .cet6: return "大学英语六级"
         case .ielts: return "雅思学术阅读"
@@ -29,6 +31,7 @@ enum DocumentSourceType: String, Codable, CaseIterable, Identifiable, Sendable {
         case .cet6: return "六级 CET-6"
         case .cetLegacy: return "四六级"
         case .kaoyan: return "考研英语一"
+        case .kaoyan2: return "考研英语二"
         case .ielts: return "雅思 IELTS"
         }
     }
