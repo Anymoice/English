@@ -85,7 +85,8 @@
           ],
           "answerIndex": 2,
           "explanation": "A 中 research 不可数；B 中 evidence 不可数；D 中 luggage 不可数；C 中 a remarkable success 为标准的抽象名词具体化（指一次成功的考察行动）。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：中国学习者受母语无形态复数影响，极易把“一条建议、一项研究、一件设备”直译为 *an advice / a research / an equipment。在英语认知语言学中，个体名词（Bounded Noun，如 pebble 鹅卵石）自带清晰轮廓，可直接计数；而物质/集合/抽象名词（Unbounded Mass Noun，如 gravel 碎石统称、equipment 设备总称、evidence 证据总体）内部无天然切割线，必须借助外部容器词（a piece / body / item of）才能切割计数。唯有当抽象性质投射到具体个案（如 a surprise 一件令人惊喜的事、an eyesore 一处碍眼建筑）时，才完成了“无界→有界”的语义跃迁。"
       },
       {
         "id": "g01_2",
@@ -165,7 +166,8 @@
           ],
           "answerIndex": 1,
           "explanation": "university 以辅音 /j/ 开头用 A；“一种保障”泛指用 a guarantee；in the digital economy 指当前特定的数字经济时代，固定加 the。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：冠词在英语语篇中承担着“信息新旧交接棒”的篇章功能——文章首次引入某未知个体时用不定冠词 `a/an`（建立心理档案），下文再次指称该档案时立刻切换为定冠词 `the`（提取已知档案）。而在雅思 Task 2 与考研学术议论文开头提普遍命题时，母语学者最地道的选择永远是【零冠词 + 复数可数名词 / 不可数名词】（如 `Urban wetlands buffer storm surges`），切忌按中文习惯乱加 `The`，否则读起来像在特指前文某块早已提过的湿地。"
       },
       {
         "id": "g01_3",
@@ -245,7 +247,8 @@
           ],
           "answerIndex": 1,
           "explanation": "large quantities of + 名词（无论可数或不可数）作主语时，谓语动词严格与复数名词 quantities 保持一致，且时间状语为 last year，故选 were。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：数据与倍数题的命题陷阱集中于两处：① 比较对象的代词对称——不能拿“A 城的绿地面积（area）”直接跟“B 城（City B）”比，必须用 `that of City B`（单数/不可数）或 `those of coastal cities`（复数）补齐本体对称；② 集合量词的主谓一致主导权——`a number of + N复` 的中心词是后面的复数名词（a number of 仅相当于 many），而 `the number of + N复` 的中心词是单数抽象指标 `number`；唯有 `quantities of / amounts of` 特殊，谓语单复数永远跟着量词本身（单数 amount 用单数，复数 quantities 一律用复数）。"
       }
     ]
   },
@@ -340,7 +343,8 @@
           ],
           "answerIndex": 3,
           "explanation": "空格替代前文复数名词 neurons（或 synaptic networks），且后接过去分词短语 found in... 作后置特指修饰，必须使用复数特指替代词 those。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：阅读长句之所以难懂，很大程度是因为后半句把核心名词全部替换成了 `that`, `those`, `one`, `it` 或 `such`。解题时请严格执行“三维坐标还原法”：先看单复数（`that/it/one` 单数，`those/they/ones` 复数），再看特指还是泛指（后跟 `of / in / 分词 / 定从` 限定的一定是特指，锁定 `that` 或 `those`；前面有 `a / another / 形容词` 修饰的一定是泛指可数，锁定 `one/ones`），最后代入原词通读核验逻辑是否严丝合缝。"
       },
       {
         "id": "g02_2",
@@ -416,7 +420,8 @@
           ],
           "answerIndex": 1,
           "explanation": "句首明确限定 two metro entrances（两者），表“两者中任选其一”应使用 either（any 用于三者及以上）。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：在考研阅读与剑雅 TRUE/FALSE/NOT GIVEN 判断题中，“偷换量化辖域”是最隐蔽的杀手锏。英语把 `not` 放在全称量词 `all / both / every / always / completely / necessarily` 之前或之后，默认统统构成【部分否定（并非全部/未必总是）】，逻辑真值落在 `(0%, 100%)` 开区间；若要把真值压到 `0%`（全部否定），英语必须动用专门的零值代词 `none / neither / no one / nothing / never`。把原文的 `Not all samples degraded` 选成题干的 `None of the samples degraded` 是考场头号冤案。"
       },
       {
         "id": "g02_3",
@@ -496,7 +501,8 @@
           ],
           "answerIndex": 1,
           "explanation": "in itself 为固定学术短语，意为“就其本身而言、本质上”，句意为“只要外部隔热壳完好，电池模组本身并无危险”。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：反身代词除了在基础语法填空中考查“主宾同人必加 `-self`”（尤其注意祈使句隐藏主语是 `you`，故祈使句宾语写 `avail yourself of...`），在考研完形与翻译中更常作为固定学术短语的构件登场。比如 `lend itself to...`（某物本身很适合于做……，如 `Aeroponics lends itself to rooftop retrofits`）、`assert oneself`（展现自信主张权利）、`of itself`（自然而然地，无需外力）。记住这些短语能让你在阅读中瞬间褪去生硬直译感。"
       }
     ]
   },
@@ -586,7 +592,8 @@
           ],
           "answerIndex": 1,
           "explanation": "no less A than B 为“两者同样都 A”（同肯定），即新规对海外子公司与本土企业具有同等约束力。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：英语隐性比较结构常出现“字面没有最高级 `-est/most`，骨子里却是极值肯定”或“字面有 `more`，骨子里却是全盘否定”的反直觉现象。核心底层规律在于：`no + 比较级 + than` 中的 `no` 相当于 `not any`，把比较双方同时按在否定地板上（`no wiser than` = 一样都不明智）；而 `否定主语 (Nothing / Few) + 肯定比较级 + than` 则是“找不到比 X 更……的对手”，从而把 X 推上最高级王座。写作中用该句式替代平庸的 `X is the most important`，句法表现力立竿见影。"
       },
       {
         "id": "g03_2",
@@ -666,7 +673,8 @@
           ],
           "answerIndex": 0,
           "explanation": "A 完全正确：prohibitively 副词修饰形容词 costly，且分号 + consequently, 规范连接两个独立分句（D 应为 spoke highly of）。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：在英文学术审稿与四六级、雅思作文批改中，用单个逗号硬连两个独立主句（Comma Splice，尤其是 `, however,` 与 `, therefore,`）被视为最扎眼的硬伤。原因在于 `and / but / so / yet / for` 属于真正拥有“语法焊接资质”的并列连词（Coordinating Conjunctions），而 `however / therefore / moreover / furthermore / consequently / nevertheless` 在词性上纯粹是【副词（Conjunctive Adverbs）】——副词只有语义过渡能力，没有句法焊接能力，前面必须靠分号 `;` 或句号 `.` 来完成断句！"
       },
       {
         "id": "g03_3",
@@ -746,7 +754,8 @@
           ],
           "answerIndex": 1,
           "explanation": "with a view to（为了、着眼于）是固定介词短语，末尾的 to 为介词而非不定式标记，后接动名词 mitigating。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：为什么高分段考生极少死背零散动词词组，却能一眼看穿陌生搭配？因为他们掌握了介词的“空间拓扑图式”：`off` 的底层画面是“脱离接触面/切断”（故 `cut off` 切断、`lay off` 裁员脱离岗位、`pay off` 还清债务脱离负担）；`over` 的底层画面是“跨越弧线覆盖全过程”（故 `bridge over` 跨越、`think over` 通盘考虑、`get over` 克服迈过去）；`through` 是“从立体管道一端穿透到另一端”（故 `breakthrough` 突破、`see through` 看穿、`pull through` 挺过难关康复）。"
       }
     ]
   },
@@ -841,7 +850,8 @@
           ],
           "answerIndex": 1,
           "explanation": "宾语 resilient stormwater infrastructure 与形容词 indispensable 之间满足“基础设施是不可或缺的”逻辑主表关系，属于典型的句型⑤ S + V + O + OC（主谓宾补）。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：判断一句话是不是合格英语句子，永远只数【限定性谓语动词（Finite Verb）】的个数。一个句子若有 $N$ 个限定性谓语动词，句中就必须不多不少恰好有 $N - 1$ 个连接词（并列连词 + 从句引导词）！（平行三个及以上谓语 `A, B, and C` 算共用并列框架）。在语法填空与写作自查中，先用这个 `$N$ 谓语配 $N-1$ 连词公式` 扫一眼：连词不够，多出来的动词就必须加 `to / -ing / -ed` 降级为非谓语；连词够了，空格就必须填带时态的主干/从句谓语！"
       },
       {
         "id": "g04_2",
@@ -926,7 +936,8 @@
           ],
           "answerIndex": 1,
           "explanation": "小心二次修饰！turned out 的表语已经是后面的形容词 popular，空格位于形容词 popular 之前修饰形容词，故此处必须用程度副词 remarkably（若没有 popular，才填形容词 remarkable）。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：连系动词的本质是“语义等号或状态箭头”（`S = P` 或 `S → P`）。普通实义动词描述“主语发出了什么动作，该动作以什么方式展开（故用副词 `-ly` 修饰动作）”；而连系动词（哪怕拼写像动作词的 `stand / lie / prove / turn / fall / grow / remain`）在此处语义已高度虚化，后面的词不是在修饰动作，而是在回过头给【主语名词】贴状态标签——修饰名词自然必须用形容词（如 `The fortress stood intact` = `The fortress was intact and standing`）！"
       },
       {
         "id": "g04_3",
@@ -1006,7 +1017,8 @@
           ],
           "answerIndex": 2,
           "explanation": "A 中 suggest 无 suggest sb. to do 结构；B 主动感官动词后应省去 to（hover）；D introduce 不能接双宾（应为 introduce the speaker to me）；C 感官动词变被动 be heard to voice 补回 to，完全正确。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：复合宾语（`动词 + 宾语 + 宾语补足语`）是高级学术英语消灭臃肿 `that` 从句的头号压缩器。对比初级写法 `Rapid urbanization caused that vital wetlands became fragmented`（既啰嗦又不地道，cause 不直接接 that 从句）与高级复合宾语写法 `Rapid urbanization left vital wetlands severely fragmented` 或 `rendered old drainage culverts inadequate`——省去从句连词与系动词，信息密度与外刊地道感倍增。"
       }
     ]
   },
@@ -1096,7 +1108,8 @@
           ],
           "answerIndex": 2,
           "explanation": "at eight last night 锁定了过去的精确时间点截面，“当时正在运行风洞声学模拟”需用过去进行时 was running。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：做时态题最忌只盯中文翻译里的“了”字——中文说“我知道了”、“这项技术包含了三个模块”，带“了”却绝不是过去时或完成时，而是当前客观状态（`I see` / `consists of`）。英语选时态首先看【时间锚点落在哪个区间】，其次看动词本身的【体貌词义特征（Lexical Aspect）】：静态动词拒绝进行体；短暂瞬间动词进行体往往不表“正在做”，而表“即将发生（is arriving）”或“反复多次发生（is nodding）”。"
       },
       {
         "id": "g05_2",
@@ -1171,7 +1184,8 @@
           ],
           "answerIndex": 3,
           "explanation": "by the time 引导的时间状语从句用一般现在时 arrives 表将来（at dawn tomorrow），主句站在“明晨抵达那一刻”回望已持续 72 小时的传输，必用将来完成（进行）时。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：为什么 `I lost my key`（一般过去时）和 `I have lost my key`（现在完成时）中文都译成“我把钥匙弄丢了”，用法却天差地别？因为一般过去时只负责在历史档案本上记一笔“过去某刻发生过丢钥匙事件”（至于现在找没找回来不管，也许早配好新钥匙了）；而现在完成时的助动词是【现在时 `have/has`】！它强制要求该过去动作的结果或影响此刻依然有效（言外之意：我现在还进不去门！）。因此一旦句中给出封闭的过去时间（`yesterday / in 1998`），与“现在”的连线被切断，英语严禁使用 `have/has done`！"
       },
       {
         "id": "g05_3",
@@ -1246,7 +1260,8 @@
           ],
           "answerIndex": 2,
           "explanation": "第一空 whether 引导的是 doubt 的【宾语从句】（是否将完成），正常用将来时 will finish；第二空 before 引导的是【时间状语从句】，遵循“主将从现”用一般现在时 starts！"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：理解“主将从现”的底层逻辑：在 `If / When / As soon as / Once / Unless` 引导的条件或时间状语从句中，从句的功能是【先把未来的假设场景当成既定参照背景搭建好】，主句再在此背景之上宣告将要发生的结果。既然从句已被视作假定确立的基准点，英语便直接采用最稳定的【一般现在时（或强调先后完成用现在完成时）】来锚定该基准，无需冗余叠加将来情态词 `will`（唯有 `if you will...` 表“如果你愿意/偏要……”的意愿情态时例外）。"
       }
     ]
   },
@@ -1336,7 +1351,8 @@
           ],
           "answerIndex": 2,
           "explanation": "be reported 后接不定式 to...；“被掩埋保存了近19个世纪”既发生在报道之前（需完成式 have...），又是被动承受（been preserved），故选 to have been preserved。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：何时该用被动语态？学术写作遵循【旧信息置前、新信息（或长重成分）置后】的衔接法则（End-Weight & Information Flow）。例如前句刚谈完 `reactive lime clasts`，下一句为了承接该主题，写 `These reactive clasts were deliberately mixed with volcanic ash by Roman builders...` 就比突然换主语顺畅得多。同时牢记：不及物动词（`occur / emerge / collapse / consist of / belong to / date back to`）永远不存在承受动作的宾语，因此天生与被动语态绝缘！"
       },
       {
         "id": "g06_2",
@@ -1416,7 +1432,8 @@
           ],
           "answerIndex": 2,
           "explanation": "cannot...too + adj./adv. 固定结构表示“无论多么……也不过分（越细致越好）”，与 C 完全等价。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：在剑桥雅思写作评分标准（Task Response & Lexical Resource）与国际期刊审稿中，能否熟练运用情态动词做【学术降调限定（Epistemic Hedging）】是区分“中学生武断喊口号”与“成熟学者严谨论证”的分水岭。社会科学与工程预测罕有 100% 绝对必然，善用 `may well`, `could arguably`, `tends to`, `is likely to` 既能使论点无懈可击、免遭反例轻易推翻，又能精准展示高阶语用掌控力。"
       },
       {
         "id": "g06_3",
@@ -1501,7 +1518,8 @@
           ],
           "answerIndex": 1,
           "explanation": "后半句“那里的每台终端都已有完整数字查阅权限”说明我们把厚重词典搬过去是“本没必要做却白做了的事”，精准对应 needn't have carried。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：`情态动词 + have done` 是听力弦外之音、完形语境逻辑与语法改错的三栖宠儿。解题时只需分两步走：① 先看语境是在“像侦探一样根据线索推断过去真相”（选 `must / may / might / can't + have done`），还是在“已知过去真相，站在事后表达懊悔、责备或庆幸”（选 `should(n't) / needn't / could / would + have done`）；② 牢记反事实极性反转——凡说 `should have done` 意味着事实上【没做】，凡说 `shouldn't / needn't have done` 意味着事实上【做了】！"
       }
     ]
   },
@@ -1591,7 +1609,8 @@
           ],
           "answerIndex": 1,
           "explanation": "耗时十八个月苦心优化催化剂，结果却发现对手一周前刚抢注了同款专利——典型的“出乎意料的逆转结果”，固定用 only to discover。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：从时间轴矢量来看，不定式 `to` 原本就是介词 `to`（朝向某目标方向），因此 `to do` 骨子里带着强烈的【朝向未来、尚未兑现、目的驱动】基因（故 `plan / hope / decide / manage / expect / fail / refuse` 后一律接 `to do`）；而动名词 `doing` 骨子里带着【既成事实、过往经验或客观常态活动】基因（故 `admit / deny / recall / finish / appreciate / avoid / postpone` 后一律接 `doing`）。抓住了 `to = 朝向未然` vs `-ing = 立足已然/常态`，根本无需死背上百个动词列表！"
       },
       {
         "id": "g07_2",
@@ -1671,7 +1690,8 @@
           ],
           "answerIndex": 1,
           "explanation": "原短语为 be based on（以……为基础/依据），主句主语 the study 与 base 为被动关系，去掉 be 作句首状语必用过去分词 Based。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：高考与四六级非谓语填空的 80% 失分，源于找错了分词的逻辑主语或被“及物使令动词（Exciting vs Excited 类）”迷惑。比如 `seat, locate, dress, absorb, devote, equip, expose, convince, accustom, face` 这十几个词，在英语词典里全是【及物动词：使某人就座/使坐落于/使全神贯注于/使暴露于】！因此当人或物自己处于该状态时，逻辑上都是【被安置/被吸引/被暴露】，作定语或状语去掉 `be` 后，无一例外全用过去分词 `-ed`（`Seated in the front row,...` / `Located at the estuary,...`）！"
       },
       {
         "id": "g07_3",
@@ -1746,7 +1766,8 @@
           ],
           "answerIndex": 1,
           "explanation": "句中仅有一个逗号连接前后两部分，且没有任何连词！后半句已有完整主谓 the editorial board approved...，故前半句只能是【独立主格结构】：逻辑主语 The final round 与 complete 为被动完成关系，填过去分词 completed（或 having been completed），A 和 D 都会造成致命的双谓语错误！"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：独立主格结构（如 `Time permitting,...`、`The experiment completed,...`、`With sensors mounted along the arch,...`）之所以备受命题人与高分作文青睐，是因为它在【不增加任何从句连词】的前提下，仅靠一个逗号就把不同主语的背景、原因、条件或伴随细节无缝嵌进了主句。在考场语法填空中，它的生死鉴别线只有一个字：看逗号前后【有没有连词】——无连词用独立主格（非谓语），有连词用完整并列/主从分句（限定谓语）！"
       }
     ]
   },
@@ -1836,7 +1857,8 @@
           ],
           "answerIndex": 2,
           "explanation": "主语从句 `modern cities are witnessing ____ today` 中及物动词 witnessing 缺少宾语（今天现代城市正在见证“什么事物”），故填 What。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：名词性从句引导词选择本质上是一道“成分拼图填空题”。请养成刚性解题习惯：第一步用方括号 `[ ... ]` 把整个名词性从句精准框出来；第二步彻底忘掉主句，只检查方括号内部——如果方括号里的及物动词后缺宾语、系动词后缺表语或谓语前缺主语，立刻从连接代词（指物首选 `what/whatever`，指人选 `who/whoever/whom`，有明确范围“哪一个”选 `which`）里挑；如果方括号里主谓宾/主系表一个不少，再看意思缺不缺“何时/何地/为何/如何/是否”（`when/where/why/how/whether`）；若连意思也毫无疑问完全确定，唯一答案就是纯连接标记 `that`！"
       },
       {
         "id": "g08_2",
@@ -1911,7 +1933,8 @@
           ],
           "answerIndex": 2,
           "explanation": "第一空从句 `the laboratory published ____ yesterday` 缺宾语，为定语从句，可用 which（或 that）；第二空从句 `microplastics remain confined to surface waters` 成分完整，揭示 assumption（假设）的具体内容，为同位语从句，【唯一只能用 that】，故选 C！"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：考研阅读长难句极其热衷【主语 + 简短不及物谓语 + 同位语从句】的分隔式布局，例如：`Evidence has mounted over the past decade among marine biologists that reactive lime clasts seal cracks.` 初学者常看到 `biologists that...` 以为是定语从句修饰“生物学家”，结果越翻译越荒谬！一眼识破秘诀：看 `that` 后面缺不缺主宾——`reactive lime clasts [S] seal [V] cracks [O]` 丝毫不缺成分，绝不可能是修饰 `biologists` 的定语从句，必定是跨越中间状语去解释句首抽象主语 `Evidence` 的分隔式同位语从句！"
       },
       {
         "id": "g08_3",
@@ -1991,7 +2014,8 @@
           ],
           "answerIndex": 2,
           "explanation": "句中只有逗号没有连词 and，且介词 of 后指代前文复数物 piers，唯一合法形式为关系代词 which（构成 the vast majority of which 非限制性定语从句）。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：定语从句的“介词 + which/whom”结构在长难句阅读中有个极易卡壳的变体——【名词 + of which + the... / the + 名词 + of which】（等同于 `whose + 名词`），例如：`a two-millennia-old harbour pier, the structural integrity of which baffled modern engineers`（一座两千年前的海港防波堤，其结构完整性令现代工程师百思不得其解）。阅读时只要把 `the X of which` 在脑中顺译为“该先行词的 X”，断句障碍瞬间烟消云散。"
       }
     ]
   },
@@ -2081,7 +2105,8 @@
           ],
           "answerIndex": 2,
           "explanation": "空格后是主谓完整的条件分句（“只要市议会下月批准规划变更”），A 与 B 是介词不能接句子，D 叠用了 when 语法错误，故选复合条件连词 Provided that。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：时间与条件状语从句在学术论证中最核心的考点是“隐性充要边界”。例如 `only if` vs `if only`：一字顺序之差，天壤之别！`only if` 意为“只有当……时才……”（引入唯一必要条件，置于句首时主句要部分倒装：`Only if runoff is filtered do rivers stay clean`）；而 `if only` 意为“要是……该多好啊！”（等同于 `I wish`，直接触发反事实虚拟语气：`If only we had archived the raw samples!`）。"
       },
       {
         "id": "g09_2",
@@ -2161,7 +2186,8 @@
           ],
           "answerIndex": 2,
           "explanation": "空格后紧跟形容词 sophisticated + 主语 + 系动词 have become（从句完整，修饰形容词程度“无论已经变得多么精密”），必须使用 However（= No matter how）。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：为什么考研与剑雅阅读的段落首句十有八九爱写 `While...`、`Granted (that)...`、`Admittedly,...` 或 `Compelling as X appears,...`？因为严谨的学者从不把话讲绝——先主动承认反方观点或表面现象有一定合理性（让步 Concession），既能封堵审稿人的质疑漏洞，又能借随后的主句转折（然而核心机制其实是 Y）形成强烈的修辞反差张力。掌握这一篇章修辞学规律，读任何英文社科评论都能直击靶心。"
       },
       {
         "id": "g09_3",
@@ -2241,7 +2267,8 @@
           ],
           "answerIndex": 1,
           "explanation": "观察词序：`____ + 形容词 (gruelling) + a + 名词短语 + that...`！形容词紧挨在冠词 a 之前，必须符合 `so + adj. + a/an + 单数名词 + that` 公式（若填 such 则词序须为 `such a gruelling...`）。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：`so...that` 与 `such...that` 的区分看似琐碎，实则只取决于英语词类的修饰等级：`such` 在历史词源上是形容词/限定词（类似 `this kind of`），所以它的最终落脚点必须是【名词中心语】（`such [a steep cost]`, `such [pristine water]`）；而 `so` 是纯粹的程度副词（类似 `very`），只能落脚在【形容词或副词】身上（`so [prohibitively expensive]`, `so [many]`）。即便在 `so gruelling a process` 中，`so` 也是先紧紧抱住形容词 `gruelling`，才迫使冠词 `a` 退居形容词之后。"
       }
     ]
   },
@@ -2336,7 +2363,8 @@
           ],
           "answerIndex": 1,
           "explanation": "双面间谍同题对决！第一空岩芯样本 suggest 意为“表明客观过去事实”，用正常陈述过去时 was；第二空首席地质学家 insists 意为“坚决要求立刻钻第二个孔”，用虚拟语气 (should) be drilled，故选 B！"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：在真实外刊与考研阅读中，带明显 `If I were you` 的教科书式虚拟只占三成，其余七成全是【隐性含蓄虚拟】！只要你在阅读中捕捉到 `without / but for / absent（若缺乏……） / otherwise / or else / short of（除非有……）` 搭配主句里的 `would / could / might (+ have) + 动词`，就要立刻警觉：作者正在描绘一个“假如没有某关键要素就会发生的反事实灾难或假设推演”，由此反推出该要素在现实中发挥了不可替代的决定性作用！"
       },
       {
         "id": "g10_2",
@@ -2416,7 +2444,8 @@
           ],
           "answerIndex": 1,
           "explanation": "Only + 时间状语从句（Only after...）置于句首，主句必须采用【部分倒装】（助动词 did + 主语 peak runoff + 动词原形 drop），故选 B。"
-        }
+        },
+        "deepDive": "命题人与阅卷官视角：遇到倒装句读不懂怎么办？在阅读理解中，一秒破译任何倒装句的方法叫【主谓复位还原法】——看到句首是否定词（`Seldom / Not until / Little`）或 `Only + 状语` 后紧跟着 `did / does / has / can / were`，直接把那个助动词拎回主语后面，按正常陈述句读；看到句首是一串介词方位短语（`Beneath the volcanic ash layer...`）或形容词/分词表语（`Equally noteworthy...`）后直接跟不及物动词/系动词（`lies / are`），直接把动词后面的长主语搬回句首即可！"
       },
       {
         "id": "g10_3",
@@ -2491,6 +2520,513 @@
           ],
           "answerIndex": 2,
           "explanation": "第一空定语从句 who 修饰紧邻的复数先行词 two postdoctoral fellows，故用复数 were；第二空主句核心主语是句首单数 The principal investigator（as well as... 整体为附加伴随成分），故主句谓语用单数 was！"
+        },
+        "deepDive": "命题人与阅卷官视角：总结全部语法体系的终极归宿，正是为了服务于真题阅读理解的“秒速提取主干”与写作翻译的“零语法硬伤构建”。当你面对一句 65 词的考研翻译真题时，不再是逐词查字典硬凑中文，而是先用主谓一致锁定核心主语与唯一限定谓语，再像拆精密钟表一样卸下 `— 分词插入语 —`、`介词+which 定语从句` 与 `分隔式 that 同位语从句` 这三块标准模组，分别译成地道流畅的中文短分句——这便是语法融会贯通的最高境界。"
+      }
+    ]
+  },
+  {
+    "id": "mod_11_word_formation_parallel",
+    "order": 11,
+    "part": "词法篇",
+    "title": "11 构词法、词性转化与平行省略",
+    "icon": "character.textbox",
+    "summary": "掌握学术前后缀派生规律、外刊“名词动用”熟词生性及并列平行对称铁律",
+    "topics": [
+      {
+        "id": "g11_1",
+        "code": "11.1",
+        "title": "学术构词法矩阵：核心前缀方向与词性派生后缀",
+        "levelTag": "高考语法填空必考 / 考研生词现场破译",
+        "coreLogic": "英语超 75% 的学术高难词汇并非凭空造字，而是由【前缀（改方向/正负情感）+ 词根（定核心本义）+ 后缀（定词性语法坑位）】像乐高积木一样拼装而成。在高考与四六级语法填空中，有提示词的非动词题 90% 考词性派生后缀；而在考研与雅思阅读中，遇到超纲合成词靠前后缀当场拆骨即可推出八九不离十的精准词义。",
+        "deepDive": "命题人与阅卷官视角：高考语法填空每年必有 2–3 道“给形容词变名词/副词，或给动词变名词/形容词（甚至还要加否定前缀 un-/in-/im-/ir-/mis-/dis-！）”的压轴派生题！很多考生语法位置判断对了（知道该填形容词或副词），却因没通读全句因果转折而漏加否定前缀（例如括号给 `avoid` 或 `replace`，句意实为 `unavoidable` 不可避免的 / `irreplaceable` 不可替代的），痛失好局！养成“先定词性后缀，再验正负前缀”的双重校验习惯，此类题得分率可直达 100%。",
+        "formula": "前缀（正负/时空方向：un-/de-/counter-/inter-/sub-/out-） + 核心词根 + 词性后缀（-tion/-ity/-ment [n.] | -ive/-ous/-able [adj.] | -ize/-ify/-en [v.]）",
+        "comparisonTable": {
+          "headers": [
+            "派生维度",
+            "高频词缀清单",
+            "考场高频派生与避坑实例"
+          ],
+          "rows": [
+            [
+              "否定与逆向反转前缀",
+              "un-, in-/im-/il-/ir-, dis-, non-, de-(去除/向下), counter-(反抗)",
+              "irreversible(不可逆的), decentralize(去中心化), counterproductive(适得其反的)"
+            ],
+            [
+              "程度与超越前缀",
+              "out-(超越/胜过), over-(过度), under-(不足), hyper-/super-, sub-(在……下)",
+              "outperform(表现优于), underestimate(低估), subterranean(地下的)"
+            ],
+            [
+              "四大使动动词缀",
+              "en-... / -en, -ify, -ize/-ise",
+              "widen / strengthen / enrich / endanger; purify / clarify; urbanize / revitalize"
+            ],
+            [
+              "易混双胞胎形容词缀",
+              "-able/-ible(可被……的) | -ive(具主动倾向的) | -al/-ic/-ous",
+              "respectable(受人尊敬的) vs respectful(恭敬有礼的) vs respective(各自的！)"
+            ]
+          ]
+        },
+        "details": [
+          "`out- + 动词` 构成的及物超越动词群（考研与雅思图表极高频！）：outweigh（重要性胜过、利大于弊）、outnumber（数量多于）、outpace（速度超过）、outlive（比……更长寿/存续更久）、outperform（性能优于）。",
+          "动词/形容词派生动词 `en-` 前缀与 `-en` 后缀：large → enlarge, rich → enrich, able → enable, sure → ensure, danger → endanger；broad → broaden, deep → deepen, threat → threaten, worse → worsen（注意 high 的动词是 heighten，long 的动词是 lengthen！）。",
+          "三大易混同根形容词辨析组：① imaginary（虚构想象的）vs imaginative（富有想象力的）vs imaginable（可想象到的，常配最高级）；② considerate（体贴周到的）vs considerable（相当可观的、大量的！）；③ industrial（工业的）vs industrious（勤奋刻苦的）。",
+          "名词 + `-ly` 构成的是【形容词】而非副词：friendly, costly（昂贵的）, timely（及时的）, likely, deadly, elderly, scholarly, orderly —— 修饰动词时需写 `in a timely/orderly manner`！",
+          "语法填空派生双检法：填出派生名词时还要顺手查一步【单复数】（如 `vary` → 填名词 `variations` 还是不可数；`find` → 科研发现常用复数 `findings`）！"
+        ],
+        "mistakes": [
+          {
+            "wrong": "Rapid urban growth has posed an avoidably threat to peri-urban wetlands.",
+            "right": "Rapid urban growth has posed an unavoidable (or: inevitable) threat to peri-urban wetlands.",
+            "reason": "修饰名词 threat 必须用形容词而非副词；且结合语境“快速城市扩张构成难以避免的威胁”并注意前面冠词是元音提示词 an，必加否定前缀填 unavoidable！"
+          },
+          {
+            "wrong": "Emergency crews responded quick and evacuated residents in a timely.",
+            "right": "Emergency crews responded quickly and evacuated residents in a timely manner.",
+            "reason": "respond 需用副词 quickly 修饰；而 timely 本身是形容词（及时的），不能单独挂在 in a 后面，需补全名词 manner/fashion。"
+          }
+        ],
+        "examples": [
+          {
+            "en": "Long-term ecological benefits of restoring coastal mangroves far outweigh the short-term fiscal outlays.",
+            "zh": "修复海岸红树林的长期生态效益远远胜过短期的财政支出。",
+            "structureNote": "outweigh（out- 胜过 + weigh 分量）直接作及物谓语，替代繁琐的 are much more important than；outlay 为合成名词“开支费用”。"
+          },
+          {
+            "en": "Respective municipal departments submitted measurable and verifiable emission-reduction targets.",
+            "zh": "各市政部门分别提交了可量化且可核验的减排目标。",
+            "structureNote": "Respective 意为“各自的、分别的”；measurable 与 verifiable 为 -able/-ible 派生形容词。"
+          }
+        ],
+        "examTip": "高考语法填空出现不定冠词 `an ____ + 名词`，而括号给的提示词却是辅音开头（如 `avoid / expect /precedented / replaceable`）——这几乎是命题人明牌提醒你：【必须先加元音否定前缀 `un- / in- / ir-` 再变形容词】（`an unavoidable / unexpected / unprecedented / irreplaceable`）！",
+        "quiz": {
+          "question": "Fill in the proper derived form of 'precedent': Extreme summer heatwaves are occurring with ____ frequency across temperate cities.",
+          "options": [
+            "A. precedented",
+            "B. unprecedented",
+            "C. unprecedentedly",
+            "D. precedence"
+          ],
+          "answerIndex": 1,
+          "explanation": "空格位于介词 with 与名词 frequency 之间修饰名词，需用形容词；语境表达温带城市极端夏季热浪正以“前所未有的”频率出现，故加否定前缀与 -ed 后缀填 unprecedented。"
+        }
+      },
+      {
+        "id": "g11_2",
+        "code": "11.2",
+        "title": "词性转化法（名词/形容词动用）与外刊“熟词生性”破译",
+        "levelTag": "考研阅读与翻译高分核心 / 写作灵动用词",
+        "coreLogic": "英语是一门高度灵活的“位置决定词性”语言：大量原本最熟悉的基础名词（如 `weather, harbour, fuel, cushion, mirror, tailor, voice, bridge`）和形容词（如 `slow, narrow, empty, humble, dwarf`），无需添加任何词缀，只要直接放进【谓语动词或非谓语动词的语法槽位】，就瞬间转化为极其生动传神的及物动词！",
+        "deepDive": "命题人与阅卷官视角：为什么很多考生背熟了 5500 大纲词，读《经济学人》或考研英语一阅读还是像看天书？因为他们脑中把 `weather` 锁死成“天气”、把 `harbour` 锁死成“海港”、把 `cushion` 锁死成“靠垫”、把 `dwarf` 锁死成“矮人”！一旦原句写 `Mangrove buffers cushion coastal towns and help them weather fierce typhoons`，死套名词词义就会全句崩盘。根据第四模块句法骨架——只要该词前面有主语/情态动词/助动词/不定式 `to`，或者词尾带了 `-s / -ed / -ing` 后接宾语，它就 100% 是动词，必须按【像该名词那样发挥功能/变成该形容词状态】动态推理词义！",
+        "formula": "名词动用推理公式：N → V = 用 N 处理 / 像 N 一样起作用 / 产生或容纳 N  ||  形容词动用公式：Adj → V = 使宾语变得 Adj.",
+        "comparisonTable": {
+          "headers": [
+            "基础熟词（原名词/形容词义）",
+            "转化为及物动词后的考场核心义",
+            "真题级地道搭配示范"
+          ],
+          "rows": [
+            [
+              "weather (天气) / storm (风暴)",
+              "经受住、平安度过（危机/严冬） / 猛攻、愤然冲出",
+              "weather the economic downturn（经受住经济寒冬）"
+            ],
+            [
+              "harbour (海港) / house (房子)",
+              "心怀、窝藏（疑虑/偏见） / 容纳、收藏（馆藏/机构）",
+              "harbour deep skepticism / house rare manuscripts"
+            ],
+            [
+              "fuel (燃料) / spark (火花) / curb (路缘石)",
+              "助长激发 / 引发触发 / 像路缘石一样勒住遏制",
+              "fuel inflation / spark debate / curb urban sprawl"
+            ],
+            [
+              "cushion (软垫) / mirror (镜子) / dwarf (侏儒)",
+              "缓冲减轻冲击 / 反映映射 / 使相形见绌（显得极渺小）",
+              "cushion the shock / mirror social shifts / dwarf earlier efforts"
+            ]
+          ]
+        },
+        "details": [
+          "身体部位名词动用家族：`head`（领导掌管；朝……进发）、`shoulder`（肩负承担责任）、`eye`（审视觊觎）、`voice`（公开表达意见担忧）、`back`（资助支持：state-backed）、`hand`（递交）。",
+          "工具与建筑名词动用家族：`bridge`（弥合差距）、`channel`（将资金/精力引导输送至……）、`anchor`（稳固锚定）、`filter`（过滤筛选）、`tailor`（专门量身定制：tailor policies to local needs）、`buttress / bolster`（像扶壁/垫枕一样加固支撑论点）。",
+          "形容词直接动用家族：`narrow`（缩小差距：narrow the divide）、`slow`（放缓：slow cognitive decline）、`empty`（排空流入）、`humble`（使感到谦卑渺小）、`level`（夷平；提出批评 level criticism against...）、`champion`（原名词冠军 → 动用“大力拥护捍卫”）。",
+          "动词反转为抽象可数名词（常配 `a + V` 或 `make a V`）：`a breakthrough`, `a trade-off`（权衡取舍）, `a setback`, `turnout`（出席率/投票率）, `know-how`（专门技术诀窍）, `must`（必做之事）。",
+          "写作提分心法：把啰嗦的 `have a bad effect on the economy and make the gap smaller` 替换为名词/形容词动用 `undermine growth while failing to narrow the income gap`，用词瞬间地道老练。"
+        ],
+        "mistakes": [
+          {
+            "wrong": "Public museums are places that are housing over ten thousand bronze artifacts.",
+            "right": "Public museums house over ten thousand bronze artifacts.",
+            "reason": "house 作及物动词直接意为“收藏、容纳、给……提供场馆”，描述客观常态馆藏直接用一般现在时 house 最精炼。"
+          },
+          {
+            "wrong": "The government tailored to the subsidy scheme for small rooftop farms.",
+            "right": "The government tailored the subsidy scheme to small rooftop farms.",
+            "reason": "tailor 作及物动词时结构为 `tailor A to B`（为适应 B 而量身定制 A），tailor 后直接跟宾语 A 不加 to。"
+          }
+        ],
+        "examples": [
+          {
+            "en": "Diversified wetland parks cushion low-lying districts against monsoon floods while harbouring rich amphibian biodiversity.",
+            "zh": "多样化的湿地公园既能为低洼街区缓冲季风洪水冲击，又能孕育栖息丰富的两栖动物多样性。",
+            "structureNote": "cushion（像软垫一样缓冲保护）与 harbouring（像避风港一样容纳孕育）均为经典名词动用！"
+          },
+          {
+            "en": "Current offshore wind turbine capacities utterly dwarf the experimental prototypes erected three decades ago.",
+            "zh": "如今海上风电机组的单机容量令三十年前竖立的实验原型机显得相形见绌。",
+            "structureNote": "dwarf 名词动用为及物谓语：“使……显得像矮人般渺小（远超……）”。"
+          }
+        ],
+        "examTip": "考研阅读猜词第一铁律：遇到每个字母都认识但连起来讲不通的“熟悉名词”，立刻看它是不是站在了【谓语动词】或【分词 `-ing/-ed`】的位置上——若是，把它的名词画面直接变成动作（`mirror` 镜子 → 像镜子一样映照出；`champion` 冠军 → 为……摇旗呐喊力挺）！",
+        "quiz": {
+          "question": "In 'Small modular firms weathered the supply-chain disruption far better than rigid conglomerates', what does 'weathered' mean?",
+          "options": [
+            "A. Predicted the local climate accurately",
+            "B. Survived and came through safely despite hardship",
+            "C. Eroded and broke apart under rain",
+            "D. Postponed operations until winter"
+          ],
+          "answerIndex": 1,
+          "explanation": "weather 作及物动词为高频熟词生性，意为“（船只或机构）经受住风暴考验、平安度过困难危机”，对应 B。"
+        }
+      },
+      {
+        "id": "g11_3",
+        "code": "11.3",
+        "title": "并列平行结构（Parallelism）对称铁律与省略句还原",
+        "levelTag": "完形/改错必查 / 长难句并列边界锁定",
+        "coreLogic": "并列连词（`and, but, or, nor, rather than`）以及成对关联并列词组（`not only...but also..., either...or..., neither...nor..., both...and..., not A but B`）在英语中就像一架绝对精密的天平：【天平左右两端的语法形态必须严格保持同构对称】——词性对词性、短语对短语（`to do` 对 `(to) do`、`doing` 对 `doing`、介短对介短）、从句对从句！而为了避免天平右端重复左端已出现过的相同助动词或谓语，英语又衍生出优雅的【并列省略与状语从句省略】。",
+        "deepDive": "命题人与阅卷官视角：在 50 词以上的考研或学术长句中，最难的往往不是看懂 `and` 本身，而是判断【这个 `and` 到底在并列哪两个层级】！找准并列左端锚点的唯一秘诀是【向右看紧跟 `and` 的第一个词的形态，然后向左回溯寻找完全同形态的词】：如果 `and` 后面紧跟 `that` 从句，向左找第一个 `that`（说明是并列双宾从/同位从）；如果 `and` 后面紧跟过去分词 `recrystallized`，向左找前一个过去分词或过去式（`dissolved and recrystallized`）；如果 `and` 后紧跟 `in turn to...` 不定式，向左找前一个 `to do`！",
+        "formula": "平行对称铁律：Coordinator(and/or/but/not only...but also) 左端形态 X ═══ 右端必为同构形态 X  ||  状从省略：When/While/If/Unless/Though + (省去与主句同指的主语 + be) + doing/done/adj./介短",
+        "comparisonTable": {
+          "headers": [
+            "句法现象",
+            "结构触发规则",
+            "地道对称/省略范例"
+          ],
+          "rows": [
+            [
+              "成对并列连词位置对称",
+              "`not only [X] but also [Y]` 中 X 与 Y 必须严丝合缝同级！",
+              "valid not only [in arid basins] but also [in humid deltas]（双介短严格对齐！）"
+            ],
+            [
+              "比较基准介词短语对称",
+              "`prefer A to B` / `more by A than by B`",
+              "succeeded more [through persistence] than [through luck]"
+            ],
+            [
+              "状语从句主语+be省略",
+              "当从句主语 = 主句主语（或为 `it is`）且含 `be` 动词时可整体省去 `S + be`",
+              "When (they are) exposed to saltwater, lime clasts dissolve."
+            ],
+            [
+              "不定式符号保留省略",
+              "为避免重复前文刚出现的动词短语，只保留到不定式符号 `to`（或 `to have / to be`）",
+              "He didn't cite the archive, though he had promised to (cite it)."
+            ]
+          ]
+        },
+        "details": [
+          "`rather than` 的平行对称特性：连接两个不定式时，后面的不定式常省 `to` 或用动词原形（chose to retrofit existing alleys rather than demolish historic blocks）；位于句首时固定用 `Rather than do / doing...`。",
+          "常见状语从句固定 `it + be` 省略结构：`if necessary` (= if it is necessary), `if possible`, `if any`（如果有的话）, `if ever`（如果曾经有过的话）, `if so`（如果是这样）, `if not`（如果不这样）, `when/where applicable`。",
+          "比较从句中的倒装省略：`Handwriting engages deeper neural synthesis than does passive keyboard typing`（为避免重复 `engages...`，用助动词 `does` 替代并置于长主语前保持尾重平衡！）。",
+          "多个不定式并列时的 `to` 省略规则：若多个不定式表示同一连贯方向的动作，第二个起可省 `to`（to select, summarize, and rephrase ideas）；但若前后两个不定式构成【鲜明对比对照】，第二个 `to` 绝对不能省（`To be or not to be`, `better to prevent floods than to rebuild after them`）！",
+          "so / neither / nor 简略承接省略：`so do coastal cities`（沿海城市也一样如此）vs `nor does groundwater recharge overnight`（地下水也无法在一夜之间回补）。"
+        ],
+        "mistakes": [
+          {
+            "wrong": "Pocket parks are valued for cooling summer streets, stormwater absorption, and to foster social ties.",
+            "right": "Pocket parks are valued for cooling summer streets, absorbing stormwater, and fostering social ties.",
+            "reason": "介词 for 后并列的三个宾语成分必须保持严格平行同构（统一使用动名词短语 cooling..., absorbing..., and fostering...，不可混入名词短语与不定式）。"
+          },
+          {
+            "wrong": "The sensor array was not only deployed along the bridge deck, but also beneath the underwater piers.",
+            "right": "The sensor array was deployed not only along the bridge deck, but also beneath the underwater piers.",
+            "reason": "but also 后面紧跟的是介词短语 beneath...，因此 not only 也必须挪到动词 deployed 之后紧贴介词短语 along...，确保两端都是介词短语严格对称！"
+          }
+        ],
+        "examples": [
+          {
+            "en": "When confronted with complex urban heatwaves, planners achieve more by weaving shaded green corridors through neighbourhoods than by relying solely on indoor air-conditioning.",
+            "zh": "面对复杂的城市热浪（状从省略 they are），规划者通过将林荫廊道织入社区所取得的成效，远大于单纯依赖室内空调。",
+            "structureNote": "句首 When confronted... 省略了主语和 be（planners are）；后半句 `by weaving...` 与 `by relying...` 严格平行对称。"
+          },
+          {
+            "en": "Extreme monsoons erode unprotected embankments far more rapidly today than did seasonal rains a century ago.",
+            "zh": "如今极端季风侵蚀无防护堤岸的速度，远快于一个世纪前的季节性降雨。",
+            "structureNote": "比较从句 `than did seasonal rains...` 用助动词 `did` 替代前文实义动词 `eroded` 并优雅倒装。"
+          }
+        ],
+        "examTip": "语法填空黄金送分技巧：只要空格前出现 `and / or / but / rather than`，先别急着想复杂语法——直接往左看跟它并列的兄弟动词长什么样（是 `-ing`、`-ed`、`to do` 还是三单 `-s`），照着兄弟的语法形态依样画葫芦，十拿九稳！",
+        "quiz": {
+          "question": "Effective academic note-taking requires actively selecting core arguments, summarizing causal chains, and ____ key concepts in one's own words.",
+          "options": [
+            "A. rephrase",
+            "B. to rephrase",
+            "C. rephrasing",
+            "D. rephrased"
+          ],
+          "answerIndex": 2,
+          "explanation": "requires 后由 A, B, and C 并列三个宾语：selecting..., summarizing..., and ____，遵循平行对称铁律，第三项必须同样采用动名词 rephrasing。"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mod_12_punctuation_discourse",
+    "order": 12,
+    "part": "特殊句式与实战",
+    "title": "12 学术转述、标点句法与巅峰长难句精拆",
+    "icon": "doc.text.magnifyingglass",
+    "summary": "打通学术文献转述时态规则、分号/冒号/双破折号句法边界与四类巅峰长难句全流程拆解",
+    "topics": [
+      {
+        "id": "g12_1",
+        "code": "12.1",
+        "title": "间接引语、学术文献转述动词与时空坐标退格规则",
+        "levelTag": "听力转述理解 / 考研雅思学术引证写作",
+        "coreLogic": "在日常生活与听力对话中，把别人的直接原话转述出来叫间接引语（Indirect Speech），当主句转述动词为过去时（`said / asked / warned`）时，从句须执行【时态退一格、人称随语境换、时间地点指示词远指化（now→then, here→there, yesterday→the day before）】及【疑问句一律恢复陈述语序】四大转换。而在考研阅读与雅思写作中，转述升级为【学术引证动词谱系（Reporting Verbs）】，一个转述动词就能暗藏作者是赞同、中立还是质疑！",
+        "deepDive": "命题人与阅卷官视角：阅读理解里的“作者态度题”与“观点归属题”几乎全靠转述动词破案！请仔细体会这三个词的褒贬潜台词：① `demonstrate / confirm / reveal / establish that...`（实证证实、揭示——作者【完全采信并背书】该结论是客观事实！）；② `argue / contend / maintain / posit that...`（主张、力陈、假定——中立呈现某派学者的学术观点，后文可能支持也可能修正）；③ `claim / allege / purport / cling to the notion that...`（单方面声称、宣称、死抱……观念——作者带有明显的【怀疑保留甚至准备在下句反驳打脸】的姿态！）。",
+        "formula": "过去主句 said/asked + [陈述语序从句：do→did | did/have done→had done | will→would]  ||  客观真理或学术普遍定律引证：主句现/过 + 从句恒保一般现在时！",
+        "comparisonTable": {
+          "headers": [
+            "学术转述态度阵营",
+            "高频代表动词群",
+            "阅读潜台词与写作使用场景"
+          ],
+          "rows": [
+            [
+              "强认同 / 实证背书类",
+              "demonstrate, confirm, verify, reveal, establish, document",
+              "表明后面跟的是经实验核实的可靠事实，作者持正向肯定立场"
+            ],
+            [
+              "中立学术论点陈述类",
+              "argue, contend, maintain, propose, posit, observe, note",
+              "客观引述学者论点，写作综述前人观点首选，避免通篇单调写 say/think"
+            ],
+            [
+              "质疑保留 / 待反驳靶子类",
+              "claim, assert without proof, allege, assume, take it for granted",
+              "暗示该说法缺乏充分实证或过于武断，紧接着往往出现 Yet / However 反驳！"
+            ],
+            [
+              "疑问/指令转述类",
+              "inquire whether/wh- + 陈述语序  |  urge/instruct/warn sb. (not) to do",
+              "一般疑问句转述必加 whether/if 并还原陈述语序；祈使句转述变不定式 to do"
+            ]
+          ]
+        },
+        "details": [
+          "间接引语第一语序红线：无论原话是多么强烈的特殊疑问句或一般疑问句，一旦变成宾语从句嵌入 `asked / wondered / investigated` 之后，【助动词绝对不能再放在主语前面】（误：`asked where did the runoff go` → 正：`asked where the runoff went`）！",
+          "时态退格的三大豁免特区：① 转述宇宙自然定律、客观科学真理（`confirmed that water expands upon freezing`）；② 转述的虚拟语气本身已是退格形态，保持不变；③ 原话中有明确绝对历史年份（`noted that Rome fell in 476 AD`，一般过去时可保留不必强变 `had fallen`）。",
+          "指示词与时空坐标远指转换表：`this/these → that/those`；`now → then / at that time`；`ago → before / earlier`；`today → that day`；`tomorrow → the next/following day`；`yesterday → the day before / the previous day`。",
+          "`suggest / advise / recommend / insist` 双轨转述：既可接 `that sb. (should) do`，其中 `advise / urge / warn / remind` 还可直接接 `sb. (not) to do`（注意 `suggest` 与 `insist` 绝不能接 `sb. to do`！）。",
+          "写作告别 `Many people think...` 的学术升级模板：`Proponents of compact cities contend that...`, `Skeptics, however, caution that...`, `Longitudinal trials demonstrate that...`。"
+        ],
+        "mistakes": [
+          {
+            "wrong": "The municipal auditor inquired why had the tunnel budget doubled within two years.",
+            "right": "The municipal auditor inquired why the tunnel budget had doubled within two years.",
+            "reason": "间接引语（宾语从句）必须恢复正常陈述语序（连接词 why + 主语 the tunnel budget + 过去完成谓语 had doubled），严禁保留疑问倒装语序。"
+          },
+          {
+            "wrong": "Critics warned municipal planners don't neglect subterranean drainage capacity.",
+            "right": "Critics warned municipal planners not to neglect subterranean drainage capacity.",
+            "reason": "否定祈使句转为间接引语时，应转化为不定式否定结构 `warn / tell / advise sb. not to do sth.`。"
+          }
+        ],
+        "examples": [
+          {
+            "en": "Industry lobbyists claimed that right-to-repair statutes would compromise device security; empirical records from early jurisdictions, however, demonstrated that safety incidents did not increase.",
+            "zh": "行业游说者曾声称“维修权”法规会危及设备安全；然而先行地区的实证记录证实，安全事故并未增加。",
+            "structureNote": "claimed（单方声称，埋下反驳伏笔）与 demonstrated（实证证实，一锤定音）形成鲜明态度对比；过去时 claimed 触发从句 would compromise 时态呼应。"
+          },
+          {
+            "en": "Researchers investigated whether brief daylight walks recalibrated afternoon circadian alertness more reliably than caffeine.",
+            "zh": "研究人员探究了短暂的自然光步行是否比咖啡因更可靠地校准午后昼夜节律清醒度。",
+            "structureNote": "investigated whether + 陈述语序宾语从句（一般疑问句转述规范形态）。"
+          }
+        ],
+        "examTip": "考研阅读首段若写 `Conventional wisdom holds / Critics have long claimed that X`，千万别把 X 当成文章中心思想选进去——出现 `claim / conventional wisdom` 十有八九是作者竖起来准备推翻的靶子！",
+        "quiz": {
+          "question": "The parliamentary panel asked the chief engineer ____ before full commercial operation.",
+          "options": [
+            "A. how many stress tests had the turbine undergone",
+            "B. how many stress tests the turbine had undergone",
+            "C. that how many stress tests the turbine underwent",
+            "D. whether had the turbine undergone stress tests"
+          ],
+          "answerIndex": 1,
+          "explanation": "asked 后接特殊疑问词引导的宾语从句，既不能多余叠加 that，也必须把疑问倒装恢复为【疑问词组 (how many stress tests) + 主语 (the turbine) + 谓语 (had undergone)】的严格陈述语序，故选 B。"
+        }
+      },
+      {
+        "id": "g12_2",
+        "code": "12.2",
+        "title": "英语标点符号句法学：分号、冒号、双破折号与括号解构",
+        "levelTag": "阅读秒读跳读利器 / 雅思高分作文标点规范",
+        "coreLogic": "中文标点主要靠语感停顿（一个逗号往往一路打到底），而英文标点是一套【严格受语法支配的逻辑运算符】！读懂分号 `;`、冒号 `:`、单破折号 `—` 与双破折号 `— ... —` 的运算规则，阅读时就能瞬间看出前后两句话是并列镜像、总分揭晓还是可整体跳过的补充插入语；写作时更能彻底杜绝逗号粘连病句。",
+        "deepDive": "命题人与阅卷官视角：在考研与雅思阅读中，标点符号本身就是免费送分的“逻辑等号”！请牢记三大标点破题铁律：① **分号 `;` = 并列平行等号**——分号前后必然是两个语法独立、话题高度对称或正反对比的完整句子（若前半句有个生词看不懂，看分号后半句往往就能顺推出同向或反向含义！）；② **冒号 `:` 与句末单破折号 `—` = 聚焦放大镜（即“具体而言就是……”）**——前面往往是抽象概括词（`a thorny dilemma:` / `one decisive advantage —`），冒号或破折号后面就是对该抽象词最直白的同义解释，阅读答案 80% 就藏在冒号/破折号后面！③ **双破折号 `— X —` 或双逗号 `, X ,` = 括弧附加说明**——第一遍抓主干时直接整块跳过，主语和真谓语立刻无缝拼接！",
+        "formula": "主句 1 [完整SVO] ; 主句 2 [完整SVO]  ||  抽象总起句 [完整SVO] : 具体解释/列举/结论  ||  主语 S — [插入同位语/分词/从句] — 真谓语 V",
+        "comparisonTable": {
+          "headers": [
+            "英文核心标点",
+            "语法合法性边界",
+            "阅读与写作核心运算功能"
+          ],
+          "rows": [
+            [
+              "逗号 `,`",
+              "【绝不能】单独连接两个无连词的完整主谓句！",
+              "只能隔离句首状语、非限制性从句、分词伴随或 `A, B, and C` 并列三项"
+            ],
+            [
+              "分号 `;`",
+              "两侧【必须都是】能独立成句的完整主谓结构（或含逗号的复杂大并列项）",
+              "替代 `, and / , but`；或配 `; however, / ; consequently,` 连接逻辑紧密的两句"
+            ],
+            [
+              "冒号 `:`",
+              "冒号【前面】原则上必须是一个语法完整的句子；后面可接名词列举、短语或解释句",
+              "由总到分揭晓谜底、解释原因或引出具体清单（切勿在介词或系动词后乱打冒号：`*such as: A, B` 错！）"
+            ],
+            [
+              "破折号 `—` (Em-dash)",
+              "成对 `— ... —` 嵌入句中作插入语；单个 `—` 置句尾作强力收束同位语或反转总结",
+              "外刊高频王牌标点：比括号强调感更强，比冒号更具修辞张力"
+            ]
+          ]
+        },
+        "details": [
+          "英文无顿号 `、` 与书名号 `《》`！写作切忌把中文顿号带进英文卷面——并列三项 `A、B 和 C` 在学术英文中规范写为牛津逗号格式 `A, B, and C`；书名、期刊名、报告名在打印体中用*斜体*（手写卷面可加双引号或首字母大写）。",
+          "禁止在 `such as`、`including`、`for example` 或系动词 `are` 后面直接打冒号！误：`The system includes: sensors, valves, and pumps.` → 正：`The system includes sensors, valves, and pumps.` 或先写完整句 `The system comprises three core modules: sensors, valves, and pumps.`！",
+          "连字符 `-`（Hyphen，短）vs 破折号 `—`（Em-dash，长）：短连字符用于把多个词捆绑成一个前置复合形容词（`a two-thousand-year-old Roman pier`, `state-of-the-art sensors`，注意内部名词一律单数！）；长破折号用于句法插入与句尾重锤解释。",
+          "复杂列表中的“超级分号”：当并列的三个分项内部本身已经包含了逗号时，为了防止层级混乱，分项与分项之间升级使用分号 `;` 隔开。",
+          "括号 `(...)` 在学术阅读中的定位作用：括号内常给出缩写全称、量化百分比、年份区间或术语定义，细节定位题扫描大写字母与括号数字极快，但主旨阅读第一遍可先跳过。"
+        ],
+        "mistakes": [
+          {
+            "wrong": "Sponge cities rely on three green elements, permeable pavements, rain gardens, and retention ponds.",
+            "right": "Sponge cities rely on three green elements: permeable pavements, rain gardens, and retention ponds.",
+            "reason": "前半句 `three green elements` 是抽象总括，后面列举具体三要素对其展开解释，应用冒号 `:`（或长破折号 `—`）领起，用逗号会造成同位列举与并列边界含混。"
+          },
+          {
+            "wrong": "Urban micro-parks require minimal land, they deliver substantial summer cooling.",
+            "right": "Urban micro-parks require minimal land; they deliver substantial summer cooling.",
+            "reason": "前后均为独立完整的主谓宾句子且中间无连词，单用逗号属典型 Comma Splice 语法错误，改为分号 `;`（或加 `, yet / , and`）即完全规范。"
+          }
+        ],
+        "examples": [
+          {
+            "en": "The advantage of handwriting stems from one decisive cognitive constraint: unable to transcribe every word verbatim, learners must synthesize ideas on the spot.",
+            "zh": "手写笔记的优势源于一项决定性的认知约束：由于无法逐字照抄每句话，学习者必须当场对观点进行综合提炼。",
+            "structureNote": "冒号前完整句抛出抽象悬念 `one decisive cognitive constraint`，冒号后完整句直接揭晓该约束的具体机制。"
+          },
+          {
+            "en": "Early synthetic plastics — once celebrated by mid-century sculptors as symbols of eternal modernity — began yellowing and crumbling within six decades.",
+            "zh": "早期合成塑料——曾被二十世纪中叶雕塑家盛赞为永恒现代性的象征——在不到六十年间便开始发黄碎裂。",
+            "structureNote": "捂住双破折号 `— once celebrated... modernity —`，主干 `Early synthetic plastics began yellowing and crumbling...` 一目了然，且讽刺反差拉满。"
+          }
+        ],
+        "examTip": "阅读考场抢分口诀：题干问某抽象概念原因或内涵，回原文定位句看到冒号 `:` 或句尾单破折号 `—`，【答案 90% 就躺在该符号后面的那半句话里】！",
+        "quiz": {
+          "question": "Which sentence uses academic English punctuation CORRECTLY?",
+          "options": [
+            "A. Coastal buffers include: mangrove forests, salt marshes, and oyster reefs.",
+            "B. Mangrove roots trap sediment, moreover, they dissipate storm-surge energy.",
+            "C. Mangrove roots trap sediment; moreover, they dissipate storm-surge energy.",
+            "D. Because mangrove roots trap sediment; coastal erosion slows markedly."
+          ],
+          "answerIndex": 2,
+          "explanation": "A 在及物动词 include 后误加冒号；B 用逗号连接连接副词 moreover 造成逗号粘连；D 把因为从句与主句用分号切断导致前半句成残缺从句碎片；唯有 C `完整分句 ; moreover, 完整分句` 100% 符合学术标点规范！"
+        }
+      },
+      {
+        "id": "g12_3",
+        "code": "12.3",
+        "title": "巅峰实战：四大类考场超长难句全流程解剖图谱",
+        "levelTag": "考研英一 / 雅思 Passage 3 / 外刊终极通关",
+        "coreLogic": "一切考场超长难句，本质上都不过是把前面 35 讲学过的模块做【2 到 4 层组合嵌套】。归纳历年考研英语（一）翻译与阅读 Passage 最难的句子，95% 归属于四大经典母型：①【主谓远距分隔型（主语后挂长定从/同位从/双破折号）】；②【多重右向递进嵌套型（宾从套定从再套分词结果）】；③【句首长状语+倒装主干型（否定/Only/表语前置）】；④【长比较+代词替代+省略复合型】。本讲把四类母型逐层解剖，完成从语法规则到考场直觉的闭环。",
+        "deepDive": "命题人与阅卷官视角：很多同学做长难句分析时喜欢拿着笔从第一个单词往后硬抠，抠到第 25 个词早就忘了句首主语是谁。真正的母语级阅读眼动轨迹是【变焦扫描（Zoom Out → Zoom In）】：第一眼先缩放到全局视角，利用标点（逗号、双破折号、冒号）和路标词（`While / Although / Not until / that / which / where`）把 60 个词切成 3–4 个语义意群块（Chunks），瞬间揪出那个没有被任何连词包裹的【一级主句谓语动词】；第二眼再放大各个修饰块，判断每个块是往前贴标签（定语/同位语）还是搭逻辑舞台（时间/原因/让步/条件状语）。按意群块推进，60 词长句与 12 词短句在脑中的认知负荷毫无二致！",
+        "formula": "全局切块公式：[句首状语块 ,] + 核心主语 S + (— 后置分词/定从/同位从插入块 —) + 【唯一主句真谓语 V】 + 核心宾/表 O/P + [, 分词结果 / 定从递进尾块]",
+        "comparisonTable": {
+          "headers": [
+            "四大长难句母型",
+            "典型结构指纹",
+            "考场一招破敌切分点"
+          ],
+          "rows": [
+            [
+              "① 主谓远距劈开型",
+              "`The contention [that... / — made by... —] has sparked...`",
+              "从句首主语向后跳过从句与破折号，找到【第二个限定性谓语】即为主干真谓语！"
+            ],
+            [
+              "② 右向链式套娃型",
+              "`...argued that policies [designed to... where...] risk undermining...`",
+              "每遇到一个 `that/which/where/分词` 就斜划一刀 ` / `，按意群顺译+短拆，绝不倒装硬塞！"
+            ],
+            [
+              "③ 倒装/强调伪装型",
+              "`Not until... did...` | `On top of... sits...` | `It is... that...`",
+              "先把提前的助动词 `did/has` 或系表复位，或剥掉 `It is...that` 强调外壳直取内核！"
+            ],
+            [
+              "④ 比较替代省略型",
+              "`...more by doing A than (by) doing B` | `higher than that of...`",
+              "优先圈出配对路标（`more...than` / `not so much...as` / `just as...so`），还原 `that/those/did`！"
+            ]
+          ]
+        },
+        "details": [
+          "实战演练 Step-by-Step 检查单：① 句首第一个词是不是从句连词（`While / Given that / Once`）或非谓语（`Faced with... / Having isolated...`）？若是，直接一路扫到第一个逗号，这一整块全是【状语前奏】，逗号后面才真正开始出现主句主语！",
+          "② 主句主语亮相后，如果紧跟着出现了 `who / which / that / whose / where`、破折号 `—`、逗号 `,` 或分词 `doing / done`，说明主语被挂上了【后置定语或同位语包袱】——把包袱括到从句结束处，后面紧接着露出来的那个动词才是【全句心脏（主干谓语）】！",
+          "③ 碰到 `and` 或 `but` 时，务必用 11.3 讲的平行法则往右看一眼：若 `and` 后是带时态的新主谓句，切为并列大句；若 `and` 后是第二个 `that`（`argued that... and that...`），切为并列双宾语从句！",
+          "④ 考研英译汉“顺拆重组法”：英文习惯像树枝一样往右无限挂接从句，中文习惯按“先因后果、先背景后结论、短定语前置、长定语拆成独立短句（复指先行词：‘这一机制……’ / ‘此类举措……’）”铺排——大胆断成两到三个精炼中文分句，切忌译成带三个“的”字的欧化病句！",
+          "⑤ 每天精读复盘真题时，挑出 2 句定位证据长句，亲手用斜杠 `/` 切出 `[主干]` 与 `(修饰块)` 并朗读三遍，两周即可形成肌肉记忆。"
+        ],
+        "mistakes": [
+          {
+            "wrong": "欧化生硬错译：由检验来自意大利中部的两千年前海港混凝土的材料科学家所作出的活性石灰颗粒能自动封堵充满海水的裂纹的发现启发了新一代低碳基础设施。",
+            "right": "地道分句顺译：材料科学家在检验意大利中部两千年前的海港混凝土时发现，活性石灰颗粒能自动封堵渗入海水的微裂纹；这一发现启发了新一代低碳基础设施的研发。",
+            "reason": "当主语带有超过 12 词的分词后置定语与同位语从句时，绝不可全部硬塞到中文“……的发现”前面！应先独立译出核心发现内容，再用代词复指“这一发现启发了……”顺接主干谓语。"
+          },
+          {
+            "wrong": "误判主干谓语：把 `Scholars confined within isolated silos often struggle...` 中的 `confined` 当成过去时谓语，导致读到 `struggle` 时语法崩溃。",
+            "right": "精准剥离非谓：`confined within isolated silos` 后无宾语，系过去分词短语作后置定语（= who are confined...），`struggle` 才是全句唯一主干谓语！",
+            "reason": "看到 `-ed` 形式紧贴名词后且后面跟介词短语（`confined within... / based on... / exposed to...`），99% 是过去分词后置定语而非主动过去时谓语！"
+          }
+        ],
+        "examples": [
+          {
+            "en": "[句首让步状从: While digital sensors can flag statistical anomalies within milliseconds,] [主句主语: the deeper question] [介短+同位语修饰块: of whether an interdisciplinary hypothesis genuinely advances human understanding] [主句真谓语: remains] [表语: one] [定从尾块: that only seasoned scholars — drawing upon decades of conceptual synthesis — are equipped to answer.]",
+            "zh": "尽管数字传感器能在数毫秒内标记出统计异常，但“一项跨学科假说是否真正增进了人类理解”这一更深层的问题，依然是一个唯有积淀了数十年概念综合功力的资深学者才有能力回答的问题。",
+            "structureNote": "四层满贯综合句：句首 While 让步状从 + `of whether...` 同位语介词块劈开主谓 + 主系表主干 `the deeper question remains one` + `that...` 定语从句内部再嵌双破折号 `— drawing upon... —` 分词状语！"
+          },
+          {
+            "en": "[倒装否定标志+状语: Not until electron microscopy revealed reactive white lime clasts embedded in volcanic ash] [部分倒装主干: did modern engineers grasp] [宾语+方式比较: why Roman seawalls withstood saltwater corrosion far more durably than do conventional steel-reinforced piers.]",
+            "zh": "直到电子显微镜揭示出嵌在火山灰中的活性白色石灰颗粒，现代工程师才终于领悟：为何古罗马海堤抵御海水侵蚀的耐久度远胜于传统的钢筋混凝土防波堤。",
+            "structureNote": "集齐 `Not until` 句首触发主句 `did modern engineers grasp` 部分倒装、`embedded in...` 过去分词后置定语、`why` 宾语从句及 `than do...` 比较倒装省略四大高阶考点！"
+          }
+        ],
+        "examTip": "考场 15 秒破长句总口诀：【一括句首状语到逗号，二跳主后定同破折号，三抓裸奔时态真谓语，四顺短定拆译长尾梢】！",
+        "quiz": {
+          "question": "Identify the SINGLE main-clause finite predicate verb in: 'Proposals drafted by municipal planners to convert vacant downtown alleys into shaded micro-parks that absorb summer runoff have gained overwhelming public support.'",
+          "options": [
+            "A. drafted",
+            "B. convert",
+            "C. absorb",
+            "D. have gained"
+          ],
+          "answerIndex": 3,
+          "explanation": "剥洋葱实战：句首核心主语是 `Proposals`；`drafted by...` 是过去分词后置定语，`to convert...` 是目的不定式，`that absorb...` 是修饰 micro-parks 的定语从句谓语——把这三层修饰壳全剥掉后，`Proposals` 直接会师全句唯一主干真谓语 `have gained`！"
         }
       }
     ]

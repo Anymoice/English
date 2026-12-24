@@ -1,0 +1,77 @@
+{
+  "id": "cet4_2025_06_p2",
+  "sourceType": "CET-4",
+  "year": 2025,
+  "sessionLabel": "2025年6月卷 · 第一套",
+  "sectionBadge": "精",
+  "sectionName": "仔细阅读 Section C",
+  "sectionOrder": 2,
+  "questionTypeGroup": "阅读理解",
+  "paperTypeTag": "仔细阅读",
+  "collectionTitle": "2025年6月大学英语四级 · Section C",
+  "title": "Campus Repair Cafes Teach Students Practical Engineering",
+  "subtitle": "限时 10 分钟 · 四选一仔细阅读",
+  "recommendedMinutes": 10,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "c4_25p2_1",
+      "label": "1",
+      "translation": "在多所高校周末开放的“维修咖啡角”里，工程系志愿者指导同学们亲手焊接松脱耳机线、更换台灯开关，既延长了物品寿命，又消除了初学者对拆解电子产品的畏惧。",
+      "sentences": [
+        {
+          "id": "c4_25p2_1_s1",
+          "text": "At weekend campus repair cafes, engineering volunteers guide fellow students through soldering loose headphone wires and replacing desk-lamp switches, extending product lifespans while demystifying everyday electronics.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "c4_25p2_g1",
+      "type": "single_choice",
+      "title": "Question 1 · Careful Reading",
+      "instruction": "Choose the best answer A, B, C, or D.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "What benefit do campus repair cafes bring to participating students?",
+          "options": [
+            {
+              "key": "A",
+              "text": "They sell brand-new headphones at wholesale discounts."
+            },
+            {
+              "key": "B",
+              "text": "They help students gain hands-on confidence fixing daily items."
+            },
+            {
+              "key": "C",
+              "text": "They replace mandatory undergraduate physics exams."
+            },
+            {
+              "key": "D",
+              "text": "They recycle old textbooks into paper cups."
+            }
+          ],
+          "acceptedAnswers": [
+            "B"
+          ],
+          "evidenceSentenceIds": [
+            "c4_25p2_1_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "gain hands-on confidence fixing daily items",
+              "passagePhrase": "guide fellow students ... while demystifying everyday electronics"
+            }
+          ],
+          "explanation": "原文指出志愿者指导同学亲手修理日常电器并消除对电子构造的神秘畏惧感，对应 B。"
+        }
+      ]
+    }
+  ]
+}

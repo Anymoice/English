@@ -6,7 +6,9 @@
       "title": "高考英语 3500 核心高频词",
       "subtitle": "完形填空与阅读理解必考骨干词汇",
       "tag": "考纲核心",
-      "level": "基础 — 进阶"
+      "level": "基础 — 进阶",
+      "kind": "word",
+      "pairedPhraseBookId": "phrase_gk"
     },
     {
       "id": "gk_writing",
@@ -14,7 +16,9 @@
       "title": "高考书面表达与读后续写高分词",
       "subtitle": "替换简单口语词，直击应用文与续写亮点",
       "tag": "冲刺 135+",
-      "level": "高分进阶"
+      "level": "高分进阶",
+      "kind": "word",
+      "pairedPhraseBookId": "phrase_gk"
     },
     {
       "id": "cet4_core",
@@ -22,7 +26,9 @@
       "title": "四级（CET-4）高频核心词汇",
       "subtitle": "覆盖四级听力对话、长篇匹配与仔细阅读核心词",
       "tag": "四级必刷",
-      "level": "CET-4"
+      "level": "CET-4",
+      "kind": "word",
+      "pairedPhraseBookId": "phrase_cet"
     },
     {
       "id": "cet6_academic",
@@ -30,7 +36,9 @@
       "title": "六级（CET-6）深度阅读与翻译进阶词",
       "subtitle": "聚焦六级社会评论、科技生态与传统文化翻译",
       "tag": "六级高分",
-      "level": "CET-6"
+      "level": "CET-6",
+      "kind": "word",
+      "pairedPhraseBookId": "phrase_cet"
     },
     {
       "id": "ky_core",
@@ -38,7 +46,9 @@
       "title": "考研英语大纲核心高频词（英一/英二）",
       "subtitle": "精选外刊同源学术论证动词、抽象名词与态度词",
       "tag": "大纲骨干",
-      "level": "考研核心"
+      "level": "考研核心",
+      "kind": "word",
+      "pairedPhraseBookId": "phrase_ky"
     },
     {
       "id": "ky_polysemy",
@@ -46,7 +56,9 @@
       "title": "考研英语必考“熟词僻义”专项册",
       "subtitle": "专治每个字母都认识但整句读不懂的命题高频陷阱",
       "tag": "重难点突破",
-      "level": "熟词僻义"
+      "level": "熟词僻义",
+      "kind": "word",
+      "pairedPhraseBookId": "phrase_ky"
     },
     {
       "id": "ielts_synonym",
@@ -54,7 +66,9 @@
       "title": "雅思阅读与听力考场同义替换词库",
       "subtitle": "每词绑定剑雅真题“题干 ↔ 原文”高频替换链",
       "tag": "剑雅替换",
-      "level": "Band 7.0+"
+      "level": "Band 7.0+",
+      "kind": "word",
+      "pairedPhraseBookId": "phrase_ielts"
     },
     {
       "id": "toefl_academic",
@@ -62,7 +76,49 @@
       "title": "托福 / 雅思六大学术场景核心词",
       "subtitle": "涵盖生态农业、地质天文、认知心理与城市规划",
       "tag": "学术场景",
-      "level": "TOEFL / IELTS"
+      "level": "TOEFL / IELTS",
+      "kind": "word",
+      "pairedPhraseBookId": "phrase_ielts"
+    },
+    {
+      "id": "phrase_gk",
+      "stage": "高考阶段",
+      "kind": "phrase",
+      "title": "高考高频短语与句型训练",
+      "subtitle": "完形固定搭配、应用文与读后续写必背黄金词组",
+      "tag": "短语专项",
+      "level": "高考核心",
+      "pairedPhraseBookId": null
+    },
+    {
+      "id": "phrase_cet",
+      "stage": "四六级阶段",
+      "kind": "phrase",
+      "title": "四六级听力与翻译高频词组",
+      "subtitle": "覆盖短篇新闻、长对话习语与中国社会文化翻译搭配",
+      "tag": "听力翻译",
+      "level": "CET-4/6",
+      "pairedPhraseBookId": null
+    },
+    {
+      "id": "phrase_ky",
+      "stage": "考研阶段",
+      "kind": "phrase",
+      "title": "考研高频核心短语与介词搭配",
+      "subtitle": "精选英一/英二完形与阅读长难句高频短语动词及逻辑词伙",
+      "tag": "集中突破",
+      "level": "考研必背",
+      "pairedPhraseBookId": null
+    },
+    {
+      "id": "phrase_ielts",
+      "stage": "托福雅思",
+      "kind": "phrase",
+      "title": "雅思学术同义词伙与写作短语",
+      "subtitle": "剑雅阅读题干替换词组与大作文 Band 7.5+ 地道学术表达",
+      "tag": "学术词伙",
+      "level": "Band 7.5+",
+      "pairedPhraseBookId": null
     }
   ],
   "words": [
@@ -1217,6 +1273,438 @@
       "examNote": "地质考古高频术语：stratigraphic layers 地层层序",
       "exampleEn": "Ice-core stratigraphy preserves an unbroken chronicle of ancient volcanic ash.",
       "exampleZh": "冰芯地层序列保存着远古火山灰的不间断编年记录。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "make every endeavour to",
+      "phonetic": "/ɪnˈdevə(r)/",
+      "briefDefinition": "竭尽全力做某事",
+      "examNote": "写作满分替换 try one's best to do",
+      "exampleEn": "We should make every endeavour to preserve historic alleys.",
+      "exampleZh": "我们应当竭尽全力保护历史街巷。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "take ... into account",
+      "phonetic": "/əˈkaʊnt/",
+      "briefDefinition": "把……考虑在内",
+      "examNote": "等价替换 take ... into consideration / allow for",
+      "exampleEn": "Planners must take elderly commuters' needs into account.",
+      "exampleZh": "规划者必须把老年通勤者的需求考虑在内。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "attach great importance to",
+      "phonetic": "/ɪmˈpɔːtns/",
+      "briefDefinition": "高度重视……（to 为介词）",
+      "examNote": "应用文倡议书万能句型：后接名词或动名词 doing",
+      "exampleEn": "Schools attach great importance to cultivating critical thinking.",
+      "exampleZh": "学校高度重视培养批判性思维。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "live up to",
+      "phonetic": "/lɪv ʌp tuː/",
+      "briefDefinition": "不辜负；达到（期望或标准）",
+      "examNote": "完形高频短语：live up to one's expectations",
+      "exampleEn": "The newly opened pocket park lived up to residents' expectations.",
+      "exampleZh": "新开放的口袋公园没有辜负居民们的期待。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "break down",
+      "phonetic": "/breɪk daʊn/",
+      "briefDefinition": "（机器）抛锚；分解（化学物质）；谈判破裂；情绪崩溃",
+      "examNote": "一词多义核心短语：微生物分解塑料用 break down plastics",
+      "exampleEn": "Soil microbes slowly break down fallen leaves into humus.",
+      "exampleZh": "土壤微生物将落叶缓慢分解为腐殖质。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "make up for",
+      "phonetic": "/meɪk ʌp fɔː(r)/",
+      "briefDefinition": "弥补，补偿",
+      "examNote": "近义替换 compensate for",
+      "exampleEn": "Careful field notes can make up for limited memory.",
+      "exampleZh": "细致的田野笔记可以弥补记忆力的局限。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "in terms of",
+      "phonetic": "/ɪn tɜːmz əv/",
+      "briefDefinition": "在……方面；从……角度来看",
+      "examNote": "议论文维度切分短语",
+      "exampleEn": "Aeroponics excels in terms of water conservation.",
+      "exampleZh": "气雾栽培在节约用水方面表现卓越。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "arise from",
+      "phonetic": "/əˈraɪz frɒm/",
+      "briefDefinition": "由……引起，起因于",
+      "examNote": "注意区分 rise / raise / arouse；过去式 arose",
+      "exampleEn": "Many traffic accidents arise from distraction and fatigue.",
+      "exampleZh": "许多交通事故起因于分心与疲劳。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "turn out (to be)",
+      "phonetic": "/tɜːn aʊt/",
+      "briefDefinition": "结果证明是，原来是",
+      "examNote": "读后续写结尾升华高频短语",
+      "exampleEn": "What seemed a setback turned out to be a blessing in disguise.",
+      "exampleZh": "看似挫折的事情结果证明是塞翁失马。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "on behalf of",
+      "phonetic": "/ɒn bɪˈhɑːf əv/",
+      "briefDefinition": "代表（某人或团体）",
+      "examNote": "演讲稿与信函开篇必备表达",
+      "exampleEn": "On behalf of the student union, I extend our warmest welcome.",
+      "exampleZh": "我谨代表学生会致以最热烈的欢迎。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "have access to",
+      "phonetic": "/ˈækses/",
+      "briefDefinition": "有机会使用/接触到……（to 为介词）",
+      "examNote": "等价表达 gain access to；形容词 accessible to",
+      "exampleEn": "Every resident now has access to shaded green space within five minutes.",
+      "exampleZh": "如今每位居民步行五分钟内都能享受到林荫绿地。"
+    },
+    {
+      "bookId": "phrase_gk",
+      "lemma": "put off",
+      "phonetic": "/pʊt ɒf/",
+      "briefDefinition": "推迟，延期",
+      "examNote": "同义替换 postpone / delay（后接动名词 doing）",
+      "exampleEn": "Never put off till tomorrow what should be verified today.",
+      "exampleZh": "切勿把今天应核实的事拖到明天。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "account for",
+      "phonetic": "/əˈkaʊnt fɔː(r)/",
+      "briefDefinition": "（在数量上）占……比例；解释……的原因",
+      "examNote": "四六级图表与阅读双核心义项！",
+      "exampleEn": "Renewables now account for over a third of regional power output.",
+      "exampleZh": "可再生能源如今占该地区发电量的三分之一以上。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "give rise to",
+      "phonetic": "/ɡɪv raɪz tuː/",
+      "briefDefinition": "引起，导致，使发生（to 为介词）",
+      "examNote": "高分替换 cause / lead to / trigger",
+      "exampleEn": "Chronic sleep loss gives rise to impaired spatial memory.",
+      "exampleZh": "长期睡眠不足会导致空间记忆受损。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "resort to",
+      "phonetic": "/rɪˈzɔːt tuː/",
+      "briefDefinition": "诉诸，求助于，不得不采用（to 为介词）",
+      "examNote": "后接名词或动名词 doing；名词形式 as a last resort",
+      "exampleEn": "Planners resorted to converting vacant corners into micro-parks.",
+      "exampleZh": "规划者转而采用将闲置街角改造为微公园的做法。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "keep pace with",
+      "phonetic": "/kiːp peɪs wɪð/",
+      "briefDefinition": "跟上……的步伐，与……同步发展",
+      "examNote": "六级科技与社会类翻译常考词组",
+      "exampleEn": "Grid storage must keep pace with booming solar capacity.",
+      "exampleZh": "电网储能必须跟上光伏装机激增的步伐。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "be bound to",
+      "phonetic": "/bi baʊnd tuː/",
+      "briefDefinition": "必定会，注定会（后接动词原形）",
+      "examNote": "六级议论文表强烈必然趋势",
+      "exampleEn": "Unchecked groundwater pumping is bound to cause land subsidence.",
+      "exampleZh": "无节制抽取地下水必定会导致地面沉降。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "stem from",
+      "phonetic": "/stem frɒm/",
+      "briefDefinition": "源于，植根于",
+      "examNote": "四六级阅读因果定位标志词：替换 originate from / derive from",
+      "exampleEn": "The advantage of handwriting stems from active cognitive synthesis.",
+      "exampleZh": "手写笔记的优势源于大脑的主动综合加工。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "do away with",
+      "phonetic": "/duː əˈweɪ wɪð/",
+      "briefDefinition": "废除，取消，摆脱",
+      "examNote": "同义替换 abolish / eliminate",
+      "exampleEn": "Modern ports have largely done away with manual cargo tallies.",
+      "exampleZh": "现代港口已基本淘汰了人工货物清点。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "bring about",
+      "phonetic": "/brɪŋ əˈbaʊt/",
+      "briefDefinition": "带来，引起，促成（深远变化）",
+      "examNote": "六级翻译高频：bring about profound transformations",
+      "exampleEn": "High-speed rail has brought about closer regional integration.",
+      "exampleZh": "高铁促成了更紧密的区域一体化。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "pave the way for",
+      "phonetic": "/peɪv ðə weɪ fɔː(r)/",
+      "briefDefinition": "为……铺平道路，奠定基础",
+      "examNote": "科技史与政策类文章高频词伙",
+      "exampleEn": "Curie's isolation of radium paved the way for modern radiotherapy.",
+      "exampleZh": "居里夫人分离出纯镭为现代放射治疗铺平了道路。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "at the mercy of",
+      "phonetic": "/ˈmɜːsi/",
+      "briefDefinition": "任凭……摆布，完全受……支配",
+      "examNote": "环境与历史类阅读高频短语",
+      "exampleEn": "Without coastal mangroves, villages were left at the mercy of storm surges.",
+      "exampleZh": "失去海岸红树林后，村落完全暴露在风暴潮的威胁之下。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "fall short of",
+      "phonetic": "/fɔːl ʃɔːt əv/",
+      "briefDefinition": "未达到（目标、预期或标准）",
+      "examNote": "经济与工程评测常考表达",
+      "exampleEn": "Quarterly battery yields fell slightly short of projections.",
+      "exampleZh": "季度电池产量略低于预期目标。"
+    },
+    {
+      "bookId": "phrase_cet",
+      "lemma": "in the wake of",
+      "phonetic": "/ɪn ðə weɪk əv/",
+      "briefDefinition": "紧随……之后；作为……的后果",
+      "examNote": "新闻报道与阅读时间因果短语",
+      "exampleEn": "Stricter building codes were enacted in the wake of the earthquake.",
+      "exampleZh": "地震发生后，当地颁布了更严格的建筑抗震规范。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "be subject to",
+      "phonetic": "/ˈsʌbdʒɪkt tuː/",
+      "briefDefinition": "受制于；易遭受；须经……批准（to 为介词！）",
+      "examNote": "考研阅读与完形头号高频短语！",
+      "exampleEn": "All algorithmic models are subject to rigorous external auditing.",
+      "exampleZh": "所有算法模型均须接受严格的外部审计。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "at the expense of",
+      "phonetic": "/ɪkˈspens/",
+      "briefDefinition": "以牺牲……为代价",
+      "examNote": "考研议论文本权衡利弊必考短语",
+      "exampleEn": "Short-term GDP growth must never come at the expense of ecological resilience.",
+      "exampleZh": "短期经济增长绝不能以牺牲生态韧性为代价。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "in light of",
+      "phonetic": "/ɪn laɪt əv/",
+      "briefDefinition": "鉴于，考虑到，根据（新情况或新证据）",
+      "examNote": "完形逻辑衔接高频词：替换 given / in view of",
+      "exampleEn": "In light of recent core samples, geologists revised the timeline.",
+      "exampleZh": "鉴于近期的岩芯样本，地质学家修正了年代序列。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "fall prey to",
+      "phonetic": "/fɔːl preɪ tuː/",
+      "briefDefinition": "沦为……的牺牲品；深受……之害",
+      "examNote": "考研外刊地道隐喻短语（to 为介词）",
+      "exampleEn": "Novice investors easily fall prey to survivorship bias.",
+      "exampleZh": "新手投资者极易陷入幸存者偏差的误区。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "come under scrutiny",
+      "phonetic": "/ˈskruːtəni/",
+      "briefDefinition": "受到仔细审查，置于严格监督之下",
+      "examNote": "法律、科技伦理题材核心词伙",
+      "exampleEn": "Tech monopolies have come under intense antitrust scrutiny.",
+      "exampleZh": "科技巨头已受到严密的反垄断审查。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "lend weight to",
+      "phonetic": "/lend weɪt tuː/",
+      "briefDefinition": "有力支持，增加……的可信度/分量",
+      "examNote": "考研科学论证阅读态度标志",
+      "exampleEn": "Field measurements lend strong weight to the cooling hypothesis.",
+      "exampleZh": "实地测量数据有力支持了降温假说。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "by virtue of",
+      "phonetic": "/ˈvɜːtʃuː/",
+      "briefDefinition": "凭借，由于，依靠",
+      "examNote": "完形介词短语辨析常客",
+      "exampleEn": "Roman piers endured for millennia by virtue of reactive lime clasts.",
+      "exampleZh": "罗马防波堤凭借活性石灰颗粒得以屹立两千年。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "reconcile A with B",
+      "phonetic": "/ˈrekənsaɪl/",
+      "briefDefinition": "使 A 与 B 相协调/兼容",
+      "examNote": "考研阅读主旨题高频动词搭配",
+      "exampleEn": "Planners strive to reconcile heritage preservation with modern transit.",
+      "exampleZh": "规划者努力使遗产保护与现代交通相协调。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "hinge on / upon",
+      "phonetic": "/hɪndʒ ɒn/",
+      "briefDefinition": "取决于，全靠，以……为关键枢轴",
+      "examNote": "同义替换 depend on / rest upon",
+      "exampleEn": "Whether fusion power succeeds hinges on plasma confinement stability.",
+      "exampleZh": "核聚变发电能否成功取决于等离子体约束的稳定性。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "dispense with",
+      "phonetic": "/dɪˈspens wɪð/",
+      "briefDefinition": "省去，免除，无需使用",
+      "examNote": "注意区别于 distribute（分发）",
+      "exampleEn": "Aeroponic vertical tubes dispense with arable soil altogether.",
+      "exampleZh": "气雾垂直栽培管彻底省去了对耕作土壤的需求。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "run counter to",
+      "phonetic": "/rʌn ˈkaʊntə tuː/",
+      "briefDefinition": "与……背道而驰，违背",
+      "examNote": "考研阅读反预期转折核心短语",
+      "exampleEn": "The experimental findings ran counter to conventional wisdom.",
+      "exampleZh": "实验结果与传统共识背道而驰。"
+    },
+    {
+      "bookId": "phrase_ky",
+      "lemma": "against the backdrop of",
+      "phonetic": "/ˈbækdrɒp/",
+      "briefDefinition": "在……的时代背景下，以……为映衬",
+      "examNote": "考研翻译与大作文首段背景句神器",
+      "exampleEn": "Evaluated against the backdrop of aging cities, pocket parks are vital.",
+      "exampleZh": "放在城市老龄化的背景下审视，口袋公园至关重要。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "bear a striking resemblance to",
+      "phonetic": "/rɪˈzembləns/",
+      "briefDefinition": "与……极为相似（绝不用被动！）",
+      "examNote": "剑雅阅读同义替换：resemble closely",
+      "exampleEn": "Early gliders bore a striking resemblance to giant seabirds.",
+      "exampleZh": "早期滑翔机在外形上与巨型海鸟极为相似。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "mitigate the impact of",
+      "phonetic": "/ˈmɪtɪɡeɪt/",
+      "briefDefinition": "缓解/减轻……的负面影响",
+      "examNote": "雅思 Task 2 环境与社会话题核心词伙",
+      "exampleEn": "Permeable pavements mitigate the impact of torrential summer storms.",
+      "exampleZh": "透水铺装能有效减轻夏季暴雨的冲击。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "render ... obsolete",
+      "phonetic": "/ˈɒbsəliːt/",
+      "briefDefinition": "使……过时，致使……被淘汰",
+      "examNote": "句型⑤复合宾语高分搭配",
+      "exampleEn": "Cloud streaming rapidly rendered magnetic video cassettes obsolete.",
+      "exampleZh": "云端流媒体迅速使磁带录像带被时代淘汰。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "be indigenous to",
+      "phonetic": "/ɪnˈdɪdʒənəs/",
+      "briefDefinition": "原产于……，系……本土特有",
+      "examNote": "剑雅动植物与生态篇必考替换：be native to",
+      "exampleEn": "Drought-tolerant shrubs indigenous to the basin need minimal watering.",
+      "exampleZh": "原产于该盆地的耐旱灌木几乎无需人工浇水。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "a viable alternative to",
+      "phonetic": "/ˈvaɪəbl/",
+      "briefDefinition": "……的一种切实可行的替代方案",
+      "examNote": "剑雅能源与科技篇高频词伙",
+      "exampleEn": "Rooftop aeroponics offers a viable alternative to long-haul produce shipping.",
+      "exampleZh": "屋顶气雾栽培为长途蔬果运输提供了切实可行的替代方案。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "bridge the gap between",
+      "phonetic": "/brɪdʒ ðə ɡæp/",
+      "briefDefinition": "弥合/缩小……之间的差距",
+      "examNote": "雅思教育与科技类大作文经典短语",
+      "exampleEn": "Public digital libraries help bridge the gap between urban and rural schools.",
+      "exampleZh": "公共数字图书馆有助于弥合城乡学校之间的鸿沟。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "exert a profound influence on",
+      "phonetic": "/ɪɡˈzɜːt/",
+      "briefDefinition": "对……施加深远影响",
+      "examNote": "替换 have a big effect on",
+      "exampleEn": "Ocean currents exert a profound influence on coastal microclimates.",
+      "exampleZh": "洋流对沿海微气候施加着深远影响。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "be prohibitively expensive",
+      "phonetic": "/prəˈhɪbətɪvli/",
+      "briefDefinition": "昂贵得令人望而却步",
+      "examNote": "剑雅阅读成本障碍高频同义替换：too costly to afford",
+      "exampleEn": "Acquiring downtown land for sprawling parks is prohibitively expensive.",
+      "exampleZh": "在市中心征地建设大型公园成本高得令人望而却步。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "play an indispensable role in",
+      "phonetic": "/ˌɪndɪˈspensəbl/",
+      "briefDefinition": "在……中扮演不可或缺的角色",
+      "examNote": "替换 be very important in",
+      "exampleEn": "Wild pollinators play an indispensable role in orchard productivity.",
+      "exampleZh": "野生传粉昆虫在果园产量中扮演着不可或缺的角色。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "curb the proliferation of",
+      "phonetic": "/prəˌlɪfəˈreɪʃn/",
+      "briefDefinition": "遏制……的激增/无序扩散",
+      "examNote": "环境污染与城市治理高分搭配",
+      "exampleEn": "New treaties aim to curb the proliferation of single-use microplastics.",
+      "exampleZh": "新公约旨在遏制一次性微塑料的泛滥。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "withstand the test of time",
+      "phonetic": "/wɪðˈstænd/",
+      "briefDefinition": "经受住时间的考验",
+      "examNote": "建筑考古与文化遗产话题佳句",
+      "exampleEn": "Self-healing Roman harbour piers have withstood the test of time.",
+      "exampleZh": "自愈型古罗马港口防波堤经受住了时间的考验。"
+    },
+    {
+      "bookId": "phrase_ielts",
+      "lemma": "foster social cohesion",
+      "phonetic": "/kəʊˈhiːʒn/",
+      "briefDefinition": "促进社会凝聚力/邻里纽带",
+      "examNote": "雅思城市规划与社区话题核心词伙",
+      "exampleEn": "Co-designed neighbourhood gardens foster intergenerational social cohesion.",
+      "exampleZh": "居民共建的社区花园促进了跨代际的社会凝聚力。"
     }
   ]
 }

@@ -127,5 +127,9 @@
         }
       ]
     }
-  ]
+  ],
+  "sectionBadge": "B",
+  "sectionName": "Part B 新题型",
+  "sectionOrder": 5,
+  "questionTypeGroup": "新题型与段落匹配"
 }

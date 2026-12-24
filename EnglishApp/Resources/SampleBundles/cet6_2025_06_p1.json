@@ -185,5 +185,9 @@
         }
       ]
     }
-  ]
+  ],
+  "sectionBadge": "精",
+  "sectionName": "仔细阅读 Passage 1",
+  "sectionOrder": 2,
+  "questionTypeGroup": "阅读理解"
 }

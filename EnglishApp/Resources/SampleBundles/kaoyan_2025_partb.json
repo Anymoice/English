@@ -1,0 +1,100 @@
+{
+  "id": "kaoyan_2025_partb",
+  "sourceType": "考研英语",
+  "year": 2025,
+  "sessionLabel": "2025年考研英语（一）",
+  "sectionBadge": "B",
+  "sectionName": "Part B 新题型",
+  "sectionOrder": 4,
+  "questionTypeGroup": "新题型与段落匹配",
+  "paperTypeTag": "小标题段落匹配",
+  "collectionTitle": "2025年考研英语（一）· Reading Part B",
+  "title": "Three Principles of Climate-Resilient Waterfront Design",
+  "subtitle": "限时 12 分钟 · 段落主旨小标题匹配",
+  "recommendedMinutes": 12,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "ky25b_1",
+      "label": "A",
+      "translation": "阶梯式生态驳岸取代了垂直混凝土防洪墙，在涨潮时吸纳多余水量，退潮后显露供市民漫步的亲水步道。",
+      "sentences": [
+        {
+          "id": "ky25b_1_s1",
+          "text": "Terraced wetland embankments replace rigid vertical seawalls, absorbing excess tidewater during storms and revealing sunken riverside promenades during calm weather.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "ky25b_2",
+      "label": "B",
+      "translation": "将变电站与应急通讯节点抬升至百年洪水位以上，可确保台风登陆期间医院与地铁排涝泵站电力不中断。",
+      "sentences": [
+        {
+          "id": "ky25b_2_s1",
+          "text": "Elevating electrical substations and emergency communication hubs above the hundred-year flood line ensures uninterrupted power for hospitals and subway pumps when typhoons make landfall.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "ky25b_g1",
+      "type": "matching",
+      "title": "Questions 1–2 · Heading Matching",
+      "instruction": "Match each heading logic with Paragraph A or Paragraph B.",
+      "sharedOptions": [
+        {
+          "key": "A",
+          "text": "Paragraph A"
+        },
+        {
+          "key": "B",
+          "text": "Paragraph B"
+        }
+      ],
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "Safeguarding critical lifeline utilities above extreme flood thresholds.",
+          "options": null,
+          "acceptedAnswers": [
+            "B"
+          ],
+          "evidenceSentenceIds": [
+            "ky25b_2_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "above extreme flood thresholds",
+              "passagePhrase": "above the hundred-year flood line"
+            }
+          ],
+          "explanation": "B 段阐述将变电站与通讯节点抬升至百年洪水位之上以保障关键生命线设施。"
+        },
+        {
+          "number": 2,
+          "prompt": "Replacing hard concrete walls with adaptable amphibious parkland.",
+          "options": null,
+          "acceptedAnswers": [
+            "A"
+          ],
+          "evidenceSentenceIds": [
+            "ky25b_1_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "Replacing hard concrete walls",
+              "passagePhrase": "replace rigid vertical seawalls"
+            }
+          ],
+          "explanation": "A 段讲用阶梯式湿地驳岸替代刚性垂直防洪墙，兼具防洪与亲水休憩。"
+        }
+      ]
+    }
+  ]
+}

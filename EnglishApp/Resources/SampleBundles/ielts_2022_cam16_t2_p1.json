@@ -1,0 +1,60 @@
+{
+  "id": "ielts_2022_cam16_t2_p1",
+  "sourceType": "IELTS",
+  "year": 2022,
+  "sessionLabel": "剑雅16风格 (2022) · Test 2",
+  "sectionBadge": "P1",
+  "sectionName": "Reading Passage 1",
+  "sectionOrder": 1,
+  "questionTypeGroup": "判断与摘要填空",
+  "paperTypeTag": "TFNG + 填空",
+  "collectionTitle": "IELTS Academic Reading · 2022 Series",
+  "title": "Stepwells of Western India: Architecture Beneath the Earth",
+  "subtitle": "限时 15 分钟 · 古代水利建筑阅读",
+  "recommendedMinutes": 15,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "ie22_a",
+      "label": "A",
+      "translation": "在季风短暂而旱季漫长的印度西部干旱平原，工匠们向地下深凿数百级石阶建造阶梯井，既在枯水期保障饮水，又为商旅提供比地面凉爽六度的纳凉廊亭。",
+      "sentences": [
+        {
+          "id": "ie22_a_s1",
+          "text": "Across the arid plains of western India, builders excavated subterranean stepwells lined with hundreds of stone stairs, securing dry-season groundwater while offering shaded pavilions six degrees cooler than the surface.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "ie22_g1",
+      "type": "gap_fill",
+      "title": "Question 1 · Note Completion",
+      "instruction": "Choose ONE WORD ONLY from the passage.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "Stepwells provided reliable access to ____ during long dry seasons.",
+          "options": null,
+          "acceptedAnswers": [
+            "groundwater"
+          ],
+          "evidenceSentenceIds": [
+            "ie22_a_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "reliable access to",
+              "passagePhrase": "securing"
+            }
+          ],
+          "explanation": "原文 securing dry-season groundwater，故填 groundwater。"
+        }
+      ]
+    }
+  ]
+}

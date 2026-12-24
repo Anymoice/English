@@ -3,6 +3,7 @@ import SwiftUI
 struct ProfileTabView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(EnglishDataStore.self) private var dataStore
+    @Environment(GitHubUpdateChecker.self) private var updateChecker
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -12,6 +13,8 @@ struct ProfileTabView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     studyPassCard
+
+                    githubAutoUpdateCard
 
                     kpiGrid
 
@@ -27,15 +30,214 @@ struct ProfileTabView: View {
             }
             .background(EnglishPalette.canvas)
             .navigationTitle("我的")
+            .onAppear {
+                updateChecker.autoCheckOnAppearIfNeeded()
+            }
             .alert("确定重置全部学习记录？", isPresented: $bindableLibrary.showingResetConfirmation) {
                 Button("取消", role: .cancel) {}
                 Button("确认重置", role: .destructive) {
                     dataStore.resetLearningProgress()
                 }
             } message: {
-                Text("将清空刷题档案、语法掌握记录与自收生词，内置 8 本阶段词书与 12 套历年真题保持完好。")
+                Text("将清空刷题档案、语法掌握记录与自收生词，内置 12 本词书/短语书与 24 篇历年真题保持完好。")
             }
         }
+    }
+
+    // MARK: - Live GitHub Release Update Checker & 1-Tap IPA Download Card
+    private var githubAutoUpdateCard: some View {
+        let isNewAvailable: Bool = {
+            if case .updateAvailable = updateChecker.state { return true }
+            return false
+        }()
+
+        return VStack(alignment: .leading, spacing: 13) {
+            HStack(alignment: .center, spacing: 10) {
+                EnglishSettingIconBadge(symbol: "arrow.down.circle.fill", useLogoBrown: isNewAvailable)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text("GitHub 版本更新与 IPA 下载")
+                            .font(.system(size: 15.5, weight: .bold))
+                            .foregroundStyle(EnglishPalette.ink)
+                        if isNewAvailable {
+                            Text("NEW")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 1.5)
+                                .background(EnglishPalette.logoBrown(for: colorScheme))
+                                .foregroundStyle(.white)
+                                .clipShape(Capsule())
+                        }
+                    }
+                    Text("当前版本 v\(AppVersion.current) · 仓库 \(AppVersion.repoSlug)")
+                        .font(.system(size: 12))
+                        .monospacedDigit()
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+
+                Spacer()
+
+                Button {
+                    Task { await updateChecker.checkForUpdates() }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrow.clockwise")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("检查更新")
+                            .font(.system(size: 12, weight: .semibold))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .foregroundStyle(EnglishPalette.ink)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(EnglishPressButtonStyle())
+            }
+
+            switch updateChecker.state {
+            case .idle, .checking:
+                HStack(spacing: 8) {
+                    ProgressView()
+                        .controlSize(.small)
+                    Text("正在连接 GitHub Releases 检测最新安装包...")
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                .padding(.vertical, 4)
+
+            case .upToDate(let latestTag, let ipaURL, let sizeMB):
+                HStack {
+                    Image(systemName: "checkmark.seal.fill")
+                        .foregroundStyle(EnglishPalette.ink)
+                        .font(.system(size: 13))
+                    Text("当前已是最新版本（GitHub: \(latestTag) · \(sizeMB)）")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    Spacer()
+                }
+
+                HStack(spacing: 8) {
+                    Link(destination: ipaURL) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.down.to.line")
+                            Text("直连下载当前 IPA")
+                        }
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(EnglishPalette.ink)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+
+                    Link(destination: AppVersion.releasesPageURL) {
+                        HStack(spacing: 4) {
+                            Text("GitHub Releases")
+                            Image(systemName: "arrow.up.right")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 9)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(EnglishPalette.ink)
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+                }
+
+            case .updateAvailable(let latestTag, let title, let notes, let ipaURL, let htmlURL, let sizeMB):
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("发现新版本 \(latestTag)（\(sizeMB)）")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+
+                    Text(title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.ink)
+
+                    Text(notes)
+                        .font(.system(size: 12))
+                        .lineSpacing(3)
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        .lineLimit(4)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+                HStack(spacing: 8) {
+                    Link(destination: ipaURL) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "arrow.down.circle.fill")
+                            Text("立即下载最新 IPA (\(latestTag))")
+                        }
+                        .font(.system(size: 13.5, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 11)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+
+                    Button {
+                        updateChecker.copyURLToClipboard(ipaURL)
+                    } label: {
+                        Text(updateChecker.copiedLinkToast ? "已复制" : "复制直链")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 11)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+
+                    Link(destination: htmlURL) {
+                        Image(systemName: "safari")
+                            .font(.system(size: 14, weight: .semibold))
+                            .padding(11)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                }
+
+            case .failed(let message):
+                Text(message)
+                    .font(.system(size: 12))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                HStack(spacing: 8) {
+                    Link(destination: AppVersion.latestDirectIPAURL) {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.down.circle")
+                            Text("直接下载最新 English.ipa")
+                        }
+                        .font(.system(size: 13, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+
+                    Link(destination: AppVersion.releasesPageURL) {
+                        Text("查看仓库")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 10)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .englishFlatCard(cornerRadius: 16, highlightBorder: isNewAvailable)
     }
 
     private var studyPassCard: some View {
@@ -67,7 +269,7 @@ struct ProfileTabView: View {
                     Text("English 备考档案")
                         .font(.headline.weight(.bold))
                         .foregroundStyle(EnglishPalette.ink)
-                    Text("在背：\(dataStore.activeBook.title)")
+                    Text("在学：\(dataStore.activeBook.title)")
                         .font(.caption)
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         .lineLimit(1)
@@ -134,21 +336,18 @@ struct ProfileTabView: View {
             columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
             spacing: 10
         ) {
-            kpiTile(title: "累计活跃天数", value: "\(dataStore.activeStudyDaysCount) 天", icon: "calendar")
-            kpiTile(title: "已掌握核心词", value: "\(dataStore.masteredWordsCount) 词", icon: "character.book.closed")
-            kpiTile(title: "真题模考正确率", value: accuracyText, icon: "scope")
-            kpiTile(title: "语法百科已掌握", value: "\(dataStore.masteredGrammarTopicIds.count)/\(library.allGrammarTopicsCount)", icon: "text.book.closed")
+            kpiTile(title: "累计打卡天数", value: "\(dataStore.activeStudyDaysCount) 天", icon: "calendar")
+            kpiTile(title: "已牢记词汇短语", value: "\(dataStore.masteredWordsCount) 项", icon: "character.book.closed")
+            kpiTile(title: "真题累计正确率", value: accuracyText, icon: "scope")
+            kpiTile(title: "语法全解已掌握", value: "\(dataStore.masteredGrammarTopicIds.count)/\(library.allGrammarTopicsCount)", icon: "text.book.closed")
         }
     }
 
     private func kpiTile(title: String, value: String, icon: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: icon)
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                Spacer()
-            }
+            Image(systemName: icon)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
             Text(value)
                 .font(.title3.monospacedDigit().weight(.bold))
                 .foregroundStyle(EnglishPalette.ink)
@@ -221,7 +420,7 @@ struct ProfileTabView: View {
             }
 
             if dataStore.attempts.isEmpty {
-                Text("尚未提交过真题试卷。前往“题库”按年份序列选择任意一套即可开始计时练习。")
+                Text("尚未提交过真题。前往“题库”选择任意年份单篇即可开始练习。")
                     .font(.caption)
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                     .padding(.vertical, 6)
@@ -279,7 +478,7 @@ struct ProfileTabView: View {
 
             HStack(spacing: 10) {
                 EnglishSettingIconBadge(symbol: "target", useLogoBrown: true)
-                Text("每日背词与练习目标")
+                Text("每日新学词目标")
                     .font(.subheadline)
                     .foregroundStyle(EnglishPalette.ink)
                 Spacer()
@@ -308,19 +507,6 @@ struct ProfileTabView: View {
                 )
                 .font(.subheadline)
                 .tint(EnglishPalette.logoBrown(for: colorScheme))
-            }
-
-            Divider()
-
-            HStack(spacing: 10) {
-                EnglishSettingIconBadge(symbol: "info.circle")
-                Text("版本信息")
-                    .font(.subheadline)
-                    .foregroundStyle(EnglishPalette.ink)
-                Spacer()
-                Text("English v0.3.0 · 黑白灰书卷版")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
             }
 
             Divider()

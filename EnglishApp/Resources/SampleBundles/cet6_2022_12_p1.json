@@ -1,0 +1,77 @@
+{
+  "id": "cet6_2022_12_p1",
+  "sourceType": "CET-6",
+  "year": 2022,
+  "sessionLabel": "2022年12月卷 · 第二套",
+  "sectionBadge": "精",
+  "sectionName": "仔细阅读 Passage 1",
+  "sectionOrder": 2,
+  "questionTypeGroup": "阅读理解",
+  "paperTypeTag": "仔细阅读",
+  "collectionTitle": "2022年12月大学英语六级 · Section C",
+  "title": "Algorithmic Peer Review and Human Scientific Judgment",
+  "subtitle": "限时 12 分钟 · 学术出版评论阅读",
+  "recommendedMinutes": 12,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "c6_22_1",
+      "label": "1",
+      "translation": "自动化软件虽能快速筛查统计造假与图像重复，但评估一项跨学科假说的理论原创性仍离不开人类学者的洞察力。",
+      "sentences": [
+        {
+          "id": "c6_22_1_s1",
+          "text": "Automated screening tools rapidly flag statistical anomalies and duplicate images, yet appraising the conceptual originality of an interdisciplinary hypothesis still demands seasoned human judgment.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "c6_22_g1",
+      "type": "single_choice",
+      "title": "Question 1 · Careful Reading",
+      "instruction": "Choose the best answer A, B, C, or D.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "What remains beyond the capability of automated peer-review software?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Detecting duplicated experimental photographs."
+            },
+            {
+              "key": "B",
+              "text": "Evaluating the theoretical originality of novel hypotheses."
+            },
+            {
+              "key": "C",
+              "text": "Checking basic arithmetic in data tables."
+            },
+            {
+              "key": "D",
+              "text": "Formatting bibliography citations."
+            }
+          ],
+          "acceptedAnswers": [
+            "B"
+          ],
+          "evidenceSentenceIds": [
+            "c6_22_1_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "Evaluating the theoretical originality",
+              "passagePhrase": "appraising the conceptual originality"
+            }
+          ],
+          "explanation": "yet 后强调评估跨学科假说的概念原创性仍需资深人类学者的判断力。"
+        }
+      ]
+    }
+  ]
+}

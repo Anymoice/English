@@ -123,5 +123,9 @@
         }
       ]
     }
-  ]
+  ],
+  "sectionBadge": "T1",
+  "sectionName": "阅读 Text 1",
+  "sectionOrder": 2,
+  "questionTypeGroup": "阅读理解"
 }

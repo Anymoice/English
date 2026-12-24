@@ -140,5 +140,9 @@
         }
       ]
     }
-  ]
+  ],
+  "sectionBadge": "配",
+  "sectionName": "长篇段落匹配",
+  "sectionOrder": 1,
+  "questionTypeGroup": "新题型与段落匹配"
 }

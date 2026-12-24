@@ -11,92 +11,89 @@ struct GrammarTabView: View {
 
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    encyclopediaHeaderCard
-
-                    partSelectorBar
-
-                    searchAndBookmarkBar(bindableLibrary: bindableLibrary)
-
-                    moduleQuickJumper
+                VStack(alignment: .leading, spacing: 18) {
+                    compactTopControlBlock(bindableLibrary: bindableLibrary)
 
                     if visibleCategories.isEmpty {
-                        Text("未检索到匹配的语法章节，请尝试其他关键词或切换分篇")
-                            .font(.caption)
+                        Text("无匹配章节，请尝试更换搜索词或分篇")
+                            .font(.subheadline)
                             .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 36)
+                            .padding(.vertical, 40)
                             .englishFlatCard(cornerRadius: 14)
                     } else {
                         ForEach(visibleCategories) { category in
-                            grammarModuleSection(category)
+                            minimalModuleGroupCard(category)
                         }
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 10)
-                .padding(.bottom, 28)
+                .padding(.top, 8)
+                .padding(.bottom, 30)
             }
             .background(EnglishPalette.canvas)
             .navigationTitle("语法")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    HStack(spacing: 12) {
+                        Text("已学 \(dataStore.masteredGrammarTopicIds.count)/\(library.allGrammarTopicsCount)")
+                            .font(.caption.monospacedDigit().weight(.semibold))
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                        Button {
+                            library.showBookmarkedGrammarOnly.toggle()
+                        } label: {
+                            Image(systemName: library.showBookmarkedGrammarOnly ? "bookmark.fill" : "bookmark")
+                                .foregroundStyle(library.showBookmarkedGrammarOnly ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+                        }
+                    }
+                }
+            }
         }
     }
 
-    private var encyclopediaHeaderCard: some View {
-        let total = max(1, library.allGrammarTopicsCount)
-        let mastered = dataStore.masteredGrammarTopicIds.count
-        let ratio = min(1.0, Double(mastered) / Double(total))
-
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("英语语法全解百科 · 三大篇 10 模块")
-                        .font(.headline.weight(.bold))
-                        .foregroundStyle(EnglishPalette.ink)
-                    Text("词法体系 · 核心句法 · 复合从句与长难句三步拆解（共 \(library.allGrammarTopicsCount) 讲精编讲义）")
-                        .font(.caption)
-                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                }
-                Spacer()
-                Text("\(mastered)/\(library.allGrammarTopicsCount)")
-                    .font(.subheadline.monospacedDigit().weight(.bold))
-                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-            }
-
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(EnglishPalette.subtleFill(for: colorScheme))
-                    Capsule()
-                        .fill(EnglishPalette.logoBrown(for: colorScheme))
-                        .frame(width: max(mastered > 0 ? 6 : 0, geo.size.width * ratio))
-                }
-            }
-            .frame(height: 5)
-        }
-        .padding(16)
-        .englishFlatCard(cornerRadius: 16)
-    }
-
-    private var partSelectorBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
+    // MARK: - Clean Minimal Top Search & 3-Part Switcher
+    private func compactTopControlBlock(@Bindable bindableLibrary: LibraryStore) -> some View {
+        VStack(spacing: 12) {
             HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                TextField("搜索 36 讲语法目录（如：虚拟、独立主格、长难句）", text: $bindableLibrary.grammarSearchText)
+                    .textFieldStyle(.plain)
+                    .font(.system(size: 14))
+                if !library.grammarSearchText.isEmpty {
+                    Button {
+                        library.grammarSearchText = ""
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.horizontal, 13)
+            .padding(.vertical, 9.5)
+            .englishFlatCard(cornerRadius: 11)
+
+            HStack(spacing: 6) {
                 ForEach(library.allGrammarParts, id: \.self) { partName in
                     let selected = library.selectedGrammarPart == partName
                     Button {
                         withAnimation(.easeOut(duration: 0.15)) {
                             library.selectedGrammarPart = partName
-                            library.selectedGrammarCategoryId = "all"
                         }
                     } label: {
-                        Text(partName)
-                            .font(.subheadline.weight(selected ? .semibold : .regular))
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 8)
+                        Text(partName == "特殊句式与实战" ? "从句与长难句" : partName)
+                            .font(.system(size: 13, weight: selected ? .bold : .medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 7.5)
                             .background(selected ? EnglishPalette.ink : EnglishPalette.surface)
-                            .foregroundStyle(selected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
-                            .clipShape(Capsule())
+                            .foregroundStyle(selected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                             .overlay(
-                                Capsule()
+                                RoundedRectangle(cornerRadius: 9, style: .continuous)
                                     .strokeBorder(selected ? Color.clear : EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
                             )
                     }
@@ -106,184 +103,80 @@ struct GrammarTabView: View {
         }
     }
 
-    private func searchAndBookmarkBar(@Bindable bindableLibrary: LibraryStore) -> some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 6) {
-                Image(systemName: "magnifyingglass")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                TextField("检索从句、虚拟语气、独立主格、that vs what...", text: $bindableLibrary.grammarSearchText)
-                    .textFieldStyle(.plain)
-                    .font(.subheadline)
-            }
-            .padding(.horizontal, 11)
-            .padding(.vertical, 9)
-            .englishFlatCard(cornerRadius: 10)
-
-            Button {
-                library.showBookmarkedGrammarOnly.toggle()
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: library.showBookmarkedGrammarOnly ? "bookmark.fill" : "bookmark")
-                    Text("收藏")
-                }
-                .font(.caption.weight(.semibold))
-                .padding(.horizontal, 11)
-                .padding(.vertical, 10)
-                .background(library.showBookmarkedGrammarOnly ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.surface)
-                .foregroundStyle(library.showBookmarkedGrammarOnly ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
-                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
-                )
-            }
-            .buttonStyle(.plain)
-        }
-    }
-
-    private var moduleQuickJumper: some View {
-        let cats = library.categoriesInSelectedPart
-        return ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                modulePill(id: "all", title: "全部模块 (\(cats.count))")
-                ForEach(cats) { cat in
-                    modulePill(id: cat.id, title: cat.title)
-                }
-            }
-        }
-    }
-
-    private func modulePill(id: String, title: String) -> some View {
-        let selected = library.selectedGrammarCategoryId == id
-        return Button {
-            withAnimation(.easeOut(duration: 0.15)) {
-                library.selectedGrammarCategoryId = id
-            }
-        } label: {
-            Text(title)
-                .font(.caption.weight(selected ? .bold : .regular))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 6)
-                .background(selected ? EnglishPalette.subtleFill(for: colorScheme).opacity(1.6) : EnglishPalette.surface)
-                .foregroundStyle(selected ? EnglishPalette.ink : EnglishPalette.mutedInk(for: colorScheme))
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .strokeBorder(selected ? EnglishPalette.ink.opacity(0.35) : EnglishPalette.border(for: colorScheme), lineWidth: 0.6)
-                )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func grammarModuleSection(_ category: GrammarCategory) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(category.part)
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+    // MARK: - Minimalist Apple-Books Style Table of Contents Group Card
+    private func minimalModuleGroupCard(_ category: GrammarCategory) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(category.title)
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(EnglishPalette.ink)
-                Spacer()
-                Text("\(category.topics.count) 讲")
-                    .font(.caption2.monospacedDigit())
+                    .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                Spacer()
+                Text(category.part)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
             }
-            Text(category.summary)
-                .font(.caption)
-                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+            .padding(.horizontal, 4)
 
-            VStack(spacing: 10) {
-                ForEach(category.topics) { topic in
+            VStack(spacing: 0) {
+                ForEach(Array(category.topics.enumerated()), id: \.element.id) { index, topic in
                     NavigationLink {
                         GrammarTopicDetailView(categoryTitle: category.title, topic: topic)
                     } label: {
-                        grammarChapterRow(topic)
+                        minimalChapterRow(topic: topic)
                     }
-                    .buttonStyle(EnglishPressButtonStyle())
+                    .buttonStyle(.plain)
+
+                    if index < category.topics.count - 1 {
+                        Divider()
+                            .padding(.leading, 52)
+                    }
                 }
             }
+            .englishFlatCard(cornerRadius: 14)
         }
-        .padding(.top, 4)
     }
 
-    private func grammarChapterRow(_ topic: GrammarTopic) -> some View {
+    private func minimalChapterRow(topic: GrammarTopic) -> some View {
         let isMastered = dataStore.masteredGrammarTopicIds.contains(topic.id)
         let isSaved = dataStore.bookmarkedGrammarTopicIds.contains(topic.id)
 
-        return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Text(topic.code)
-                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2.5)
-                    .background(EnglishPalette.ink)
-                    .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
-                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
-
-                Text(topic.levelTag)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-
-                Spacer()
-
-                if isSaved {
-                    Image(systemName: "bookmark.fill")
-                        .font(.caption2)
-                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                }
-                if isMastered {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.caption)
-                        .foregroundStyle(EnglishPalette.ink)
-                }
-                Image(systemName: "chevron.right")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-            }
+        return HStack(spacing: 12) {
+            Text(topic.code)
+                .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                .frame(width: 34, alignment: .leading)
 
             Text(topic.title)
-                .font(.subheadline.weight(.bold))
+                .font(.system(size: 15.5, weight: .medium))
                 .foregroundStyle(EnglishPalette.ink)
+                .lineLimit(1)
                 .multilineTextAlignment(.leading)
 
-            Text(topic.coreLogic)
-                .font(.caption)
-                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
+            Spacer(minLength: 6)
 
-            HStack(spacing: 10) {
-                if topic.comparisonTable != nil {
-                    tagChip("对比矩阵表")
-                }
-                tagChip("\(topic.details.count) 条细则")
-                if !topic.mistakes.isEmpty {
-                    tagChip("正误诊断")
-                }
-                if topic.quiz != nil {
-                    tagChip("随堂自测")
-                }
+            if isSaved {
+                Circle()
+                    .fill(EnglishPalette.logoBrown(for: colorScheme))
+                    .frame(width: 6, height: 6)
             }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .englishFlatCard(cornerRadius: 14)
-    }
 
-    private func tagChip(_ text: String) -> some View {
-        Text(text)
-            .font(.system(size: 10.5, weight: .medium))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 2)
-            .background(EnglishPalette.subtleFill(for: colorScheme))
-            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+            if isMastered {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+            }
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme).opacity(0.6))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 14)
+        .contentShape(Rectangle())
     }
 }
 
-// MARK: - Rich Chapter Textbook Detail View
+// MARK: - Masterclass Detailed Chapter View (Strong Typographic Scale & Font-Size Contrast)
 
 struct GrammarTopicDetailView: View {
     let categoryTitle: String
@@ -298,66 +191,89 @@ struct GrammarTopicDetailView: View {
         let isSaved = dataStore.bookmarkedGrammarTopicIds.contains(topic.id)
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                // 1. Header & Core Principle
-                VStack(alignment: .leading, spacing: 12) {
-                    HStack(spacing: 8) {
-                        Text("CHAPTER \(topic.code)")
-                            .font(.system(size: 11, weight: .bold, design: .monospaced))
-                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                        Text("·")
-                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                        Text(topic.levelTag)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                        Spacer()
-                    }
+            VStack(alignment: .leading, spacing: 22) {
+                // HERO TITLE & CONCEPTUAL LECTURE (24pt Title vs 12pt Tag vs 16.5pt Body)
+                VStack(alignment: .leading, spacing: 16) {
+                    Text("CHAPTER \(topic.code)  ·  \(topic.levelTag)")
+                        .font(.system(size: 12, weight: .bold, design: .monospaced))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
 
                     Text(topic.title)
-                        .font(.title3.weight(.bold))
+                        .font(.system(size: 24, weight: .bold))
+                        .lineSpacing(3)
                         .foregroundStyle(EnglishPalette.ink)
+
+                    Divider()
+
+                    chapterSectionTitle("一、核心本质与底层原理")
 
                     Text(topic.coreLogic)
-                        .font(.subheadline)
-                        .lineSpacing(4.5)
+                        .font(.system(size: 16.5, weight: .regular))
+                        .lineSpacing(6.5)
                         .foregroundStyle(EnglishPalette.ink)
 
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("核心句法公式")
-                            .font(.caption2.weight(.bold))
+                    if let deep = topic.deepDive, !deep.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "lightbulb.max.fill")
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                Text("命题逻辑与进阶深度剖析")
+                                    .font(.system(size: 13.5, weight: .bold))
+                                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                            }
+                            Text(deep)
+                                .font(.system(size: 15, weight: .regular))
+                                .lineSpacing(5.5)
+                                .foregroundStyle(EnglishPalette.ink.opacity(0.9))
+                        }
+                        .padding(14)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+
+                    // Syntax Formula Block
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("标准句法结构公式")
+                            .font(.system(size: 11.5, weight: .bold))
                             .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         Text(topic.formula)
-                            .font(.system(size: 13, weight: .semibold, design: .monospaced))
+                            .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                            .lineSpacing(4)
                             .foregroundStyle(EnglishPalette.ink)
-                            .lineSpacing(3)
                     }
-                    .padding(12)
+                    .padding(14)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(EnglishPalette.subtleFill(for: colorScheme))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                 }
-                .padding(16)
-                .englishFlatCard(cornerRadius: 16)
+                .padding(20)
+                .englishFlatCard(cornerRadius: 18)
 
-                // 2. Structured Multi-Column Comparison Table
+                // SECTION 2: Structured Multi-Column Comparison Matrix
                 if let table = topic.comparisonTable, !table.headers.isEmpty {
                     comparisonTableCard(table)
                 }
 
-                // 3. Detailed Sub-Rules & Exceptions
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionHeader(number: "01", title: "细分语法规则与考场特例")
+                // SECTION 3: Granular Sub-Rules & Edge Cases (15.5pt Body vs 12pt Monospaced Index)
+                VStack(alignment: .leading, spacing: 16) {
+                    chapterSectionTitle("三、细分语法规则与高频特例")
 
                     ForEach(Array(topic.details.enumerated()), id: \.offset) { index, item in
-                        HStack(alignment: .top, spacing: 10) {
+                        HStack(alignment: .top, spacing: 12) {
                             Text(String(format: "%02d", index + 1))
-                                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                                .padding(.top, 2)
+                                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 6.5)
+                                .padding(.vertical, 3)
+                                .background(EnglishPalette.subtleFill(for: colorScheme))
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                                .padding(.top, 1)
 
                             Text(item)
-                                .font(.subheadline)
-                                .lineSpacing(4)
+                                .font(.system(size: 15.5, weight: .regular))
+                                .lineSpacing(5.5)
                                 .foregroundStyle(EnglishPalette.ink)
                         }
                         if index < topic.details.count - 1 {
@@ -365,76 +281,82 @@ struct GrammarTopicDetailView: View {
                         }
                     }
                 }
-                .padding(16)
-                .englishFlatCard(cornerRadius: 16)
+                .padding(20)
+                .englishFlatCard(cornerRadius: 18)
 
-                // 4. Error Diagnostics (Wrong vs Right)
+                // SECTION 4: Error Diagnostics (16pt Serif Corrected vs 13.5pt Reason)
                 if !topic.mistakes.isEmpty {
-                    VStack(alignment: .leading, spacing: 12) {
-                        sectionHeader(number: "02", title: "高频病句诊断与修正")
+                    VStack(alignment: .leading, spacing: 16) {
+                        chapterSectionTitle("四、典型病句诊断与规范修正")
 
-                        ForEach(Array(topic.mistakes.enumerated()), id: \.offset) { idx, pair in
-                            VStack(alignment: .leading, spacing: 8) {
+                        ForEach(Array(topic.mistakes.enumerated()), id: \.offset) { _, pair in
+                            VStack(alignment: .leading, spacing: 10) {
                                 HStack(alignment: .top, spacing: 8) {
-                                    Text("✗ 误")
-                                        .font(.caption2.weight(.bold))
+                                    Text("✗ 误用")
+                                        .font(.system(size: 12, weight: .bold))
                                         .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                                     Text(pair.wrong)
-                                        .font(.system(size: 13.5, design: .serif))
-                                        .strikethrough(true, color: EnglishPalette.logoBrown(for: colorScheme).opacity(0.7))
+                                        .font(.system(size: 14.5, design: .serif))
+                                        .strikethrough(true, color: EnglishPalette.logoBrown(for: colorScheme).opacity(0.75))
                                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                                 }
 
                                 HStack(alignment: .top, spacing: 8) {
-                                    Text("✓ 正")
-                                        .font(.caption2.weight(.bold))
+                                    Text("✓ 规范")
+                                        .font(.system(size: 12, weight: .bold))
                                         .foregroundStyle(EnglishPalette.ink)
                                     Text(pair.right)
-                                        .font(.system(size: 14, weight: .semibold, design: .serif))
+                                        .font(.system(size: 16, weight: .semibold, design: .serif))
+                                        .lineSpacing(3)
                                         .foregroundStyle(EnglishPalette.ink)
                                 }
 
-                                Text("诊断：\(pair.reason)")
-                                    .font(.caption)
+                                Text("病因剖析：\(pair.reason)")
+                                    .font(.system(size: 13.5))
+                                    .lineSpacing(4)
                                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                             }
-                            .padding(12)
+                            .padding(14)
                             .frame(maxWidth: .infinity, alignment: .leading)
                             .background(EnglishPalette.subtleFill(for: colorScheme))
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-                            if idx < topic.mistakes.count - 1 {
-                                Spacer().frame(height: 2)
-                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         }
                     }
-                    .padding(16)
-                    .englishFlatCard(cornerRadius: 16)
+                    .padding(20)
+                    .englishFlatCard(cornerRadius: 18)
                 }
 
-                // 5. Parsed Bilingual Exam Examples
-                VStack(alignment: .leading, spacing: 12) {
-                    sectionHeader(number: "03", title: "真题级双语例句与结构精析")
+                // SECTION 5: Parsed Bilingual Exam Sentences (18pt Serif English vs 14.5pt Zh vs 13pt Analysis)
+                VStack(alignment: .leading, spacing: 16) {
+                    chapterSectionTitle("五、真题级双语例句与结构精拆")
 
                     ForEach(Array(topic.examples.enumerated()), id: \.offset) { idx, ex in
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 8) {
                             Text(ex.en)
-                                .font(.system(size: 16, weight: .medium, design: .serif))
-                                .lineSpacing(4)
+                                .font(.system(size: 18, weight: .medium, design: .serif))
+                                .lineSpacing(5)
                                 .foregroundStyle(EnglishPalette.ink)
 
                             Text(ex.zh)
-                                .font(.subheadline)
+                                .font(.system(size: 14.5))
+                                .lineSpacing(4)
                                 .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
 
                             if let note = ex.structureNote, !note.isEmpty {
-                                HStack(alignment: .top, spacing: 6) {
-                                    Circle()
-                                        .fill(EnglishPalette.logoBrown(for: colorScheme))
-                                        .frame(width: 5, height: 5)
-                                        .padding(.top, 5)
+                                HStack(alignment: .top, spacing: 7) {
+                                    Text("拆解")
+                                        .font(.system(size: 10.5, weight: .bold))
+                                        .padding(.horizontal, 5.5)
+                                        .padding(.vertical, 2)
+                                        .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                                        .padding(.top, 1)
+
                                     Text(note)
-                                        .font(.caption)
-                                        .foregroundStyle(EnglishPalette.ink.opacity(0.85))
+                                        .font(.system(size: 13))
+                                        .lineSpacing(3.5)
+                                        .foregroundStyle(EnglishPalette.ink.opacity(0.86))
                                 }
                                 .padding(.top, 2)
                             }
@@ -444,50 +366,50 @@ struct GrammarTopicDetailView: View {
                         }
                     }
                 }
-                .padding(16)
-                .englishFlatCard(cornerRadius: 16)
+                .padding(20)
+                .englishFlatCard(cornerRadius: 18)
 
-                // 6. High-Yield Exam Pitfall Tip (Subtle Brown Left Rule)
+                // SECTION 6: High-Contrast Takeaway Tip
                 HStack(alignment: .top, spacing: 12) {
-                    RoundedRectangle(cornerRadius: 1.5)
+                    RoundedRectangle(cornerRadius: 2)
                         .fill(EnglishPalette.logoBrown(for: colorScheme))
-                        .frame(width: 3.5)
+                        .frame(width: 4)
 
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Text("考场实战秒杀锦囊")
-                            .font(.caption.weight(.bold))
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                         Text(topic.examTip)
-                            .font(.subheadline)
-                            .lineSpacing(3.5)
+                            .font(.system(size: 15.5, weight: .medium))
+                            .lineSpacing(4.5)
                             .foregroundStyle(EnglishPalette.ink)
                     }
                 }
-                .padding(14)
+                .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(EnglishPalette.logoBrownSoft(for: colorScheme))
-                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
 
-                // 7. Interactive Self-Check Quiz
+                // SECTION 7: Interactive Self-Check Quiz
                 if let quiz = topic.quiz {
                     interactiveQuizCard(quiz)
                 }
 
-                // 8. Bookmark & Master Actions
+                // Bottom Bookmark & Master Buttons
                 HStack(spacing: 12) {
                     Button {
                         dataStore.toggleGrammarBookmarked(topic.id)
                     } label: {
-                        Label(isSaved ? "已收藏本章" : "收藏重点", systemImage: isSaved ? "bookmark.fill" : "bookmark")
-                            .font(.subheadline.weight(.semibold))
+                        Label(isSaved ? "已收藏本讲" : "收藏重点", systemImage: isSaved ? "bookmark.fill" : "bookmark")
+                            .font(.system(size: 15, weight: .semibold))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, 13)
                             .background(isSaved ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.surface)
                             .foregroundStyle(isSaved ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .clipShape(Capsule())
                             .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
+                                Capsule()
+                                    .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.6)
                             )
                     }
                     .buttonStyle(EnglishPressButtonStyle())
@@ -495,92 +417,93 @@ struct GrammarTopicDetailView: View {
                     Button {
                         dataStore.toggleGrammarMastered(topic.id)
                     } label: {
-                        Label(isMastered ? "已掌握本章" : "标记已掌握", systemImage: isMastered ? "checkmark.circle.fill" : "circle")
-                            .font(.subheadline.weight(.semibold))
+                        Label(isMastered ? "已掌握本讲" : "标记已学完", systemImage: isMastered ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size: 15, weight: .bold))
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 12)
+                            .padding(.vertical, 13)
                             .background(EnglishPalette.ink)
                             .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
-                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .clipShape(Capsule())
                     }
                     .buttonStyle(EnglishPressButtonStyle())
                 }
             }
             .padding(16)
+            .padding(.bottom, 16)
         }
         .background(EnglishPalette.canvas)
-        .navigationTitle(categoryTitle)
+        .navigationTitle(topic.code + " 语法详讲")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
     }
 
-    private func sectionHeader(number: String, title: String) -> some View {
+    private func chapterSectionTitle(_ title: String) -> some View {
         HStack(spacing: 8) {
-            Text(number)
-                .font(.system(size: 11, weight: .bold, design: .monospaced))
-                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+            RoundedRectangle(cornerRadius: 1.5)
+                .fill(EnglishPalette.logoBrown(for: colorScheme))
+                .frame(width: 3.5, height: 17)
             Text(title)
-                .font(.headline.weight(.bold))
+                .font(.system(size: 18.5, weight: .bold))
                 .foregroundStyle(EnglishPalette.ink)
         }
     }
 
     private func comparisonTableCard(_ table: GrammarComparisonTable) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionHeader(number: "矩阵", title: "核心概念对比速查表")
+        VStack(alignment: .leading, spacing: 14) {
+            chapterSectionTitle("二、核心概念多维对比表")
 
             VStack(spacing: 0) {
-                HStack(alignment: .top, spacing: 8) {
+                HStack(alignment: .top, spacing: 10) {
                     ForEach(Array(table.headers.enumerated()), id: \.offset) { _, header in
                         Text(header)
-                            .font(.caption.weight(.bold))
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundStyle(EnglishPalette.ink)
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
-                .padding(.horizontal, 10)
-                .padding(.vertical, 9)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 11)
                 .background(EnglishPalette.subtleFill(for: colorScheme))
 
                 ForEach(Array(table.rows.enumerated()), id: \.offset) { rIdx, row in
                     Divider()
-                    HStack(alignment: .top, spacing: 8) {
+                    HStack(alignment: .top, spacing: 10) {
                         ForEach(Array(row.enumerated()), id: \.offset) { cIdx, cell in
                             Text(cell)
-                                .font(.caption)
-                                .fontWeight(cIdx == 0 ? .semibold : .regular)
+                                .font(.system(size: cIdx == 0 ? 13.5 : 13, weight: cIdx == 0 ? .bold : .regular))
+                                .lineSpacing(3)
                                 .foregroundStyle(cIdx == 0 ? EnglishPalette.ink : EnglishPalette.mutedInk(for: colorScheme))
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 9)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 11)
                     .background(rIdx.isMultiple(of: 2) ? Color.clear : EnglishPalette.subtleFill(for: colorScheme).opacity(0.35))
                 }
             }
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.6)
             )
         }
-        .padding(16)
-        .englishFlatCard(cornerRadius: 16)
+        .padding(20)
+        .englishFlatCard(cornerRadius: 18)
     }
 
     private func interactiveQuizCard(_ quiz: GrammarQuizItem) -> some View {
         let selectedIdx = library.grammarQuizSelections[topic.id]
 
-        return VStack(alignment: .leading, spacing: 12) {
-            sectionHeader(number: "自测", title: "随堂考场真题演练")
+        return VStack(alignment: .leading, spacing: 14) {
+            chapterSectionTitle("六、随堂真题单选自测")
 
             Text(quiz.question)
-                .font(.system(size: 15, weight: .medium, design: .serif))
-                .lineSpacing(3.5)
+                .font(.system(size: 16.5, weight: .medium, design: .serif))
+                .lineSpacing(4.5)
                 .foregroundStyle(EnglishPalette.ink)
 
-            VStack(spacing: 8) {
+            VStack(spacing: 9) {
                 ForEach(Array(quiz.options.enumerated()), id: \.offset) { idx, optionText in
                     let isChosen = selectedIdx == idx
                     let isAnswer = idx == quiz.answerIndex
@@ -592,26 +515,24 @@ struct GrammarTopicDetailView: View {
                     } label: {
                         HStack {
                             Text(optionText)
-                                .font(.caption.weight(isChosen ? .semibold : .regular))
+                                .font(.system(size: 14.5, weight: isChosen ? .bold : .regular))
                                 .multilineTextAlignment(.leading)
                             Spacer()
                             if selectedIdx != nil {
                                 if isAnswer {
                                     Image(systemName: "checkmark.circle.fill")
-                                        .font(.caption)
                                 } else if isChosen {
                                     Image(systemName: "xmark.circle.fill")
-                                        .font(.caption)
                                 }
                             }
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 10)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
                         .background(quizOptionFill(selectedIdx: selectedIdx, idx: idx, answerIndex: quiz.answerIndex))
                         .foregroundStyle(quizOptionForeground(selectedIdx: selectedIdx, idx: idx, answerIndex: quiz.answerIndex))
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                         .overlay(
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
                                 .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
                         )
                     }
@@ -620,44 +541,36 @@ struct GrammarTopicDetailView: View {
             }
 
             if let selectedIdx {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(selectedIdx == quiz.answerIndex ? "✓ 回答正确" : "✗ 易错提醒（正解：\(quiz.options[quiz.answerIndex])）")
-                        .font(.caption.weight(.bold))
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(selectedIdx == quiz.answerIndex ? "✓ 回答正确" : "✗ 易错警示（正确答案：\(quiz.options[quiz.answerIndex])）")
+                        .font(.system(size: 13.5, weight: .bold))
                         .foregroundStyle(selectedIdx == quiz.answerIndex ? EnglishPalette.ink : EnglishPalette.logoBrown(for: colorScheme))
                     Text(quiz.explanation)
-                        .font(.caption)
-                        .lineSpacing(3)
+                        .font(.system(size: 13.5))
+                        .lineSpacing(4)
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 }
-                .padding(11)
+                .padding(13)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(EnglishPalette.subtleFill(for: colorScheme))
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
         }
-        .padding(16)
-        .englishFlatCard(cornerRadius: 16)
+        .padding(20)
+        .englishFlatCard(cornerRadius: 18)
     }
 
     private func quizOptionFill(selectedIdx: Int?, idx: Int, answerIndex: Int) -> Color {
         guard let selectedIdx else { return EnglishPalette.subtleFill(for: colorScheme) }
-        if idx == answerIndex {
-            return EnglishPalette.ink
-        }
-        if idx == selectedIdx {
-            return EnglishPalette.logoBrownSoft(for: colorScheme)
-        }
+        if idx == answerIndex { return EnglishPalette.ink }
+        if idx == selectedIdx { return EnglishPalette.logoBrownSoft(for: colorScheme) }
         return EnglishPalette.subtleFill(for: colorScheme).opacity(0.5)
     }
 
     private func quizOptionForeground(selectedIdx: Int?, idx: Int, answerIndex: Int) -> Color {
         guard let selectedIdx else { return EnglishPalette.ink }
-        if idx == answerIndex {
-            return EnglishPalette.invertedInk(for: colorScheme)
-        }
-        if idx == selectedIdx {
-            return EnglishPalette.logoBrown(for: colorScheme)
-        }
+        if idx == answerIndex { return EnglishPalette.invertedInk(for: colorScheme) }
+        if idx == selectedIdx { return EnglishPalette.logoBrown(for: colorScheme) }
         return EnglishPalette.mutedInk(for: colorScheme)
     }
 }

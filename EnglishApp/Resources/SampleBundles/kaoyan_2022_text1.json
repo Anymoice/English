@@ -1,0 +1,77 @@
+{
+  "id": "kaoyan_2022_text1",
+  "sourceType": "考研英语",
+  "year": 2022,
+  "sessionLabel": "2022年考研英语（一）",
+  "sectionBadge": "T1",
+  "sectionName": "阅读 Text 1",
+  "sectionOrder": 2,
+  "questionTypeGroup": "阅读理解",
+  "paperTypeTag": "阅读 Part A",
+  "collectionTitle": "2022年考研英语（一）· Reading Part A Text 1",
+  "title": "Museum Conservation and the Dilemma of Biodegradable Plastics",
+  "subtitle": "限时 15 分钟 · 科技考古与艺术品保护阅读",
+  "recommendedMinutes": 15,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "ky22t1_1",
+      "label": "1",
+      "translation": "二十世纪中期艺术家广泛采用早期合成塑料创作雕塑，然而不到六十年，许多藏品便因聚合物链氧化断裂而发黄、变脆甚至碎裂。",
+      "sentences": [
+        {
+          "id": "ky22t1_1_s1",
+          "text": "Mid-twentieth-century sculptors embraced early synthetic plastics with enthusiasm, yet within sixty years many museum pieces yellowed, warped, and crumbled as polymer chains oxidized.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "ky22t1_g1",
+      "type": "single_choice",
+      "title": "Question 1 · Reading Comprehension",
+      "instruction": "Choose the best answer A, B, C, or D.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "Why have mid-twentieth-century plastic sculptures posed challenges for museum curators?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Their polymer structures degrade rapidly within decades."
+            },
+            {
+              "key": "B",
+              "text": "They are too heavy for standard gallery floors."
+            },
+            {
+              "key": "C",
+              "text": "Sculptors refused to sign authenticity certificates."
+            },
+            {
+              "key": "D",
+              "text": "Visitors frequently touch them during exhibitions."
+            }
+          ],
+          "acceptedAnswers": [
+            "A"
+          ],
+          "evidenceSentenceIds": [
+            "ky22t1_1_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "degrade rapidly within decades",
+              "passagePhrase": "within sixty years ... yellowed, warped, and crumbled"
+            }
+          ],
+          "explanation": "首段指出不到六十年聚合物链氧化导致藏品发黄变形碎裂，故选 A。"
+        }
+      ]
+    }
+  ]
+}

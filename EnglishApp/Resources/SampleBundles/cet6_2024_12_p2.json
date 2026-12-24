@@ -117,5 +117,9 @@
         }
       ]
     }
-  ]
+  ],
+  "sectionBadge": "精",
+  "sectionName": "仔细阅读 Passage 2",
+  "sectionOrder": 3,
+  "questionTypeGroup": "阅读理解"
 }

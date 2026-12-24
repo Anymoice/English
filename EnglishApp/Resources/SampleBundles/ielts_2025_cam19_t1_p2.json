@@ -1,0 +1,91 @@
+{
+  "id": "ielts_2025_cam19_t1_p2",
+  "sourceType": "IELTS",
+  "year": 2025,
+  "sessionLabel": "剑雅19风格 (2025) · Test 1",
+  "sectionBadge": "P2",
+  "sectionName": "Reading Passage 2",
+  "sectionOrder": 2,
+  "questionTypeGroup": "阅读理解",
+  "paperTypeTag": "段落匹配 + 单选",
+  "collectionTitle": "IELTS Academic Reading · 2025 Test 1",
+  "title": "Acoustic Ecology: Listening to Coral Reef Health",
+  "subtitle": "限时 15 分钟 · 海洋生物声学阅读",
+  "recommendedMinutes": 15,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "ie25p2_a",
+      "label": "A",
+      "translation": "健康的珊瑚礁绝非寂静无声的世界：枪虾清脆的弹响与鱼群低频嗡鸣交织成热闹的水下交响乐，吸引着远海漂流的幼鱼前来定居。",
+      "sentences": [
+        {
+          "id": "ie25p2_a_s1",
+          "text": "Far from being silent worlds, thriving coral reefs crackle with snapping shrimp and low-frequency fish calls that guide larval fish drifting in open water toward safe habitat.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "ie25p2_b",
+      "label": "B",
+      "translation": "在退化白化的礁区布设水下扬声器回放健康礁盘录音6周后，定居幼鱼种类与数量是静默对照礁区的两倍。",
+      "sentences": [
+        {
+          "id": "ie25p2_b_s1",
+          "text": "When marine biologists broadcast recordings of healthy reef soundscapes through underwater loudspeakers across bleached patches for six weeks, juvenile fish settlement doubled compared with silent control sites.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "ie25p2_g1",
+      "type": "tfng",
+      "title": "Questions 1–2 · TRUE / FALSE / NOT GIVEN",
+      "instruction": "Do the following statements agree with the information in the passage?",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "Healthy coral reefs are naturally quiet underwater environments.",
+          "options": null,
+          "acceptedAnswers": [
+            "FALSE"
+          ],
+          "evidenceSentenceIds": [
+            "ie25p2_a_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "naturally quiet",
+              "passagePhrase": "Far from being silent worlds"
+            }
+          ],
+          "explanation": "A 段首句明确指出健康的珊瑚礁绝非寂静无声（Far from being silent worlds），故为 FALSE。"
+        },
+        {
+          "number": 2,
+          "prompt": "Playing healthy reef sounds attracted twice as many young fish to degraded reef patches.",
+          "options": null,
+          "acceptedAnswers": [
+            "TRUE"
+          ],
+          "evidenceSentenceIds": [
+            "ie25p2_b_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "twice as many young fish",
+              "passagePhrase": "juvenile fish settlement doubled"
+            }
+          ],
+          "explanation": "B 段指出回放健康珊瑚礁声景使幼鱼定居数量较对照组翻倍（doubled），故为 TRUE。"
+        }
+      ]
+    }
+  ]
+}

@@ -28,20 +28,31 @@ enum MainTabItem: Int, CaseIterable, Identifiable {
     }
 }
 
-enum QuestionBankExamFilter: String, CaseIterable, Identifiable {
-    case all = "全部"
-    case cet4 = "四级"
-    case cet6 = "六级"
-    case kaoyan = "考研"
-    case ielts = "雅思"
+enum VocabDeskTopTab: String, CaseIterable, Identifiable {
+    case wordBooks = "单词书"
+    case phrases = "短语"
 
     var id: String { rawValue }
 }
 
-struct YearExamSection: Identifiable {
-    let year: Int
+enum VocabDeskShelfScope: String, CaseIterable, Identifiable {
+    case official = "阶段词书库"
+    case custom = "自定义生词本"
+
+    var id: String { rawValue }
+}
+
+enum ExamBrowseDimension: String, CaseIterable, Identifiable {
+    case byYear = "按年份"
+    case byQuestionType = "按题型"
+
+    var id: String { rawValue }
+}
+
+struct QuestionTypeSectionGroup: Identifiable {
+    let groupTitle: String
     let papers: [ArticleDocument]
-    var id: Int { year }
+    var id: String { groupTitle }
 }
 
 @MainActor
@@ -89,31 +100,38 @@ final class VocabStudySessionController: Identifiable {
 final class LibraryStore {
     var selectedTab: MainTabItem = .vocab
 
-    // Tab 1: 3-Step Stage -> WordBook -> Study Session state
+    // Tab 1: Home + Desk (IMG_1183, IMG_1184, IMG_1185)
+    var homeQuickLookupText: String = ""
+    var showingVocabDesk: Bool = false
+    var deskTopTab: VocabDeskTopTab = .wordBooks
+    var deskShelfScope: VocabDeskShelfScope = .official
     var selectedVocabStage: VocabStage = .kaoyan
+    var showingMasteryDistribution: Bool = false
+    var showingResetBookAlert: Bool = false
+
     var inspectingBook: VocabBookMeta?
     var activeStudySession: VocabStudySessionController?
     var bookDetailSearchText: String = ""
     var maskDefinitionsInBookList: Bool = false
     var revealedListWordIds: Set<String> = []
 
-    // Tab 2: Multi-Year Chronological Question Bank state
+    // Tab 2: Question Bank (IMG_1182: Top Subject Dropdown + [按年份 | 按题型] + Left Year Rail)
     var documents: [ArticleDocument] = []
-    var bankExamFilter: QuestionBankExamFilter = .all
-    var selectedExamYear: Int = 0 // 0 = All Years
+    var selectedExamSubject: DocumentSourceType = .kaoyan
+    var examBrowseDimension: ExamBrowseDimension = .byYear
+    var activeSidebarYear: Int = 2025
     var activeExamDocument: ArticleDocument?
     var showingImporter: Bool = false
     var importErrorMessage: String?
 
-    // Tab 3: 10-Module x 30-Chapter Grammar Encyclopedia state
+    // Tab 3: Clean Grammar Directory + 36 Masterclass Chapters
     var grammarCategories: [GrammarCategory] = []
     var selectedGrammarPart: String = "全部"
-    var selectedGrammarCategoryId: String = "all"
     var grammarSearchText: String = ""
     var showBookmarkedGrammarOnly: Bool = false
     var grammarQuizSelections: [String: Int] = [:]
 
-    // Tab 4: Profile state
+    // Tab 4: Profile
     var showingResetConfirmation: Bool = false
 
     private var examSessions: [String: ExamSessionController] = [:]
@@ -121,9 +139,10 @@ final class LibraryStore {
     init() {
         loadAllDocuments()
         loadGrammarCompendium()
+        syncValidSidebarYear()
     }
 
-    // MARK: - Vocab Session Launch
+    // MARK: - Vocab Actions
     func startVocabStudySession(for book: VocabBookMeta, dataStore: EnglishDataStore) {
         dataStore.setActiveBook(book.id)
         let queue = dataStore.studyQueue(forBook: book.id)
@@ -141,40 +160,71 @@ final class LibraryStore {
         }
     }
 
-    // MARK: - Chronological Exam Filtering & Year Grouping
-    var examFilteredByCategory: [ArticleDocument] {
-        let exams = documents.filter(\.isExamPaper)
-        switch bankExamFilter {
-        case .all:
-            return exams
-        case .cet4:
-            return exams.filter { $0.sourceType == .cet4 || $0.sourceType == .cetLegacy }
-        case .cet6:
-            return exams.filter { $0.sourceType == .cet6 }
-        case .kaoyan:
-            return exams.filter { $0.sourceType == .kaoyan }
-        case .ielts:
-            return exams.filter { $0.sourceType == .ielts }
-        }
-    }
-
-    var availableYearsForCurrentFilter: [Int] {
-        Array(Set(examFilteredByCategory.map(\.year))).sorted(by: >)
-    }
-
-    var yearGroupedExamSections: [YearExamSection] {
-        let base = examFilteredByCategory.filter { doc in
-            selectedExamYear == 0 || doc.year == selectedExamYear
-        }
-        let grouped = Dictionary(grouping: base, by: \.year)
-        return grouped.keys.sorted(by: >).map { yr in
-            let papers = (grouped[yr] ?? []).sorted { lhs, rhs in
-                if lhs.sourceType.rawValue != rhs.sourceType.rawValue {
-                    return lhs.sourceType.rawValue < rhs.sourceType.rawValue
-                }
-                return lhs.sessionLabel < rhs.sessionLabel
+    // MARK: - Question Bank Filtering (IMG_1182)
+    var papersForSelectedSubject: [ArticleDocument] {
+        documents.filter { doc in
+            guard doc.isExamPaper else { return false }
+            if selectedExamSubject == .cet4 {
+                return doc.sourceType == .cet4 || doc.sourceType == .cetLegacy
             }
-            return YearExamSection(year: yr, papers: papers)
+            return doc.sourceType == selectedExamSubject
+        }
+    }
+
+    var sortedYearsForSelectedSubject: [Int] {
+        Array(Set(papersForSelectedSubject.map(\.year))).sorted(by: >)
+    }
+
+    func syncValidSidebarYear() {
+        let years = sortedYearsForSelectedSubject
+        if !years.contains(activeSidebarYear), let first = years.first {
+            activeSidebarYear = first
+        }
+    }
+
+    func selectExamSubject(_ subject: DocumentSourceType) {
+        selectedExamSubject = subject
+        syncValidSidebarYear()
+    }
+
+    var papersInActiveSidebarYear: [ArticleDocument] {
+        papersForSelectedSubject
+            .filter { $0.year == activeSidebarYear }
+            .sorted { lhs, rhs in
+                if lhs.sectionOrder != rhs.sectionOrder { return lhs.sectionOrder < rhs.sectionOrder }
+                return lhs.id < rhs.id
+            }
+    }
+
+    func papers(inYear year: Int) -> [ArticleDocument] {
+        papersForSelectedSubject.filter { $0.year == year }
+    }
+
+    var papersGroupedByQuestionType: [QuestionTypeSectionGroup] {
+        let orderList = ["完型填空", "阅读理解", "新题型与段落匹配", "判断与摘要填空", "长难句与翻译专项"]
+        let grouped = Dictionary(grouping: papersForSelectedSubject, by: \.questionTypeGroup)
+        let sortedKeys = grouped.keys.sorted { a, b in
+            let ia = orderList.firstIndex(of: a) ?? 99
+            let ib = orderList.firstIndex(of: b) ?? 99
+            return ia != ib ? ia < ib : a < b
+        }
+        return sortedKeys.map { key in
+            let items = (grouped[key] ?? []).sorted { lhs, rhs in
+                if lhs.year != rhs.year { return lhs.year > rhs.year }
+                return lhs.sectionOrder < rhs.sectionOrder
+            }
+            return QuestionTypeSectionGroup(groupTitle: key, papers: items)
+        }
+    }
+
+    func hasInProgressAnswers(for documentId: String) -> Bool {
+        guard let session = examSessions[documentId] else { return false }
+        return session.stage == .exam && !session.userAnswers.isEmpty
+    }
+
+    func resetSessions(forDocumentIds ids: Set<String>) {
+        for id in ids {
+            examSessions.removeValue(forKey: id)
         }
     }
 
@@ -196,17 +246,13 @@ final class LibraryStore {
         grammarCategories.reduce(0) { $0 + $1.topics.count }
     }
 
-    var categoriesInSelectedPart: [GrammarCategory] {
-        guard selectedGrammarPart != "全部" else { return grammarCategories }
-        return grammarCategories.filter { $0.part == selectedGrammarPart }
-    }
-
     func filteredGrammarCategories(bookmarkedIds: Set<String>) -> [GrammarCategory] {
         let query = grammarSearchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return categoriesInSelectedPart.compactMap { cat in
-            if selectedGrammarCategoryId != "all" && cat.id != selectedGrammarCategoryId {
-                return nil
-            }
+        let baseCats = selectedGrammarPart == "全部"
+            ? grammarCategories
+            : grammarCategories.filter { $0.part == selectedGrammarPart }
+
+        return baseCats.compactMap { cat in
             let matchingTopics = cat.topics.filter { topic in
                 if showBookmarkedGrammarOnly && !bookmarkedIds.contains(topic.id) {
                     return false
@@ -215,9 +261,9 @@ final class LibraryStore {
                 return topic.title.lowercased().contains(query)
                     || topic.code.lowercased().contains(query)
                     || topic.coreLogic.lowercased().contains(query)
+                    || (topic.deepDive?.lowercased().contains(query) ?? false)
                     || topic.formula.lowercased().contains(query)
                     || topic.examTip.lowercased().contains(query)
-                    || topic.details.contains(where: { $0.lowercased().contains(query) })
             }
             guard !matchingTopics.isEmpty else { return nil }
             return GrammarCategory(
@@ -265,7 +311,7 @@ final class LibraryStore {
         }
         documents = loaded.sorted { lhs, rhs in
             if lhs.year != rhs.year { return lhs.year > rhs.year }
-            return lhs.id < rhs.id
+            return lhs.sectionOrder < rhs.sectionOrder
         }
     }
 
@@ -295,6 +341,7 @@ final class LibraryStore {
             try data.write(to: destination, options: .atomic)
         }
         loadAllDocuments()
+        syncValidSidebarYear()
         return doc
     }
 }

@@ -1,0 +1,77 @@
+{
+  "id": "cet4_2022_12_p1",
+  "sourceType": "CET-4",
+  "year": 2022,
+  "sessionLabel": "2022年12月卷 · 第一套",
+  "sectionBadge": "精",
+  "sectionName": "仔细阅读 Passage 1",
+  "sectionOrder": 2,
+  "questionTypeGroup": "阅读理解",
+  "paperTypeTag": "仔细阅读",
+  "collectionTitle": "2022年12月大学英语四级 · Section C",
+  "title": "Why Brief Daylight Walks Boost Afternoon Concentration",
+  "subtitle": "限时 10 分钟 · 认知健康阅读",
+  "recommendedMinutes": 10,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "c4_22_1",
+      "label": "1",
+      "translation": "午后二十分钟的自然光步行能校准人体昼夜节律并促进脑部供氧，其提神效果比单纯饮用第二杯浓咖啡更平稳持久。",
+      "sentences": [
+        {
+          "id": "c4_22_1_s1",
+          "text": "A twenty-minute walk in natural daylight recalibrates circadian rhythms and boosts cerebral blood flow, delivering steadier afternoon alertness than a second cup of strong coffee.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "c4_22_g1",
+      "type": "single_choice",
+      "title": "Question 1 · Careful Reading",
+      "instruction": "Choose the best answer A, B, C, or D.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "Compared with drinking a second strong coffee, an afternoon daylight walk ____.",
+          "options": [
+            {
+              "key": "A",
+              "text": "provides more sustained mental alertness"
+            },
+            {
+              "key": "B",
+              "text": "causes severe nighttime insomnia"
+            },
+            {
+              "key": "C",
+              "text": "reduces oxygen supply to the brain"
+            },
+            {
+              "key": "D",
+              "text": "requires at least two hours of hiking"
+            }
+          ],
+          "acceptedAnswers": [
+            "A"
+          ],
+          "evidenceSentenceIds": [
+            "c4_22_1_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "more sustained mental alertness",
+              "passagePhrase": "steadier afternoon alertness"
+            }
+          ],
+          "explanation": "原文指出自然光下步行20分钟能带来比第二杯浓咖啡更平稳持久的午后清醒度。"
+        }
+      ]
+    }
+  ]
+}

@@ -120,5 +120,9 @@
         }
       ]
     }
-  ]
+  ],
+  "sectionBadge": "P2",
+  "sectionName": "Reading Passage 2",
+  "sectionOrder": 2,
+  "questionTypeGroup": "判断与摘要填空"
 }

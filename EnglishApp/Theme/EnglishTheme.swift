@@ -1,5 +1,13 @@
 import SwiftUI
 
+enum AppVersion {
+    static let current = "0.4.0"
+    static let build = "4"
+    static let repoSlug = "Anymoice/English"
+    static let releasesPageURL = URL(string: "https://github.com/Anymoice/English/releases")!
+    static let latestDirectIPAURL = URL(string: "https://github.com/Anymoice/English/releases/latest/download/English.ipa")!
+}
+
 enum EnglishPalette {
     /// Monochrome page canvas (#F5F5F7 Light / #000000 Dark)
     static var canvas: Color {
@@ -22,8 +30,8 @@ enum EnglishPalette {
     /// Subtle nested block fill (#EFEFF2 Light / #1F1F23 Dark)
     static func subtleFill(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color.white.opacity(0.065)
-            : Color.black.opacity(0.042)
+            ? Color.white.opacity(0.068)
+            : Color.black.opacity(0.044)
     }
 
     /// Primary monochrome ink (Black in Light / White in Dark)
@@ -41,8 +49,8 @@ enum EnglishPalette {
     /// Secondary neutral gray ink
     static func mutedInk(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color(white: 0.63)
-            : Color(white: 0.43)
+            ? Color(white: 0.62)
+            : Color(white: 0.44)
     }
 
     /// Hairline monochrome border (0.5pt)
@@ -60,12 +68,12 @@ enum EnglishPalette {
     }
 
     static func logoBrownSoft(for scheme: ColorScheme) -> Color {
-        logoBrown(for: scheme).opacity(scheme == .dark ? 0.17 : 0.10)
+        logoBrown(for: scheme).opacity(scheme == .dark ? 0.17 : 0.105)
     }
 }
 
 struct EnglishFlatCardModifier: ViewModifier {
-    var cornerRadius: CGFloat = 14
+    var cornerRadius: CGFloat = 16
     var highlightBorder: Bool = false
     @Environment(\.colorScheme) private var colorScheme
 
@@ -129,7 +137,7 @@ struct EnglishSettingIconBadge: View {
 }
 
 extension View {
-    func englishFlatCard(cornerRadius: CGFloat = 14, highlightBorder: Bool = false) -> some View {
+    func englishFlatCard(cornerRadius: CGFloat = 16, highlightBorder: Bool = false) -> some View {
         modifier(EnglishFlatCardModifier(cornerRadius: cornerRadius, highlightBorder: highlightBorder))
     }
 }

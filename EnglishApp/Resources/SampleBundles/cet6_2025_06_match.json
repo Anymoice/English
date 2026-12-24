@@ -1,0 +1,100 @@
+{
+  "id": "cet6_2025_06_match",
+  "sourceType": "CET-6",
+  "year": 2025,
+  "sessionLabel": "2025年6月卷 · 第一套",
+  "sectionBadge": "配",
+  "sectionName": "长篇段落匹配",
+  "sectionOrder": 1,
+  "questionTypeGroup": "新题型与段落匹配",
+  "paperTypeTag": "Section B 段落匹配",
+  "collectionTitle": "2025年6月大学英语六级 · Section B",
+  "title": "Sponge Cities and Ancient Watershed Wisdom",
+  "subtitle": "限时 12 分钟 · 长篇信息定位匹配",
+  "recommendedMinutes": 12,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "c6_25m_a",
+      "label": "A",
+      "translation": "现代海绵城市并非一味拓宽地下混凝土排水暗渠，而是借助下凹式绿地、雨水花园与生态滞留塘在源头滞蓄净化雨水。",
+      "sentences": [
+        {
+          "id": "c6_25m_a_s1",
+          "text": "Rather than merely widening underground concrete culverts, sponge-city initiatives deploy sunken greenbelts, rain gardens, and retention ponds to detain and purify stormwater at its source.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "c6_25m_b",
+      "label": "B",
+      "translation": "这种弹性治水理念与中国古代赣州福寿沟及江南桑基鱼塘顺应地形调蓄洪涝的传统智慧一脉相承。",
+      "sentences": [
+        {
+          "id": "c6_25m_b_s1",
+          "text": "This adaptive water-management philosophy echoes ancient Chinese watershed engineering, notably Ganzhou's Song-dynasty Fushou drainage ditches and Jiangnan's mulberry-dyke fishponds.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "c6_25m_g1",
+      "type": "matching",
+      "title": "Questions 1–2 · Paragraph Matching",
+      "instruction": "Identify the paragraph (A or B) containing the statement.",
+      "sharedOptions": [
+        {
+          "key": "A",
+          "text": "Paragraph A"
+        },
+        {
+          "key": "B",
+          "text": "Paragraph B"
+        }
+      ],
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "Contemporary sponge-city design shares roots with historical Chinese flood-regulation systems.",
+          "options": null,
+          "acceptedAnswers": [
+            "B"
+          ],
+          "evidenceSentenceIds": [
+            "c6_25m_b_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "shares roots with historical Chinese",
+              "passagePhrase": "echoes ancient Chinese watershed engineering"
+            }
+          ],
+          "explanation": "B 段点明现代弹性治水呼应了宋代福寿沟与桑基鱼塘等古代治水工程智慧。"
+        },
+        {
+          "number": 2,
+          "prompt": "Rain gardens and sunken greenbelts capture and filter runoff where it falls.",
+          "options": null,
+          "acceptedAnswers": [
+            "A"
+          ],
+          "evidenceSentenceIds": [
+            "c6_25m_a_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "where it falls",
+              "passagePhrase": "at its source"
+            }
+          ],
+          "explanation": "A 段说明利用下凹式绿地与雨水花园在源头滞蓄并净化雨水。"
+        }
+      ]
+    }
+  ]
+}

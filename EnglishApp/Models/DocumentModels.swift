@@ -1,13 +1,27 @@
 import Foundation
 
 enum DocumentSourceType: String, Codable, CaseIterable, Identifiable, Sendable {
+    case kaoyan = "考研英语"
     case cet4 = "CET-4"
     case cet6 = "CET-6"
-    case cetLegacy = "CET-4/6"
-    case kaoyan = "考研英语"
     case ielts = "IELTS"
+    case cetLegacy = "CET-4/6"
 
     var id: String { rawValue }
+
+    static var selectableSubjects: [DocumentSourceType] {
+        [.kaoyan, .cet4, .cet6, .ielts]
+    }
+
+    var dropdownTitle: String {
+        switch self {
+        case .kaoyan: return "考研英语"
+        case .cet4: return "大学英语四级"
+        case .cet6: return "大学英语六级"
+        case .ielts: return "雅思学术阅读"
+        case .cetLegacy: return "四六级真题"
+        }
+    }
 
     var badgeTitle: String {
         switch self {
@@ -18,16 +32,6 @@ enum DocumentSourceType: String, Codable, CaseIterable, Identifiable, Sendable {
         case .ielts: return "雅思 IELTS"
         }
     }
-
-    var shortLabel: String {
-        switch self {
-        case .cet4: return "四级"
-        case .cet6: return "六级"
-        case .cetLegacy: return "四六级"
-        case .kaoyan: return "考研"
-        case .ielts: return "雅思"
-        }
-    }
 }
 
 struct ArticleDocument: Codable, Identifiable, Hashable, Sendable {
@@ -35,6 +39,10 @@ struct ArticleDocument: Codable, Identifiable, Hashable, Sendable {
     let sourceType: DocumentSourceType
     let year: Int
     let sessionLabel: String
+    let sectionBadge: String
+    let sectionName: String
+    let sectionOrder: Int
+    let questionTypeGroup: String
     let paperTypeTag: String
     let collectionTitle: String
     let title: String
@@ -45,8 +53,8 @@ struct ArticleDocument: Codable, Identifiable, Hashable, Sendable {
     let questionGroups: [QuestionGroup]
 
     enum CodingKeys: String, CodingKey {
-        case id, sourceType, year, sessionLabel, paperTypeTag, collectionTitle
-        case title, subtitle, recommendedMinutes, audioFilename, paragraphs, questionGroups
+        case id, sourceType, year, sessionLabel, sectionBadge, sectionName, sectionOrder, questionTypeGroup
+        case paperTypeTag, collectionTitle, title, subtitle, recommendedMinutes, audioFilename, paragraphs, questionGroups
     }
 
     init(from decoder: Decoder) throws {
@@ -63,6 +71,10 @@ struct ArticleDocument: Codable, Identifiable, Hashable, Sendable {
         year = try c.decodeIfPresent(Int.self, forKey: .year) ?? 2024
         sessionLabel = try c.decodeIfPresent(String.self, forKey: .sessionLabel) ?? collectionTitle
         paperTypeTag = try c.decodeIfPresent(String.self, forKey: .paperTypeTag) ?? "真题精练"
+        sectionBadge = try c.decodeIfPresent(String.self, forKey: .sectionBadge) ?? "T1"
+        sectionName = try c.decodeIfPresent(String.self, forKey: .sectionName) ?? paperTypeTag
+        sectionOrder = try c.decodeIfPresent(Int.self, forKey: .sectionOrder) ?? 1
+        questionTypeGroup = try c.decodeIfPresent(String.self, forKey: .questionTypeGroup) ?? "阅读理解"
     }
 
     var isExamPaper: Bool { !questionGroups.isEmpty }
@@ -126,7 +138,7 @@ struct QuestionItem: Codable, Identifiable, Hashable, Sendable {
     var id: Int { number }
 }
 
-// MARK: - Rich Grammar Encyclopedia Models (10 Modules x 30 Chapters)
+// MARK: - Rich 36-Chapter Grammar Encyclopedia Models
 
 struct GrammarComparisonTable: Codable, Hashable, Sendable {
     let headers: [String]
@@ -168,6 +180,7 @@ struct GrammarTopic: Codable, Identifiable, Hashable, Sendable {
     let title: String
     let levelTag: String
     let coreLogic: String
+    let deepDive: String?
     let formula: String
     let comparisonTable: GrammarComparisonTable?
     let details: [String]
@@ -177,7 +190,14 @@ struct GrammarTopic: Codable, Identifiable, Hashable, Sendable {
     let quiz: GrammarQuizItem?
 }
 
-// MARK: - 3-Step Vocabulary Stage -> WordBook -> Study Models
+// MARK: - WordBook & PhraseBook Desk Models
+
+enum VocabBookKind: String, Codable, CaseIterable, Identifiable, Sendable {
+    case word = "word"
+    case phrase = "phrase"
+
+    var id: String { rawValue }
+}
 
 enum VocabStage: String, Codable, CaseIterable, Identifiable, Sendable {
     case gaokao = "高考阶段"
@@ -188,6 +208,10 @@ enum VocabStage: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    static var standardStages: [VocabStage] {
+        [.gaokao, .cet, .kaoyan, .toeflIelts]
+    }
+
     var shortTitle: String {
         switch self {
         case .gaokao: return "高考"
@@ -195,16 +219,6 @@ enum VocabStage: String, Codable, CaseIterable, Identifiable, Sendable {
         case .kaoyan: return "考研"
         case .toeflIelts: return "托福雅思"
         case .collected: return "生词本"
-        }
-    }
-
-    var stageSubtitle: String {
-        switch self {
-        case .gaokao: return "考纲 3500 核心词与读后续写书面高分表达"
-        case .cet: return "四级高频骨干词与六级深度阅读翻译进阶词汇"
-        case .kaoyan: return "英一/英二外刊同源论证词与高频熟词僻义专项"
-        case .toeflIelts: return "剑雅阅读听力同义替换链与托福学术学科核心词"
-        case .collected: return "刷真题复盘时随手点选沉淀的一词多源考场例句"
         }
     }
 
@@ -222,18 +236,57 @@ enum VocabStage: String, Codable, CaseIterable, Identifiable, Sendable {
 struct VocabBookMeta: Codable, Identifiable, Hashable, Sendable {
     let id: String
     let stage: VocabStage
+    let kind: VocabBookKind
     let title: String
     let subtitle: String
     let tag: String
     let level: String
+    let pairedPhraseBookId: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, stage, kind, title, subtitle, tag, level, pairedPhraseBookId
+    }
+
+    init(
+        id: String,
+        stage: VocabStage,
+        kind: VocabBookKind = .word,
+        title: String,
+        subtitle: String,
+        tag: String,
+        level: String,
+        pairedPhraseBookId: String? = nil
+    ) {
+        self.id = id
+        self.stage = stage
+        self.kind = kind
+        self.title = title
+        self.subtitle = subtitle
+        self.tag = tag
+        self.level = level
+        self.pairedPhraseBookId = pairedPhraseBookId
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        stage = try c.decode(VocabStage.self, forKey: .stage)
+        kind = try c.decodeIfPresent(VocabBookKind.self, forKey: .kind) ?? .word
+        title = try c.decode(String.self, forKey: .title)
+        subtitle = try c.decode(String.self, forKey: .subtitle)
+        tag = try c.decode(String.self, forKey: .tag)
+        level = try c.decode(String.self, forKey: .level)
+        pairedPhraseBookId = try c.decodeIfPresent(String.self, forKey: .pairedPhraseBookId)
+    }
 
     static let collectedBook = VocabBookMeta(
         id: "collected_exam_book",
         stage: .collected,
+        kind: .word,
         title: "真题精读自收生词本",
-        subtitle: "在题库精读复盘中点选任意单词即可连同真题原句自动归档至此",
-        tag: "考场原句",
-        level: "动态积累"
+        subtitle: "刷真题复盘时轻触任意单词即可连同考场原句自动归档至此",
+        tag: "真题原句",
+        level: "自定义积累"
     )
 }
 
