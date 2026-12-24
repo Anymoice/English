@@ -100,7 +100,7 @@ final class VocabStudySessionController: Identifiable {
 final class LibraryStore {
     var selectedTab: MainTabItem = .vocab
 
-    // Tab 1: Home + Desk (IMG_1183, IMG_1184, IMG_1185)
+    // Tab 1: Home + Desk
     var homeQuickLookupText: String = ""
     var showingVocabDesk: Bool = false
     var deskTopTab: VocabDeskTopTab = .wordBooks
@@ -115,7 +115,7 @@ final class LibraryStore {
     var maskDefinitionsInBookList: Bool = false
     var revealedListWordIds: Set<String> = []
 
-    // Tab 2: Question Bank (IMG_1182: Top Subject Dropdown + [按年份 | 按题型] + Left Year Rail)
+    // Tab 2: Question Bank (2007–2025 Full 19-Year Kaoyan + CET-4/6 + IELTS)
     var documents: [ArticleDocument] = []
     var selectedExamSubject: DocumentSourceType = .kaoyan
     var examBrowseDimension: ExamBrowseDimension = .byYear
@@ -160,7 +160,7 @@ final class LibraryStore {
         }
     }
 
-    // MARK: - Question Bank Filtering (IMG_1182)
+    // MARK: - Question Bank Filtering
     var papersForSelectedSubject: [ArticleDocument] {
         documents.filter { doc in
             guard doc.isExamPaper else { return false }
@@ -201,7 +201,16 @@ final class LibraryStore {
     }
 
     var papersGroupedByQuestionType: [QuestionTypeSectionGroup] {
-        let orderList = ["完型填空", "阅读理解", "新题型与段落匹配", "判断与摘要填空", "长难句与翻译专项"]
+        let orderList = [
+            "完型填空",
+            "阅读理解",
+            "Part B 新题型",
+            "新题型与段落匹配",
+            "翻译 Part C",
+            "长难句与翻译专项",
+            "写作 Part A / B",
+            "判断与摘要填空"
+        ]
         let grouped = Dictionary(grouping: papersForSelectedSubject, by: \.questionTypeGroup)
         let sortedKeys = grouped.keys.sorted { a, b in
             let ia = orderList.firstIndex(of: a) ?? 99
@@ -219,7 +228,7 @@ final class LibraryStore {
 
     func hasInProgressAnswers(for documentId: String) -> Bool {
         guard let session = examSessions[documentId] else { return false }
-        return session.stage == .exam && !session.userAnswers.isEmpty
+        return !session.isSubmitted && !session.userAnswers.isEmpty
     }
 
     func resetSessions(forDocumentIds ids: Set<String>) {
@@ -278,7 +287,7 @@ final class LibraryStore {
         }
     }
 
-    // MARK: - Bundle & External Pack Loading
+    // MARK: - Bundle & Multi-Paper Bank Loading
     private var userPacksDirectory: URL? {
         guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             return nil
@@ -290,6 +299,7 @@ final class LibraryStore {
 
     func loadAllDocuments() {
         var loaded: [ArticleDocument] = []
+        var seenIds: Set<String> = []
         let rootURLs = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
         let subURLs = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: "SampleBundles") ?? []
         var externalURLs: [URL] = []
@@ -303,10 +313,16 @@ final class LibraryStore {
         for url in (externalURLs + rootURLs + subURLs) {
             let fname = url.lastPathComponent
             if skipNames.contains(fname) { continue }
-            if let data = try? Data(contentsOf: url),
-               let doc = try? decoder.decode(ArticleDocument.self, from: data),
-               !loaded.contains(where: { $0.id == doc.id }) {
-                loaded.append(doc)
+            guard let data = try? Data(contentsOf: url) else { continue }
+            if let multiDocs = try? decoder.decode([ArticleDocument].self, from: data) {
+                for doc in multiDocs where !seenIds.contains(doc.id) {
+                    seenIds.insert(doc.id)
+                    loaded.append(doc)
+                }
+            } else if let singleDoc = try? decoder.decode(ArticleDocument.self, from: data),
+                      !seenIds.contains(singleDoc.id) {
+                seenIds.insert(singleDoc.id)
+                loaded.append(singleDoc)
             }
         }
         documents = loaded.sorted { lhs, rhs in
@@ -335,7 +351,19 @@ final class LibraryStore {
             if accessed { securityScopedURL.stopAccessingSecurityScopedResource() }
         }
         let data = try Data(contentsOf: securityScopedURL)
-        let doc = try JSONDecoder().decode(ArticleDocument.self, from: data)
+        let decoder = JSONDecoder()
+        if let multiDocs = try? decoder.decode([ArticleDocument].self, from: data),
+           let first = multiDocs.first {
+            if let dir = userPacksDirectory {
+                let packName = securityScopedURL.deletingPathExtension().lastPathComponent
+                let destination = dir.appendingPathComponent("\(packName).json")
+                try data.write(to: destination, options: .atomic)
+            }
+            loadAllDocuments()
+            syncValidSidebarYear()
+            return first
+        }
+        let doc = try decoder.decode(ArticleDocument.self, from: data)
         if let dir = userPacksDirectory {
             let destination = dir.appendingPathComponent("\(doc.id).json")
             try data.write(to: destination, options: .atomic)

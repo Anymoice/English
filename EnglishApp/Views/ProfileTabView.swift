@@ -39,7 +39,7 @@ struct ProfileTabView: View {
                     dataStore.resetLearningProgress()
                 }
             } message: {
-                Text("将清空刷题档案、语法掌握记录与自收生词，内置 12 本词书/短语书与 24 篇历年真题保持完好。")
+                Text("将清空刷题档案、语法掌握记录与自收生词，内置 12 本词书/短语书与 2007–2025 全套考研等共 \(library.documents.count) 篇历年真题保持完好。")
             }
         }
     }
@@ -420,7 +420,7 @@ struct ProfileTabView: View {
             }
 
             if dataStore.attempts.isEmpty {
-                Text("尚未提交过真题。前往“题库”选择任意年份单篇即可开始练习。")
+                Text("尚未提交过真题。前往“题库”选择 2007–2025 年任意单篇即可开启同屏阅读刷题。")
                     .font(.caption)
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                     .padding(.vertical, 6)

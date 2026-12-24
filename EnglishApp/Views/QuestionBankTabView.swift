@@ -47,12 +47,12 @@ struct QuestionBankTabView: View {
             ExamSplitWorkspaceView(document: doc, session: session) {
                 library.activeExamDocument = nil
             }
-            .frame(minWidth: 940, minHeight: 640)
+            .frame(minWidth: 960, minHeight: 660)
         }
         #endif
     }
 
-    // MARK: - Top Bar: Centered Subject Capsule Menu + Right Import Circle Button (IMG_1182)
+    // MARK: - Top Bar: Centered Subject Capsule Menu + Right Import Circle Button
     private var topCenteredSubjectHeader: some View {
         ZStack {
             Menu {
@@ -114,7 +114,7 @@ struct QuestionBankTabView: View {
         .padding(.bottom, 10)
     }
 
-    // MARK: - Full-Width Pill Switcher: [ 按年份 | 按题型 ] (IMG_1182)
+    // MARK: - Full-Width Pill Switcher: [ 按年份 | 按题型 ]
     private var dimensionSegmentedBar: some View {
         HStack(spacing: 4) {
             ForEach(ExamBrowseDimension.allCases) { dim in
@@ -142,28 +142,33 @@ struct QuestionBankTabView: View {
         .padding(.bottom, 10)
     }
 
-    // MARK: - Mode 1: 按年份 (Left Year Sidebar + Right Section Cards — IMG_1182)
+    // MARK: - Mode 1: 按年份 (Left Year Sidebar 2025->2007 + Right 9 Section Cards)
     private var byYearSplitMasterDetailView: some View {
         let years = library.sortedYearsForSelectedSubject
         let activePapers = library.papersInActiveSidebarYear
         let doneInActiveYear = activePapers.filter { dataStore.isDocumentCompleted($0.id) }.count
+        let yearTotalQs = activePapers.reduce(0) { $0 + $1.allQuestions.count }
 
         return VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 Text("\(library.activeSidebarYear) 年")
                     .font(.system(size: 12.5, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                Text("· 已做 \(doneInActiveYear)/\(activePapers.count) 篇")
+                Text("· 已做 \(doneInActiveYear)/\(activePapers.count) 篇 · 共 \(yearTotalQs) 题")
                     .font(.system(size: 12.5))
                     .monospacedDigit()
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 Spacer()
+                Text("共 \(years.count) 年真题")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .monospacedDigit()
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
             }
             .padding(.horizontal, 18)
 
             HStack(alignment: .top, spacing: 12) {
-                // Left Scrollable Year Rail
+                // Left Scrollable Year Rail (2025 -> 2007)
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 8) {
                         ForEach(years, id: \.self) { yr in
@@ -234,7 +239,7 @@ struct QuestionBankTabView: View {
                         .monospacedDigit()
                     if allDone {
                         Circle()
-                            .fill(isSelected ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.logoBrown(for: colorScheme))
+                            .fill(EnglishPalette.logoBrown(for: colorScheme))
                             .frame(width: 5, height: 5)
                     }
                 }
@@ -244,7 +249,7 @@ struct QuestionBankTabView: View {
                     .opacity(0.75)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
+            .padding(.vertical, 11.5)
             .background(isSelected ? EnglishPalette.ink : EnglishPalette.surface)
             .foregroundStyle(isSelected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -264,7 +269,6 @@ struct QuestionBankTabView: View {
             library.activeExamDocument = doc
         } label: {
             HStack(spacing: 12) {
-                // Left 42x42 Section Badge Circle/Squircle (完, T1, T2, B, 译, 配, 精, P1, P2)
                 Circle()
                     .fill(inProgress ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
                     .frame(width: 42, height: 42)

@@ -15,7 +15,7 @@ enum DocumentSourceType: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var dropdownTitle: String {
         switch self {
-        case .kaoyan: return "考研英语"
+        case .kaoyan: return "考研英语（一）"
         case .cet4: return "大学英语四级"
         case .cet6: return "大学英语六级"
         case .ielts: return "雅思学术阅读"
@@ -28,7 +28,7 @@ enum DocumentSourceType: String, Codable, CaseIterable, Identifiable, Sendable {
         case .cet4: return "四级 CET-4"
         case .cet6: return "六级 CET-6"
         case .cetLegacy: return "四六级"
-        case .kaoyan: return "考研真题"
+        case .kaoyan: return "考研英语一"
         case .ielts: return "雅思 IELTS"
         }
     }
@@ -82,6 +82,21 @@ struct ArticleDocument: Codable, Identifiable, Hashable, Sendable {
     var allQuestions: [QuestionItem] {
         questionGroups.flatMap(\.questions).sorted { $0.number < $1.number }
     }
+
+    func group(forQuestionNumber number: Int) -> QuestionGroup? {
+        questionGroups.first { grp in
+            grp.questions.contains { $0.number == number }
+        }
+    }
+
+    func paragraphLabel(containingSentenceId sentenceId: String) -> String? {
+        for para in paragraphs {
+            if para.sentences.contains(where: { $0.id == sentenceId }) {
+                return para.label
+            }
+        }
+        return nil
+    }
 }
 
 struct ArticleParagraph: Codable, Identifiable, Hashable, Sendable {
@@ -104,6 +119,7 @@ enum QuestionGroupType: String, Codable, Hashable, Sendable {
     case gapFill = "gap_fill"
     case matching = "matching"
     case multiSelect = "multi_select"
+    case subjective = "subjective"
 }
 
 struct QuestionGroup: Codable, Identifiable, Hashable, Sendable {
@@ -119,6 +135,17 @@ struct QuestionOption: Codable, Identifiable, Hashable, Sendable {
     let key: String
     let text: String
     var id: String { key }
+
+    var splitBilingualParts: (english: String, chinese: String?) {
+        let components = text.components(separatedBy: "\n【译文】")
+        if components.count >= 2 {
+            return (
+                components[0].trimmingCharacters(in: .whitespacesAndNewlines),
+                components.dropFirst().joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+        }
+        return (text.trimmingCharacters(in: .whitespacesAndNewlines), nil)
+    }
 }
 
 struct ParaphrasePair: Codable, Hashable, Sendable {
@@ -319,6 +346,8 @@ enum AnswerEvaluator {
     static func isCorrect(userAnswer: String, acceptedAnswers: [String]) -> Bool {
         let candidate = normalize(userAnswer)
         guard !candidate.isEmpty else { return false }
+        if candidate.hasPrefix("[mastered]") { return true }
+        if candidate.hasPrefix("[review]") { return false }
         return acceptedAnswers.contains { normalize($0) == candidate }
     }
 }

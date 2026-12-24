@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v0.4.0 Desk, Split Exam Bank, 36-Ch Grammar & GitHub Updater)
+    name: Build Unsigned English.ipa (v0.5.0 Authentic 2007-2025 Kaoyan Bank & Unified Mobile Reader/Pager)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,9 +49,17 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles (12 Books, 24 Multi-Year Section Papers, 36 Grammar Chapters & Updater)
+      - name: Verify Core Bundles (19-Year 2007-2025 Kaoyan 171 Sections / 988 Qs, 12 Books & 36 Grammar Chapters)
         run: |
-          swiftc             EnglishApp/Theme/EnglishTheme.swift             EnglishApp/Models/DocumentModels.swift             EnglishApp/Models/PersistenceModels.swift             EnglishApp/Services/DictionaryLookupService.swift             EnglishApp/Services/GitHubUpdateChecker.swift             Tools/verify_core.swift             -framework SwiftUI -framework NaturalLanguage -lsqlite3             -o /tmp/verify_core
+          swiftc \
+            EnglishApp/Theme/EnglishTheme.swift \
+            EnglishApp/Models/DocumentModels.swift \
+            EnglishApp/Models/PersistenceModels.swift \
+            EnglishApp/Services/DictionaryLookupService.swift \
+            EnglishApp/Services/GitHubUpdateChecker.swift \
+            Tools/verify_core.swift \
+            -framework SwiftUI -framework NaturalLanguage -lsqlite3 \
+            -o /tmp/verify_core
           /tmp/verify_core
 
       - name: Generate Xcode Project via Prebuilt XcodeGen
@@ -78,7 +86,23 @@ jobs:
       - name: Build English Scheme (arm64 iOS / iPadOS)
         run: |
           set -o pipefail
-          xcodebuild build             -project English.xcodeproj             -scheme "English"             -configuration Release             -sdk iphoneos             -derivedDataPath build             -jobs 2             ARCHS=arm64             ONLY_ACTIVE_ARCH=NO             SWIFT_COMPILATION_MODE=singlefile             SWIFT_OPTIMIZATION_LEVEL=-Osize             COMPILER_INDEX_STORE_ENABLE=NO             DEBUG_INFORMATION_FORMAT=dwarf             CODE_SIGN_IDENTITY=""             CODE_SIGNING_REQUIRED=NO             CODE_SIGNING_ALLOWED=NO             DEVELOPMENT_TEAM="" 2>&1 | tee "/tmp/xcodebuild_English.log" || {
+          xcodebuild build \
+            -project English.xcodeproj \
+            -scheme "English" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            -jobs 2 \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            SWIFT_COMPILATION_MODE=singlefile \
+            SWIFT_OPTIMIZATION_LEVEL=-Osize \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            DEVELOPMENT_TEAM="" 2>&1 | tee "/tmp/xcodebuild_English.log" || {
               grep -E "error:|fatal error:" "/tmp/xcodebuild_English.log" | head -n 30 | while IFS= read -r errline; do
                 echo "::error title=English Build Error::${errline}"
               done
@@ -108,16 +132,18 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v0.4.0) to GitHub Releases
+      - name: Publish English.ipa (v0.5.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v0.4.0"
+            TAG_NAME="v0.5.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
-            gh release create "$TAG_NAME" English.ipa               --title "English ${TAG_NAME} — Minimal Check-In & Book/Phrase Desk, Year-Sidebar Exam Bank, 36-Ch Grammar Masterclass & GitHub Updater"               --notes "English v0.4.0 重大体验升级：1) 单词：重构极简打卡大字首页 + 「书桌」（单词书 | 短语双栏，8 本阶段词书 + 4 本专项高频短语书共 176 词条，支持每日任务量、智能出词、极速刷词与熟练度分布）；2) 题库：顶部考种居中切换胶囊 + 「按年份 | 按题型」双视图，左侧竖向年份导航栏（2025-2022）联动右侧完型/T1/T2/新题型/翻译单篇卡片（共 24 篇）；3) 语法：极简清爽单行章节目录 + 点入 12 大模块 × 36 讲大师级深度讲义（新增考官命题剖析、构词法、熟词生性、标点句法与四类巅峰长难句精拆，标题与正文多级字号对比鲜明）；4) 我的：内置 GitHub Releases 自动版本检测与一键直连下载最新 English.ipa。"
+            gh release create "$TAG_NAME" English.ipa \
+              --title "English ${TAG_NAME} — 2007–2025 Full 19-Year Kaoyan English I Bank & Unified Single-Screen Mobile Reader/Pager" \
+              --notes "English v0.5.0 重磅真题与交互升级：1) 完整内置 2007–2025 年共 19 年全国硕士研究生招生考试英语（一）全套真题（每年 9 大模块：完型填空、阅读 Text 1–4、Part B 新题型、翻译 Part C、写作 Part A / Part B，共计 171 篇真题模块、988 道官方真题、776 段逐段中文精译与逐题详尽答案解析）；2) 全新手机端一体化同屏阅读与答题界面：告别原文/题目来回切页，上方滚动阅读原文（支持一键开启「每段译文」或「按段点译」、点词即查即收生词、点击题号空位直达对应题目），中部支持拖动与「读文/同屏/看析」三档比例速切，下方同屏集成单题卡片、左右滑动与上下题翻页、即时原位解析展开及原文证据句联动高亮。"
           fi

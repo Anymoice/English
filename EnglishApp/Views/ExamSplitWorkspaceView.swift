@@ -2,42 +2,60 @@ import SwiftUI
 import Observation
 import Combine
 
-enum WorkspaceStage: String, CaseIterable {
-    case exam = "模考刷题"
-    case review = "精读复盘"
+enum ExamPracticeMode: String, CaseIterable, Identifiable {
+    case instantStudy = "边做边析"
+    case timedMock = "模考计时"
+
+    var id: String { rawValue }
 }
 
 enum TranslationVisibility: String, CaseIterable, Identifiable {
+    case tapToReveal = "按段点译"
+    case visible = "每段译文"
     case hidden = "隐藏译文"
-    case masked = "遮罩点击"
-    case visible = "双语常显"
 
     var id: String { rawValue }
-}
 
-enum CompactExamPane: String, CaseIterable, Identifiable {
-    case passage = "阅读原文"
-    case questions = "题目作答"
+    var shortLabel: String {
+        switch self {
+        case .tapToReveal: return "译·点开"
+        case .visible: return "译·全显"
+        case .hidden: return "译·隐藏"
+        }
+    }
 
-    var id: String { rawValue }
+    var nextMode: TranslationVisibility {
+        switch self {
+        case .tapToReveal: return .visible
+        case .visible: return .hidden
+        case .hidden: return .tapToReveal
+        }
+    }
 }
 
 @MainActor
 @Observable
 final class ExamSessionController {
-    var stage: WorkspaceStage = .exam
-    var translationMode: TranslationVisibility = .hidden
+    var practiceMode: ExamPracticeMode = .instantStudy
+    var isSubmitted: Bool = false
+    var translationMode: TranslationVisibility = .tapToReveal
     var useSerifTypography: Bool
+
+    // Wide (iPad / Mac) horizontal split & Mobile vertical single-screen split
     var leftSplitRatio: CGFloat = 0.53
     var dragStartRatio: CGFloat?
-    var compactPane: CompactExamPane = .passage
+    var mobileDockRatio: CGFloat = 0.50
+    var mobileDragStartRatio: CGFloat?
 
     var userAnswers: [Int: String] = [:]
+    var subjectiveDrafts: [Int: String] = [:]
+    var revealedQuestionNumbers: Set<Int> = []
     var flaggedQuestions: Set<Int> = []
-    var focusedQuestionNumber: Int?
+    var currentQuestionNumber: Int
     var activeEvidenceSentenceIds: Set<String> = []
     var scrollTargetSentenceId: String?
     var revealedParagraphIds: Set<String> = []
+    var showSharedOptionsDrawer: Bool = false
 
     var remainingSeconds: Int
     var elapsedSeconds: Int = 0
@@ -54,20 +72,45 @@ final class ExamSessionController {
         self.recommendedMinutes = document.recommendedMinutes
         self.remainingSeconds = document.recommendedMinutes * 60
         self.useSerifTypography = useSerif
-        self.focusedQuestionNumber = document.allQuestions.first?.number
+        let firstQ = document.allQuestions.first?.number ?? 1
+        self.currentQuestionNumber = firstQ
+        if document.sectionBadge == "完" || document.sectionBadge == "B" || document.sectionBadge == "译" {
+            if let q = document.allQuestions.first {
+                self.activeEvidenceSentenceIds = Set(q.evidenceSentenceIds)
+            }
+        }
     }
 
-    func resetToExamMode(firstQuestionNumber: Int?) {
+    func resetSession(document: ArticleDocument) {
         userAnswers = [:]
+        subjectiveDrafts = [:]
+        revealedQuestionNumbers = []
         flaggedQuestions = []
-        activeEvidenceSentenceIds = []
         revealedParagraphIds = []
-        translationMode = .hidden
+        isSubmitted = false
         remainingSeconds = recommendedMinutes * 60
         elapsedSeconds = 0
-        focusedQuestionNumber = firstQuestionNumber
-        stage = .exam
         timerActive = true
+        let firstQ = document.allQuestions.first?.number ?? 1
+        currentQuestionNumber = firstQ
+        if document.sectionBadge == "完" || document.sectionBadge == "B" || document.sectionBadge == "译",
+           let q = document.allQuestions.first {
+            activeEvidenceSentenceIds = Set(q.evidenceSentenceIds)
+            scrollTargetSentenceId = q.evidenceSentenceIds.first
+        } else {
+            activeEvidenceSentenceIds = []
+            scrollTargetSentenceId = nil
+        }
+    }
+
+    func isAnalysisVisible(for questionNumber: Int) -> Bool {
+        if isSubmitted { return true }
+        if revealedQuestionNumbers.contains(questionNumber) { return true }
+        if practiceMode == .instantStudy {
+            let ans = (userAnswers[questionNumber] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            return !ans.isEmpty
+        }
+        return false
     }
 
     func toggleParagraphReveal(_ paragraphId: String) {
@@ -75,6 +118,33 @@ final class ExamSessionController {
             revealedParagraphIds.remove(paragraphId)
         } else {
             revealedParagraphIds.insert(paragraphId)
+        }
+    }
+
+    func toggleQuestionAnalysis(_ question: QuestionItem) {
+        if revealedQuestionNumbers.contains(question.number) {
+            revealedQuestionNumbers.remove(question.number)
+        } else {
+            revealedQuestionNumbers.insert(question.number)
+            locateEvidence(for: question)
+        }
+    }
+
+    func locateEvidence(for question: QuestionItem) {
+        activeEvidenceSentenceIds = Set(question.evidenceSentenceIds)
+        scrollTargetSentenceId = nil
+        let target = question.evidenceSentenceIds.first
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            self.scrollTargetSentenceId = target
+        }
+    }
+
+    func selectQuestion(_ qNum: Int, in document: ArticleDocument, forceScroll: Bool = false) {
+        currentQuestionNumber = qNum
+        guard let q = document.allQuestions.first(where: { $0.number == qNum }) else { return }
+        let autoAnchorSection = (document.sectionBadge == "完" || document.sectionBadge == "B" || document.sectionBadge == "译")
+        if forceScroll || autoAnchorSection || isAnalysisVisible(for: qNum) {
+            locateEvidence(for: q)
         }
     }
 }
@@ -89,47 +159,62 @@ struct ExamSplitWorkspaceView: View {
 
     private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
+    private var orderedQuestions: [QuestionItem] {
+        document.allQuestions
+    }
+
+    private var validQuestionNumbers: Set<Int> {
+        Set(orderedQuestions.map(\.number))
+    }
+
     var body: some View {
         @Bindable var bindableSession = session
 
         GeometryReader { geo in
-            let isWideLayout = geo.size.width >= 720
+            let isWideLayout = geo.size.width >= 740
 
             VStack(spacing: 0) {
-                topControlBar(bindableSession: bindableSession, isWide: isWideLayout)
-
-                if !isWideLayout {
-                    compactModeSwitcher(bindableSession: bindableSession)
-                }
+                topUnifiedBar(bindableSession: bindableSession, isWide: isWideLayout)
 
                 if isWideLayout {
                     let totalWidth = geo.size.width
-                    let leftWidth = max(320, min(totalWidth - 320, totalWidth * session.leftSplitRatio))
+                    let leftWidth = max(340, min(totalWidth - 360, totalWidth * session.leftSplitRatio))
                     HStack(spacing: 0) {
-                        passagePane
+                        bilingualPassagePane
                             .frame(width: leftWidth)
-                        splitDivider(totalWidth: totalWidth)
-                        questionPane(isWide: true)
-                            .frame(maxWidth: .infinity)
+                        horizontalSplitHandle(totalWidth: totalWidth)
+                        unifiedPagedQuestionDock(bindableSession: bindableSession, isWide: true)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
                 } else {
-                    if session.compactPane == .passage {
-                        passagePane
-                    } else {
-                        questionPane(isWide: false)
+                    let availableHeight = max(360, geo.size.height - 52)
+                    let dockHeight = min(
+                        availableHeight * 0.74,
+                        max(availableHeight * 0.28, availableHeight * session.mobileDockRatio)
+                    )
+
+                    VStack(spacing: 0) {
+                        bilingualPassagePane
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                        verticalMobileSplitHandle(availableHeight: availableHeight)
+
+                        unifiedPagedQuestionDock(bindableSession: bindableSession, isWide: false)
+                            .frame(height: dockHeight)
                     }
                 }
-
-                bottomNavigatorStrip(isWide: isWideLayout)
             }
         }
         .background(EnglishPalette.canvas)
         .onReceive(ticker) { _ in
-            guard session.stage == .exam, session.timerActive else { return }
+            guard !session.isSubmitted, session.timerActive else { return }
             session.elapsedSeconds += 1
             if session.remainingSeconds > 0 {
                 session.remainingSeconds -= 1
             }
+        }
+        .onChange(of: session.currentQuestionNumber) { _, newNum in
+            session.selectQuestion(newNum, in: document)
         }
         .overlay(alignment: .top) {
             if let toast = session.savedWordToast {
@@ -140,119 +225,375 @@ struct ExamSplitWorkspaceView: View {
                     .background(EnglishPalette.ink)
                     .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
                     .clipShape(Capsule())
-                    .padding(.top, 56)
+                    .padding(.top, 54)
             }
         }
     }
 
-    private func topControlBar(@Bindable bindableSession: ExamSessionController, isWide: Bool) -> some View {
-        HStack(spacing: 10) {
+    // MARK: - 1. Compact Top Unified Control Bar
+    private func topUnifiedBar(@Bindable bindableSession: ExamSessionController, isWide: Bool) -> some View {
+        HStack(spacing: 8) {
             Button(action: onExit) {
-                HStack(spacing: 4) {
+                HStack(spacing: 3) {
                     Image(systemName: "chevron.left")
-                    Text("题库")
+                        .font(.system(size: 14, weight: .bold))
+                    Text("\(document.year)·\(document.sectionName)")
+                        .font(.system(size: 14, weight: .bold))
+                        .lineLimit(1)
                 }
-                .font(.subheadline.weight(.semibold))
                 .foregroundStyle(EnglishPalette.ink)
             }
             .buttonStyle(.plain)
 
-            if isWide {
-                Text("\(document.year) · \(document.sessionLabel)")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                    .lineLimit(1)
+            Spacer(minLength: 4)
+
+            // 1-Tap Bilingual Paragraph Translation Cycle Pill (按段点译 -> 每段译文 -> 隐藏译文)
+            Button {
+                withAnimation(.easeOut(duration: 0.16)) {
+                    session.translationMode = session.translationMode.nextMode
+                }
+            } label: {
+                HStack(spacing: 3) {
+                    Image(systemName: "character.bubble")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(session.translationMode.shortLabel)
+                        .font(.system(size: 11.5, weight: .bold))
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 5.5)
+                .background(
+                    session.translationMode == .visible
+                        ? EnglishPalette.logoBrownSoft(for: colorScheme)
+                        : EnglishPalette.subtleFill(for: colorScheme)
+                )
+                .foregroundStyle(
+                    session.translationMode == .visible
+                        ? EnglishPalette.logoBrown(for: colorScheme)
+                        : EnglishPalette.ink
+                )
+                .clipShape(Capsule())
             }
+            .buttonStyle(.plain)
 
-            Spacer()
-
-            if session.stage == .exam {
-                Button {
-                    session.timerActive.toggle()
-                } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: session.timerActive ? "timer" : "pause.circle.fill")
-                        Text(formatSeconds(session.remainingSeconds))
-                            .font(.system(.caption, design: .monospaced).weight(.bold))
+            // Practice Mode Switcher (边做边析 vs 模考计时) or Timer / Score
+            if !session.isSubmitted {
+                Menu {
+                    ForEach(ExamPracticeMode.allCases) { mode in
+                        Button {
+                            session.practiceMode = mode
+                        } label: {
+                            HStack {
+                                Text(mode.rawValue)
+                                if session.practiceMode == mode {
+                                    Image(systemName: "checkmark")
+                                }
+                            }
+                        }
                     }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(session.remainingSeconds < 180 ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
-                    .foregroundStyle(session.remainingSeconds < 180 ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+                    Divider()
+                    Button(session.timerActive ? "暂停计时" : "继续计时") {
+                        session.timerActive.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        if session.practiceMode == .timedMock {
+                            Image(systemName: session.timerActive ? "timer" : "pause.circle.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text(formatSeconds(session.remainingSeconds))
+                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        } else {
+                            Text("边做边析")
+                                .font(.system(size: 11.5, weight: .bold))
+                            Image(systemName: "chevron.down")
+                                .font(.system(size: 9, weight: .bold))
+                        }
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 5.5)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .foregroundStyle(EnglishPalette.ink)
                     .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
+
+                Button {
+                    submitExam()
+                } label: {
+                    Text("交卷")
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 5.5)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(EnglishPressButtonStyle())
             } else {
                 let score = gradedScore
                 Text("\(score.correct)/\(score.total)")
-                    .font(.caption.monospacedDigit().weight(.bold))
-                    .padding(.horizontal, 10)
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                    .padding(.horizontal, 9)
                     .padding(.vertical, 5)
                     .background(EnglishPalette.logoBrownSoft(for: colorScheme))
                     .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                     .clipShape(Capsule())
 
-                Picker("译文", selection: $bindableSession.translationMode) {
-                    ForEach(TranslationVisibility.allCases) { mode in
-                        Text(mode.rawValue).tag(mode)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: isWide ? 220 : 185)
-            }
-
-            if session.stage == .exam {
                 Button {
-                    submitExam()
-                } label: {
-                    Text("交卷")
-                        .font(.caption.weight(.bold))
-                        .padding(.horizontal, 13)
-                        .padding(.vertical, 6)
-                        .background(EnglishPalette.ink)
-                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
-                .buttonStyle(EnglishPressButtonStyle())
-            } else {
-                Button {
-                    session.resetToExamMode(firstQuestionNumber: document.allQuestions.first?.number)
+                    session.resetSession(document: document)
                 } label: {
                     Text("重刷")
-                        .font(.caption.weight(.semibold))
+                        .font(.system(size: 12, weight: .semibold))
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
+                        .padding(.vertical, 5)
                         .englishFlatCard(cornerRadius: 8)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
         .background(EnglishPalette.surface)
         .overlay(alignment: .bottom) { Divider() }
     }
 
-    private func compactModeSwitcher(@Bindable bindableSession: ExamSessionController) -> some View {
-        Picker("视图切换", selection: $bindableSession.compactPane) {
-            ForEach(CompactExamPane.allCases) { pane in
-                Text(pane.rawValue).tag(pane)
+    // MARK: - 2. Upper / Left Scrollable Bilingual Passage Reader (每段一翻译 + 点词查词 + 证据句联动)
+    private var bilingualPassagePane: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 11) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text(document.sessionLabel)
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                            Text("·")
+                                .font(.caption2)
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                            Text(document.paperTypeTag)
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                            Spacer()
+                            Text("点词可查词收词")
+                                .font(.system(size: 10.5))
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        }
+
+                        Text(document.title)
+                            .font(.system(size: 18, weight: .bold, design: .serif))
+                            .foregroundStyle(EnglishPalette.ink)
+                    }
+                    .padding(.horizontal, 4)
+
+                    ForEach(document.paragraphs) { paragraph in
+                        VStack(alignment: .leading, spacing: 9) {
+                            HStack(alignment: .top, spacing: 8) {
+                                if let label = paragraph.label, !label.isEmpty {
+                                    Text(label)
+                                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                        .frame(minWidth: 20, alignment: .leading)
+                                        .padding(.top, 3)
+                                }
+
+                                VStack(alignment: .leading, spacing: 7) {
+                                    ForEach(paragraph.sentences) { sentence in
+                                        interactiveSentenceView(
+                                            sentence,
+                                            paragraphTranslation: paragraph.translation
+                                        )
+                                        .id(sentence.id)
+                                    }
+                                }
+                            }
+
+                            if session.translationMode != .hidden && !paragraph.translation.isEmpty {
+                                ParagraphTranslationCard(
+                                    paragraphLabel: paragraph.label,
+                                    translation: paragraph.translation,
+                                    requireTap: session.translationMode == .tapToReveal,
+                                    isRevealed: session.revealedParagraphIds.contains(paragraph.id),
+                                    onToggle: {
+                                        withAnimation(.easeOut(duration: 0.16)) {
+                                            session.toggleParagraphReveal(paragraph.id)
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                        .padding(12)
+                        .englishFlatCard(cornerRadius: 13)
+                    }
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 10)
+            }
+            .onChange(of: session.scrollTargetSentenceId) { _, targetId in
+                guard let targetId else { return }
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    proxy.scrollTo(targetId, anchor: .center)
+                }
             }
         }
-        .pickerStyle(.segmented)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(EnglishPalette.surface)
+        .popover(isPresented: Binding(
+            get: { session.selectedWordEntry != nil },
+            set: { if !$0 { session.selectedWordEntry = nil } }
+        )) {
+            if let entry = session.selectedWordEntry, let sentence = session.selectedWordSentence {
+                wordLookupPopover(entry: entry, sentence: sentence)
+                    .presentationCompactAdaptation(.popover)
+            }
+        }
     }
 
-    private func splitDivider(totalWidth: CGFloat) -> some View {
+    private func extractQuestionMarkerNumber(from token: String) -> Int? {
+        let trimmed = token.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"'“”‘’"))
+        if trimmed.hasPrefix("[") && trimmed.hasSuffix("]") {
+            let digits = trimmed.dropFirst().dropLast()
+            if let num = Int(digits), validQuestionNumbers.contains(num) {
+                return num
+            }
+        }
+        if trimmed.hasPrefix("(") && trimmed.hasSuffix(")") {
+            let digits = trimmed.dropFirst().dropLast()
+            if let num = Int(digits), validQuestionNumbers.contains(num) {
+                return num
+            }
+        }
+        return nil
+    }
+
+    @ViewBuilder
+    private func interactiveSentenceView(_ sentence: ArticleSentence, paragraphTranslation: String) -> some View {
+        let isEvidence = session.activeEvidenceSentenceIds.contains(sentence.id)
+        let fontDesign: Font.Design = session.useSerifTypography ? .serif : .default
+        let tokens = sentence.text.split(separator: " ").map(String.init)
+
+        WordFlowLayout(horizontalSpacing: 4.5, verticalSpacing: 4) {
+            ForEach(Array(tokens.enumerated()), id: \.offset) { _, token in
+                if token == "____" || token == "_____" {
+                    EmptyView()
+                } else if let markerNum = extractQuestionMarkerNumber(from: token) {
+                    let isFocusedBlank = session.currentQuestionNumber == markerNum
+                    let picked = (session.userAnswers[markerNum] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    let labelText = picked.isEmpty ? "[\(markerNum)]" : "[\(markerNum)·\(picked.prefix(4))]"
+                    Button {
+                        withAnimation(.easeOut(duration: 0.18)) {
+                            session.selectQuestion(markerNum, in: document, forceScroll: false)
+                        }
+                    } label: {
+                        Text(labelText)
+                            .font(.system(size: 13.5, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1.5)
+                            .background(
+                                isFocusedBlank
+                                    ? EnglishPalette.logoBrown(for: colorScheme)
+                                    : EnglishPalette.logoBrownSoft(for: colorScheme)
+                            )
+                            .foregroundStyle(isFocusedBlank ? Color.white : EnglishPalette.logoBrown(for: colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button {
+                        let result = DictionaryLookupService.lookup(token: token, inSentence: sentence.text)
+                        session.selectedWordSentence = sentence
+                        session.selectedWordParagraphTranslation = paragraphTranslation
+                        session.selectedWordEntry = result
+                    } label: {
+                        Text(token)
+                            .font(.system(size: 16, weight: isEvidence ? .medium : .regular, design: fontDesign))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .padding(.vertical, 0.5)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(.horizontal, isEvidence ? 9 : 0)
+        .padding(.vertical, isEvidence ? 6 : 0)
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(isEvidence ? EnglishPalette.logoBrownSoft(for: colorScheme) : Color.clear)
+        )
+        .overlay(alignment: .leading) {
+            if isEvidence {
+                RoundedRectangle(cornerRadius: 2)
+                    .fill(EnglishPalette.logoBrown(for: colorScheme))
+                    .frame(width: 3)
+            }
+        }
+    }
+
+    // MARK: - 3. Split Divider Handles (Mobile Vertical & Wide Horizontal)
+    private func verticalMobileSplitHandle(availableHeight: CGFloat) -> some View {
+        HStack(spacing: 8) {
+            HStack(spacing: 4) {
+                splitPresetPill(title: "读文", targetRatio: 0.32)
+                splitPresetPill(title: "同屏", targetRatio: 0.50)
+                splitPresetPill(title: "看析", targetRatio: 0.68)
+            }
+
+            Spacer()
+
+            Capsule()
+                .fill(EnglishPalette.mutedInk(for: colorScheme).opacity(0.42))
+                .frame(width: 36, height: 4.5)
+
+            Spacer()
+
+            Text("上下拖动调高")
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+        }
+        .padding(.horizontal, 12)
+        .frame(height: 28)
+        .background(EnglishPalette.surface)
+        .overlay(alignment: .top) { Divider() }
+        .overlay(alignment: .bottom) { Divider() }
+        .contentShape(Rectangle())
+        .gesture(
+            DragGesture(coordinateSpace: .global)
+                .onChanged { value in
+                    let start = session.mobileDragStartRatio ?? session.mobileDockRatio
+                    if session.mobileDragStartRatio == nil {
+                        session.mobileDragStartRatio = session.mobileDockRatio
+                    }
+                    let delta = -value.translation.height / max(availableHeight, 1)
+                    session.mobileDockRatio = min(0.74, max(0.28, start + delta))
+                }
+                .onEnded { _ in
+                    session.mobileDragStartRatio = nil
+                }
+        )
+    }
+
+    private func splitPresetPill(title: String, targetRatio: CGFloat) -> some View {
+        let isSelected = abs(session.mobileDockRatio - targetRatio) < 0.06
+        return Button {
+            withAnimation(.easeOut(duration: 0.18)) {
+                session.mobileDockRatio = targetRatio
+            }
+        } label: {
+            Text(title)
+                .font(.system(size: 10.5, weight: isSelected ? .bold : .medium))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(isSelected ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme))
+                .foregroundStyle(isSelected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func horizontalSplitHandle(totalWidth: CGFloat) -> some View {
         Rectangle()
             .fill(EnglishPalette.border(for: colorScheme))
             .frame(width: 8)
             .overlay {
                 Capsule()
                     .fill(EnglishPalette.mutedInk(for: colorScheme).opacity(0.45))
-                    .frame(width: 3, height: 34)
+                    .frame(width: 3, height: 36)
             }
             .contentShape(Rectangle())
             .gesture(
@@ -269,141 +610,642 @@ struct ExamSplitWorkspaceView: View {
             )
     }
 
-    private var passagePane: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack(spacing: 6) {
-                            Text("\(document.year)")
-                                .font(.caption2.monospacedDigit().weight(.bold))
-                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                            Text("·")
-                                .font(.caption2)
-                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                            Text(document.sessionLabel)
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                        }
-                        Text(document.title)
-                            .font(.system(size: 20, weight: .bold, design: .serif))
-                            .foregroundStyle(EnglishPalette.ink)
+    // MARK: - 4. Unified Lower / Right Single-Question Paging + Answering + Analysis Dock
+    private func unifiedPagedQuestionDock(@Bindable bindableSession: ExamSessionController, isWide: Bool) -> some View {
+        let questions = orderedQuestions
+        let currentIdx = questions.firstIndex(where: { $0.number == session.currentQuestionNumber }) ?? 0
+        let hasPrev = currentIdx > 0
+        let hasNext = currentIdx + 1 < questions.count
+
+        return VStack(spacing: 0) {
+            // Top Question Pager Strip: [ ‹ 上一题 | Scrollable Question Pills 1..N | 下一题 › ]
+            HStack(spacing: 6) {
+                Button {
+                    guard hasPrev else { return }
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        session.selectQuestion(questions[currentIdx - 1].number, in: document)
                     }
-                    .padding(.horizontal, 4)
-
-                    if session.stage == .review {
-                        HStack(spacing: 8) {
-                            Image(systemName: "hand.tap")
-                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                            Text("复盘精读：轻触任意英文单词即可查词并归档至“单词 -> 真题生词本”。")
-                                .font(.caption)
-                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                        }
-                        .padding(10)
-                        .englishFlatCard(cornerRadius: 10)
+                } label: {
+                    HStack(spacing: 2) {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 11, weight: .bold))
+                        Text("上一题")
+                            .font(.system(size: 12, weight: .semibold))
                     }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5.5)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .foregroundStyle(hasPrev ? EnglishPalette.ink : EnglishPalette.mutedInk(for: colorScheme).opacity(0.45))
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(!hasPrev)
 
-                    ForEach(document.paragraphs) { paragraph in
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack(alignment: .top, spacing: 10) {
-                                if let label = paragraph.label {
-                                    Text(label)
-                                        .font(.subheadline.monospaced().weight(.bold))
-                                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                                        .frame(width: 18, alignment: .leading)
-                                        .padding(.top, 2)
-                                }
-
-                                VStack(alignment: .leading, spacing: 8) {
-                                    ForEach(paragraph.sentences) { sentence in
-                                        sentenceView(sentence, paragraphTranslation: paragraph.translation)
-                                            .id(sentence.id)
-                                    }
-
-                                    if session.stage == .review && session.translationMode != .hidden {
-                                        ParagraphTranslationBlock(
-                                            translation: paragraph.translation,
-                                            isMasked: session.translationMode == .masked,
-                                            isRevealed: session.revealedParagraphIds.contains(paragraph.id),
-                                            onTapToggle: {
-                                                withAnimation(.easeInOut(duration: 0.2)) {
-                                                    session.toggleParagraphReveal(paragraph.id)
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
+                ScrollViewReader { stripProxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(questions) { q in
+                                questionNumberPill(q)
+                                    .id("pill_\(q.number)")
                             }
                         }
-                        .padding(14)
-                        .englishFlatCard(cornerRadius: 12)
+                        .padding(.horizontal, 2)
+                    }
+                    .onChange(of: session.currentQuestionNumber) { _, qNum in
+                        withAnimation(.easeOut(duration: 0.2)) {
+                            stripProxy.scrollTo("pill_\(qNum)", anchor: .center)
+                        }
                     }
                 }
-                .padding(14)
+
+                Button {
+                    guard hasNext else { return }
+                    withAnimation(.easeInOut(duration: 0.2)) {
+                        session.selectQuestion(questions[currentIdx + 1].number, in: document)
+                    }
+                } label: {
+                    HStack(spacing: 2) {
+                        Text("下一题")
+                            .font(.system(size: 12, weight: .semibold))
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .bold))
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5.5)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .foregroundStyle(hasNext ? EnglishPalette.ink : EnglishPalette.mutedInk(for: colorScheme).opacity(0.45))
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(!hasNext)
             }
-            .onChange(of: session.scrollTargetSentenceId) { _, targetId in
-                guard let targetId else { return }
-                withAnimation(.easeInOut(duration: 0.35)) {
-                    proxy.scrollTo(targetId, anchor: .center)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background(EnglishPalette.surface)
+            .overlay(alignment: .bottom) { Divider() }
+
+            // Paged Question + In-Place Analysis Content
+            #if os(iOS)
+            TabView(selection: $bindableSession.currentQuestionNumber) {
+                ForEach(questions) { question in
+                    singleQuestionAndAnalysisPage(
+                        question: question,
+                        questionIndex: questions.firstIndex(where: { $0.number == question.number }) ?? 0,
+                        totalQuestions: questions.count
+                    )
+                    .tag(question.number)
                 }
             }
-        }
-        .popover(isPresented: Binding(
-            get: { session.selectedWordEntry != nil },
-            set: { if !$0 { session.selectedWordEntry = nil } }
-        )) {
-            if let entry = session.selectedWordEntry, let sentence = session.selectedWordSentence {
-                wordLookupPopover(entry: entry, sentence: sentence)
-                    .presentationCompactAdaptation(.popover)
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            #else
+            if let activeQuestion = questions.first(where: { $0.number == session.currentQuestionNumber }) ?? questions.first {
+                singleQuestionAndAnalysisPage(
+                    question: activeQuestion,
+                    questionIndex: currentIdx,
+                    totalQuestions: questions.count
+                )
             }
+            #endif
+        }
+        .background(EnglishPalette.canvas)
+    }
+
+    private func questionNumberPill(_ q: QuestionItem) -> some View {
+        let ans = session.userAnswers[q.number] ?? ""
+        let answered = !ans.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let analysisShown = session.isAnalysisVisible(for: q.number)
+        let correct = AnswerEvaluator.isCorrect(userAnswer: ans, acceptedAnswers: q.acceptedAnswers)
+        let isCurrent = session.currentQuestionNumber == q.number
+
+        let bg: Color = {
+            if analysisShown && answered {
+                return correct ? EnglishPalette.ink : EnglishPalette.logoBrownSoft(for: colorScheme)
+            }
+            return answered ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme)
+        }()
+
+        let fg: Color = {
+            if analysisShown && answered {
+                return correct ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.logoBrown(for: colorScheme)
+            }
+            return answered ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink
+        }()
+
+        return Button {
+            withAnimation(.easeInOut(duration: 0.18)) {
+                session.selectQuestion(q.number, in: document)
+            }
+        } label: {
+            HStack(spacing: 2) {
+                Text("\(q.number)")
+                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                if session.flaggedQuestions.contains(q.number) {
+                    Circle()
+                        .fill(EnglishPalette.logoBrown(for: colorScheme))
+                        .frame(width: 4.5, height: 4.5)
+                }
+            }
+            .frame(minWidth: 30, minHeight: 26)
+            .padding(.horizontal, 4)
+            .background(bg)
+            .foregroundStyle(fg)
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(isCurrent ? EnglishPalette.logoBrown(for: colorScheme) : Color.clear, lineWidth: 1.6)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - Single Question + Options + In-Place Detailed Analysis Page
+    private func singleQuestionAndAnalysisPage(
+        question: QuestionItem,
+        questionIndex: Int,
+        totalQuestions: Int
+    ) -> some View {
+        let group = document.group(forQuestionNumber: question.number)
+        let groupType = group?.type ?? .singleChoice
+        let sharedOptions = group?.sharedOptions
+        let userAnswer = session.userAnswers[question.number] ?? ""
+        let showAnalysis = session.isAnalysisVisible(for: question.number)
+        let evidenceParaLabel = question.evidenceSentenceIds.first.flatMap { document.paragraphLabel(containingSentenceId: $0) }
+
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                // Card 1: Question Stem + Interactive Options
+                VStack(alignment: .leading, spacing: 11) {
+                    HStack(alignment: .center, spacing: 8) {
+                        Text("第 \(question.number) 题")
+                            .font(.system(size: 12, weight: .bold, design: .monospaced))
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3.5)
+                            .background(EnglishPalette.ink)
+                            .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                            .clipShape(Capsule())
+
+                        Text("\(questionIndex + 1) / \(totalQuestions)")
+                            .font(.system(size: 11.5, weight: .medium, design: .monospaced))
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                        if let pLabel = evidenceParaLabel, showAnalysis || document.sectionBadge == "完" || document.sectionBadge == "译" {
+                            Text("第 \(pLabel) 段")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                        }
+
+                        Spacer()
+
+                        Button {
+                            session.locateEvidence(for: question)
+                        } label: {
+                            HStack(spacing: 3) {
+                                Image(systemName: "scope")
+                                    .font(.system(size: 11, weight: .bold))
+                                Text("定位原文")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                            }
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            if session.flaggedQuestions.contains(question.number) {
+                                session.flaggedQuestions.remove(question.number)
+                            } else {
+                                session.flaggedQuestions.insert(question.number)
+                            }
+                        } label: {
+                            Image(systemName: session.flaggedQuestions.contains(question.number) ? "bookmark.fill" : "bookmark")
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(
+                                    session.flaggedQuestions.contains(question.number)
+                                        ? EnglishPalette.logoBrown(for: colorScheme)
+                                        : EnglishPalette.mutedInk(for: colorScheme)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+
+                    Text(question.prompt)
+                        .font(.system(size: 15.5, weight: .semibold))
+                        .lineSpacing(3.5)
+                        .foregroundStyle(EnglishPalette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    questionInputControls(
+                        groupType: groupType,
+                        sharedOptions: sharedOptions,
+                        question: question,
+                        userAnswer: userAnswer,
+                        showAnalysis: showAnalysis
+                    )
+
+                    if !session.isSubmitted {
+                        HStack {
+                            Button {
+                                withAnimation(.easeOut(duration: 0.18)) {
+                                    session.toggleQuestionAnalysis(question)
+                                }
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: showAnalysis ? "chevron.up.circle.fill" : "lightbulb.fill")
+                                        .font(.system(size: 12))
+                                    Text(showAnalysis ? "收起本题解析" : "查看答案与精析")
+                                        .font(.system(size: 12.5, weight: .bold))
+                                }
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                            }
+                            .buttonStyle(.plain)
+
+                            Spacer()
+
+                            Text("左右滑动或点上方按钮翻题")
+                                .font(.system(size: 11))
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        }
+                        .padding(.top, 2)
+                    }
+                }
+                .padding(13)
+                .englishFlatCard(cornerRadius: 14)
+
+                // Card 2: In-Place Answer & Detailed Analysis (Same Page!)
+                if showAnalysis {
+                    inPlaceAnalysisCard(
+                        question: question,
+                        groupType: groupType,
+                        userAnswer: userAnswer,
+                        questionIndex: questionIndex,
+                        totalQuestions: totalQuestions
+                    )
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
         }
     }
 
     @ViewBuilder
-    private func sentenceView(_ sentence: ArticleSentence, paragraphTranslation: String) -> some View {
-        let isEvidence = session.stage == .review && session.activeEvidenceSentenceIds.contains(sentence.id)
-        let fontDesign: Font.Design = session.useSerifTypography ? .serif : .default
-
-        if session.stage == .exam {
-            Text(sentence.text)
-                .font(.system(size: 16.5, weight: .regular, design: fontDesign))
-                .lineSpacing(5)
-                .foregroundStyle(EnglishPalette.ink)
-                .textSelection(.enabled)
-        } else {
-            let tokens = sentence.text.split(separator: " ").map(String.init)
-            WordFlowLayout(horizontalSpacing: 5, verticalSpacing: 5) {
-                ForEach(Array(tokens.enumerated()), id: \.offset) { _, token in
-                    Button {
-                        let result = DictionaryLookupService.lookup(token: token, inSentence: sentence.text)
-                        session.selectedWordSentence = sentence
-                        session.selectedWordParagraphTranslation = paragraphTranslation
-                        session.selectedWordEntry = result
-                    } label: {
-                        Text(token)
-                            .font(.system(size: 16.5, weight: isEvidence ? .medium : .regular, design: fontDesign))
-                            .foregroundStyle(EnglishPalette.ink)
-                            .padding(.vertical, 1)
-                    }
-                    .buttonStyle(.plain)
+    private func questionInputControls(
+        groupType: QuestionGroupType,
+        sharedOptions: [QuestionOption]?,
+        question: QuestionItem,
+        userAnswer: String,
+        showAnalysis: Bool
+    ) -> some View {
+        switch groupType {
+        case .singleChoice, .multiSelect:
+            let opts = question.options ?? sharedOptions ?? []
+            VStack(alignment: .leading, spacing: 7) {
+                ForEach(opts) { opt in
+                    objectiveOptionButton(
+                        key: opt.key,
+                        englishText: opt.text,
+                        chineseText: nil,
+                        question: question,
+                        userAnswer: userAnswer,
+                        showAnalysis: showAnalysis
+                    )
                 }
             }
-            .padding(.horizontal, isEvidence ? 10 : 0)
-            .padding(.vertical, isEvidence ? 8 : 0)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isEvidence ? EnglishPalette.logoBrownSoft(for: colorScheme) : Color.clear)
+
+        case .matching:
+            let opts = sharedOptions ?? question.options ?? []
+            VStack(alignment: .leading, spacing: 7) {
+                ForEach(opts) { opt in
+                    let parts = opt.splitBilingualParts
+                    objectiveOptionButton(
+                        key: opt.key,
+                        englishText: parts.english,
+                        chineseText: (showAnalysis || session.translationMode == .visible) ? parts.chinese : nil,
+                        question: question,
+                        userAnswer: userAnswer,
+                        showAnalysis: showAnalysis
+                    )
+                }
+            }
+
+        case .tfng:
+            HStack(spacing: 8) {
+                ForEach(["TRUE", "FALSE", "NOT GIVEN"], id: \.self) { item in
+                    objectiveOptionButton(
+                        key: item,
+                        englishText: item,
+                        chineseText: nil,
+                        question: question,
+                        userAnswer: userAnswer,
+                        showAnalysis: showAnalysis
+                    )
+                }
+            }
+
+        case .gapFill:
+            TextField(
+                "输入答案（免自动纠错）...",
+                text: Binding(
+                    get: { session.userAnswers[question.number] ?? "" },
+                    set: { session.userAnswers[question.number] = $0 }
+                )
             )
-            .overlay(alignment: .leading) {
-                if isEvidence {
-                    RoundedRectangle(cornerRadius: 2)
-                        .fill(EnglishPalette.logoBrown(for: colorScheme))
-                        .frame(width: 3)
+            .textFieldStyle(.roundedBorder)
+            .autocorrectionDisabled()
+            #if os(iOS)
+            .textInputAutocapitalization(.never)
+            #endif
+            .disabled(session.isSubmitted)
+
+        case .subjective:
+            VStack(alignment: .leading, spacing: 9) {
+                TextField(
+                    "可在此输入你的试译或写作提纲草稿（选填），随后点击下方自评立即展开参考译文/范文与采分点...",
+                    text: Binding(
+                        get: { session.subjectiveDrafts[question.number] ?? "" },
+                        set: { session.subjectiveDrafts[question.number] = $0 }
+                    ),
+                    axis: .vertical
+                )
+                .lineLimit(2...5)
+                .font(.system(size: 13.5))
+                .padding(10)
+                .background(EnglishPalette.subtleFill(for: colorScheme))
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .disabled(session.isSubmitted)
+
+                HStack(spacing: 8) {
+                    subjectiveSelfEvalButton(
+                        title: "准确掌握 · 看解析",
+                        storedValue: "[mastered]",
+                        isSelected: userAnswer == "[mastered]",
+                        question: question
+                    )
+                    subjectiveSelfEvalButton(
+                        title: "需重点复盘 · 看解析",
+                        storedValue: "[review]",
+                        isSelected: userAnswer == "[review]",
+                        question: question
+                    )
                 }
             }
         }
     }
 
+    private func objectiveOptionButton(
+        key: String,
+        englishText: String,
+        chineseText: String?,
+        question: QuestionItem,
+        userAnswer: String,
+        showAnalysis: Bool
+    ) -> some View {
+        let isSelected = AnswerEvaluator.normalize(userAnswer) == AnswerEvaluator.normalize(key)
+        let isAccepted = question.acceptedAnswers.contains { AnswerEvaluator.normalize($0) == AnswerEvaluator.normalize(key) }
+
+        let bg: Color = {
+            if showAnalysis {
+                if isAccepted { return EnglishPalette.ink }
+                if isSelected { return EnglishPalette.logoBrownSoft(for: colorScheme) }
+            }
+            return isSelected ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme).opacity(0.75)
+        }()
+
+        let fg: Color = {
+            if showAnalysis {
+                if isAccepted { return EnglishPalette.invertedInk(for: colorScheme) }
+                if isSelected { return EnglishPalette.logoBrown(for: colorScheme) }
+            }
+            return isSelected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink
+        }()
+
+        return Button {
+            guard !session.isSubmitted else { return }
+            withAnimation(.easeOut(duration: 0.16)) {
+                session.userAnswers[question.number] = key
+                if session.practiceMode == .instantStudy {
+                    session.locateEvidence(for: question)
+                }
+            }
+        } label: {
+            HStack(alignment: .top, spacing: 9) {
+                Text(key)
+                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                    .frame(minWidth: 22, minHeight: 22)
+                    .background(
+                        Circle()
+                            .fill(
+                                (isSelected || (showAnalysis && isAccepted))
+                                    ? Color.white.opacity(0.18)
+                                    : EnglishPalette.surface
+                            )
+                    )
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(englishText)
+                        .font(.system(size: 14, weight: (isSelected || (showAnalysis && isAccepted)) ? .semibold : .regular))
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    if let zh = chineseText, !zh.isEmpty {
+                        Text(zh)
+                            .font(.system(size: 12.5))
+                            .opacity(0.86)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                if showAnalysis {
+                    if isAccepted {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 14, weight: .bold))
+                    } else if isSelected {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 14, weight: .bold))
+                    }
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9.5)
+            .background(bg)
+            .foregroundStyle(fg)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(
+                        showAnalysis && isSelected && !isAccepted
+                            ? EnglishPalette.logoBrown(for: colorScheme)
+                            : EnglishPalette.border(for: colorScheme),
+                        lineWidth: showAnalysis && isSelected && !isAccepted ? 1.0 : 0.5
+                    )
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func subjectiveSelfEvalButton(
+        title: String,
+        storedValue: String,
+        isSelected: Bool,
+        question: QuestionItem
+    ) -> some View {
+        Button {
+            guard !session.isSubmitted else { return }
+            withAnimation(.easeOut(duration: 0.16)) {
+                session.userAnswers[question.number] = storedValue
+                session.revealedQuestionNumbers.insert(question.number)
+                if storedValue == "[review]" {
+                    session.flaggedQuestions.insert(question.number)
+                }
+                session.locateEvidence(for: question)
+            }
+        } label: {
+            Text(title)
+                .font(.system(size: 12.5, weight: .bold))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 9)
+                .background(
+                    isSelected
+                        ? (storedValue == "[mastered]" ? EnglishPalette.ink : EnglishPalette.logoBrown(for: colorScheme))
+                        : EnglishPalette.subtleFill(for: colorScheme)
+                )
+                .foregroundStyle(
+                    isSelected
+                        ? (storedValue == "[mastered]" ? EnglishPalette.invertedInk(for: colorScheme) : Color.white)
+                        : EnglishPalette.ink
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    // MARK: - In-Place Answer & Detailed Analysis Card
+    private func inPlaceAnalysisCard(
+        question: QuestionItem,
+        groupType: QuestionGroupType,
+        userAnswer: String,
+        questionIndex: Int,
+        totalQuestions: Int
+    ) -> some View {
+        let trimmedAns = userAnswer.trimmingCharacters(in: .whitespacesAndNewlines)
+        let isCorrect = AnswerEvaluator.isCorrect(userAnswer: trimmedAns, acceptedAnswers: question.acceptedAnswers)
+        let questions = orderedQuestions
+        let hasNext = questionIndex + 1 < totalQuestions
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                if groupType == .subjective {
+                    Label("参考答案与逐句精析", systemImage: "text.quote")
+                        .font(.system(size: 13.5, weight: .bold))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                } else {
+                    Label(
+                        trimmedAns.isEmpty
+                            ? "标准答案：\(question.acceptedAnswers.joined(separator: " / "))"
+                            : (isCorrect
+                                ? "回答正确 · 答案 \(question.acceptedAnswers.joined(separator: "/"))"
+                                : "答错 · 标准答案 \(question.acceptedAnswers.joined(separator: "/"))（你选 \(trimmedAns)）"),
+                        systemImage: isCorrect ? "checkmark.seal.fill" : "sparkles"
+                    )
+                    .font(.system(size: 13.5, weight: .bold))
+                    .foregroundStyle(isCorrect ? EnglishPalette.ink : EnglishPalette.logoBrown(for: colorScheme))
+                }
+
+                Spacer()
+
+                Button {
+                    session.locateEvidence(for: question)
+                } label: {
+                    Text("高亮原文证据")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(EnglishPalette.ink)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            if !question.paraphrases.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(question.paraphrases, id: \.questionPhrase) { pair in
+                        HStack(alignment: .top, spacing: 6) {
+                            Text("同义替换")
+                                .font(.system(size: 10.5, weight: .bold))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                            Text("\(pair.questionPhrase) ↔ \(pair.passagePhrase)")
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(EnglishPalette.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+            }
+
+            Divider()
+
+            Text(question.explanation)
+                .font(.system(size: 14))
+                .lineSpacing(4.5)
+                .foregroundStyle(EnglishPalette.ink.opacity(0.9))
+                .fixedSize(horizontal: false, vertical: true)
+                .textSelection(.enabled)
+
+            // Quick Bottom Next Question / Finish Button inside Analysis Card
+            HStack(spacing: 10) {
+                if hasNext {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) {
+                            session.selectQuestion(questions[questionIndex + 1].number, in: document)
+                        }
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text("继续下一题（第 \(questions[questionIndex + 1].number) 题）")
+                            Image(systemName: "arrow.right")
+                        }
+                        .font(.system(size: 13, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9.5)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(EnglishPalette.ink)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(EnglishPressButtonStyle())
+                } else if !session.isSubmitted {
+                    Button {
+                        submitExam()
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "checkmark.circle.fill")
+                            Text("完成本篇并保存刷题记录")
+                        }
+                        .font(.system(size: 13, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9.5)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(EnglishPressButtonStyle())
+                }
+            }
+            .padding(.top, 4)
+        }
+        .padding(13)
+        .englishFlatCard(cornerRadius: 14, highlightBorder: true)
+    }
+
+    // MARK: - Word Dictionary Popover
     private func wordLookupPopover(entry: WordLookupEntry, sentence: ArticleSentence) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
@@ -444,152 +1286,9 @@ struct ExamSplitWorkspaceView: View {
         .frame(width: 300)
     }
 
-    private func questionPane(isWide: Bool) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    ForEach(document.questionGroups) { group in
-                        VStack(alignment: .leading, spacing: 12) {
-                            VStack(alignment: .leading, spacing: 4) {
-                                Text(group.title)
-                                    .font(.headline)
-                                    .foregroundStyle(EnglishPalette.ink)
-                                Text(group.instruction)
-                                    .font(.caption)
-                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                            }
-
-                            if let pool = group.sharedOptions, !pool.isEmpty {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    ForEach(pool) { opt in
-                                        Text("\(opt.key). \(opt.text)")
-                                            .font(.caption)
-                                            .foregroundStyle(EnglishPalette.ink)
-                                    }
-                                }
-                                .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(EnglishPalette.subtleFill(for: colorScheme))
-                                .clipShape(RoundedRectangle(cornerRadius: 8))
-                            }
-
-                            ForEach(group.questions) { question in
-                                QuestionCardView(
-                                    groupType: group.type,
-                                    sharedOptions: group.sharedOptions,
-                                    question: question,
-                                    stage: session.stage,
-                                    answer: Binding(
-                                        get: { session.userAnswers[question.number] ?? "" },
-                                        set: { session.userAnswers[question.number] = $0 }
-                                    ),
-                                    isFlagged: session.flaggedQuestions.contains(question.number),
-                                    isActiveFocus: session.focusedQuestionNumber == question.number,
-                                    onToggleFlag: {
-                                        if session.flaggedQuestions.contains(question.number) {
-                                            session.flaggedQuestions.remove(question.number)
-                                        } else {
-                                            session.flaggedQuestions.insert(question.number)
-                                        }
-                                    },
-                                    onLocateEvidence: {
-                                        session.focusedQuestionNumber = question.number
-                                        session.activeEvidenceSentenceIds = Set(question.evidenceSentenceIds)
-                                        if !isWide {
-                                            session.compactPane = .passage
-                                        }
-                                        session.scrollTargetSentenceId = nil
-                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
-                                            session.scrollTargetSentenceId = question.evidenceSentenceIds.first
-                                        }
-                                    }
-                                )
-                                .id("q_\(question.number)")
-                            }
-                        }
-                        .padding(14)
-                        .englishFlatCard(cornerRadius: 12)
-                    }
-                }
-                .padding(14)
-            }
-            .onChange(of: session.focusedQuestionNumber) { _, qNum in
-                guard let qNum else { return }
-                withAnimation(.easeInOut(duration: 0.25)) {
-                    proxy.scrollTo("q_\(qNum)", anchor: .center)
-                }
-            }
-        }
-    }
-
-    private func bottomNavigatorStrip(isWide: Bool) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 8) {
-                Text("题号")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-
-                ForEach(document.allQuestions) { q in
-                    let ans = session.userAnswers[q.number] ?? ""
-                    let answered = !ans.trimmingCharacters(in: .whitespaces).isEmpty
-                    let correct = AnswerEvaluator.isCorrect(userAnswer: ans, acceptedAnswers: q.acceptedAnswers)
-                    let isCurrent = session.focusedQuestionNumber == q.number
-
-                    Button {
-                        session.focusedQuestionNumber = q.number
-                        if !isWide && session.stage == .exam {
-                            session.compactPane = .questions
-                        }
-                        if session.stage == .review {
-                            session.activeEvidenceSentenceIds = Set(q.evidenceSentenceIds)
-                            session.scrollTargetSentenceId = q.evidenceSentenceIds.first
-                        }
-                    } label: {
-                        HStack(spacing: 3) {
-                            Text("\(q.number)")
-                                .font(.caption.monospacedDigit().weight(.bold))
-                            if session.flaggedQuestions.contains(q.number) {
-                                Circle()
-                                    .fill(EnglishPalette.logoBrown(for: colorScheme))
-                                    .frame(width: 5, height: 5)
-                            }
-                        }
-                        .frame(minWidth: 32, minHeight: 28)
-                        .padding(.horizontal, 4)
-                        .background(pillBackground(answered: answered, correct: correct))
-                        .foregroundStyle(pillForeground(answered: answered, correct: correct))
-                        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(isCurrent ? EnglishPalette.logoBrown(for: colorScheme) : Color.clear, lineWidth: 1.5)
-                        )
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-        }
-        .background(EnglishPalette.surface)
-        .overlay(alignment: .top) { Divider() }
-    }
-
-    private func pillBackground(answered: Bool, correct: Bool) -> Color {
-        if session.stage == .review {
-            return correct ? EnglishPalette.ink : EnglishPalette.logoBrownSoft(for: colorScheme)
-        }
-        return answered ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme)
-    }
-
-    private func pillForeground(answered: Bool, correct: Bool) -> Color {
-        if session.stage == .review {
-            return correct ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.logoBrown(for: colorScheme)
-        }
-        return answered ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink
-    }
-
+    // MARK: - Submission & Scoring
     private var gradedScore: (correct: Int, total: Int) {
-        let questions = document.allQuestions
+        let questions = orderedQuestions
         let correct = questions.filter {
             AnswerEvaluator.isCorrect(userAnswer: session.userAnswers[$0.number] ?? "", acceptedAnswers: $0.acceptedAnswers)
         }.count
@@ -598,33 +1297,29 @@ struct ExamSplitWorkspaceView: View {
 
     private func submitExam() {
         session.timerActive = false
-        session.stage = .review
-        session.translationMode = .masked
+        session.isSubmitted = true
+        session.translationMode = .visible
         let score = gradedScore
         let record = AttemptRecord(
             documentId: document.id,
-            documentTitle: "\(document.year) · \(document.title)",
+            documentTitle: "\(document.year) · \(document.sectionName) (\(document.title))",
             sourceRaw: document.sourceType.badgeTitle,
-            elapsedSeconds: session.elapsedSeconds,
+            elapsedSeconds: max(1, session.elapsedSeconds),
             correctCount: score.correct,
             totalCount: score.total,
             answers: session.userAnswers
         )
         dataStore.recordAttempt(record)
 
-        if let firstFocus = document.allQuestions.first(where: {
-            !AnswerEvaluator.isCorrect(userAnswer: session.userAnswers[$0.number] ?? "", acceptedAnswers: $0.acceptedAnswers)
-        }) ?? document.allQuestions.first {
-            session.focusedQuestionNumber = firstFocus.number
-            session.activeEvidenceSentenceIds = Set(firstFocus.evidenceSentenceIds)
-            session.scrollTargetSentenceId = firstFocus.evidenceSentenceIds.first
+        if let currentQ = orderedQuestions.first(where: { $0.number == session.currentQuestionNumber }) {
+            session.locateEvidence(for: currentQ)
         }
     }
 
     private func saveWord(entry: WordLookupEntry, sentence: ArticleSentence) {
         let saved = dataStore.captureWord(
             entry: entry,
-            sourceTitle: "\(document.sessionLabel) · \(document.title)",
+            sourceTitle: "\(document.sessionLabel) · \(document.sectionName)",
             sentence: sentence,
             paragraphTranslation: session.selectedWordParagraphTranslation
         )
@@ -643,208 +1338,79 @@ struct ExamSplitWorkspaceView: View {
     }
 }
 
-struct ParagraphTranslationBlock: View {
+// MARK: - Crisp Flat Paragraph-by-Paragraph Translation Block (Zero Blur!)
+struct ParagraphTranslationCard: View {
+    let paragraphLabel: String?
     let translation: String
-    let isMasked: Bool
+    let requireTap: Bool
     let isRevealed: Bool
-    let onTapToggle: () -> Void
+    let onToggle: () -> Void
+
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let showClear = !isMasked || isRevealed
-        Text(translation)
-            .font(.system(size: 14))
-            .lineSpacing(4)
-            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+        if !requireTap || isRevealed {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 5) {
+                    Text("段译")
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+
+                    if let label = paragraphLabel, !label.isEmpty {
+                        Text("第 \(label) 段参考译文")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    }
+
+                    Spacer()
+
+                    if requireTap {
+                        Text("收起")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    }
+                }
+
+                Text(translation)
+                    .font(.system(size: 13.5))
+                    .lineSpacing(4)
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(EnglishPalette.subtleFill(for: colorScheme))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .blur(radius: showClear ? 0 : 5.5)
-            .overlay {
-                if !showClear {
-                    Text("轻触显影本段参考译文")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(EnglishPalette.ink)
-                }
-            }
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .contentShape(Rectangle())
             .onTapGesture {
-                if isMasked { onTapToggle() }
+                if requireTap { onToggle() }
             }
-    }
-}
-
-struct QuestionCardView: View {
-    let groupType: QuestionGroupType
-    let sharedOptions: [QuestionOption]?
-    let question: QuestionItem
-    let stage: WorkspaceStage
-    @Binding var answer: String
-    let isFlagged: Bool
-    let isActiveFocus: Bool
-    let onToggleFlag: () -> Void
-    let onLocateEvidence: () -> Void
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    private var isCorrect: Bool {
-        AnswerEvaluator.isCorrect(userAnswer: answer, acceptedAnswers: question.acceptedAnswers)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 8) {
-                Text("\(question.number)")
-                    .font(.caption.monospacedDigit().weight(.bold))
-                    .frame(width: 24, height: 24)
-                    .background(EnglishPalette.subtleFill(for: colorScheme))
-                    .foregroundStyle(EnglishPalette.ink)
-                    .clipShape(Circle())
-
-                Text(question.prompt)
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(EnglishPalette.ink)
-
-                Spacer()
-
-                Button(action: onToggleFlag) {
-                    Image(systemName: isFlagged ? "bookmark.fill" : "bookmark")
-                        .font(.caption)
-                        .foregroundStyle(isFlagged ? EnglishPalette.logoBrown(for: colorScheme) : .secondary)
-                }
-                .buttonStyle(.plain)
-            }
-
-            questionInputArea
-
-            if stage == .review {
-                reviewAnalysisBox
-            }
-        }
-        .padding(12)
-        .background(EnglishPalette.subtleFill(for: colorScheme).opacity(0.65))
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(
-                    isActiveFocus ? EnglishPalette.logoBrown(for: colorScheme).opacity(0.65) : EnglishPalette.border(for: colorScheme),
-                    lineWidth: isActiveFocus ? 1.1 : 0.5
-                )
-        )
-    }
-
-    @ViewBuilder
-    private var questionInputArea: some View {
-        switch groupType {
-        case .tfng:
-            HStack(spacing: 8) {
-                ForEach(["TRUE", "FALSE", "NOT GIVEN"], id: \.self) { item in
-                    choicePill(key: item, title: item, fullWidth: false)
-                }
-            }
-        case .singleChoice:
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(question.options ?? []) { opt in
-                    choicePill(key: opt.key, title: "\(opt.key). \(opt.text)", fullWidth: true)
-                }
-            }
-        case .gapFill:
-            TextField("输入答案（免自动纠错）...", text: $answer)
-                .textFieldStyle(.roundedBorder)
-                .autocorrectionDisabled()
-                #if os(iOS)
-                .textInputAutocapitalization(.never)
-                #endif
-                .disabled(stage == .review)
-        case .matching:
-            let opts = sharedOptions ?? question.options ?? []
-            HStack(spacing: 8) {
-                Text("选择段落：")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                ForEach(opts) { opt in
-                    choicePill(key: opt.key, title: opt.key, fullWidth: false)
-                }
-            }
-        case .multiSelect:
-            let opts = question.options ?? sharedOptions ?? []
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(opts) { opt in
-                    choicePill(key: opt.key, title: "\(opt.key). \(opt.text)", fullWidth: true)
-                }
-            }
-        }
-    }
-
-    private func choicePill(key: String, title: String, fullWidth: Bool) -> some View {
-        let selected = AnswerEvaluator.normalize(answer) == AnswerEvaluator.normalize(key)
-        return Button {
-            guard stage == .exam else { return }
-            answer = key
-        } label: {
-            Text(title)
-                .font(.caption.weight(selected ? .semibold : .regular))
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: fullWidth ? .infinity : nil, alignment: .leading)
-                .padding(.horizontal, 11)
-                .padding(.vertical, 8)
-                .background(selected ? EnglishPalette.ink : EnglishPalette.surface)
-                .foregroundStyle(selected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
-                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .strokeBorder(selected ? Color.clear : EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
-                )
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var reviewAnalysisBox: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Divider()
-            HStack {
-                Label(
-                    isCorrect ? "回答正确" : "标准答案：\(question.acceptedAnswers.joined(separator: " / "))",
-                    systemImage: isCorrect ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
-                )
-                .font(.caption.weight(.bold))
-                .foregroundStyle(isCorrect ? EnglishPalette.ink : EnglishPalette.logoBrown(for: colorScheme))
-
-                Spacer()
-
-                Button(action: onLocateEvidence) {
-                    Label("定位原文依据", systemImage: "scope")
-                        .font(.caption.weight(.semibold))
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 4)
-                        .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+        } else {
+            Button(action: onToggle) {
+                HStack(spacing: 6) {
+                    Image(systemName: "character.bubble")
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                        .clipShape(Capsule())
+                    Text(
+                        paragraphLabel.map { "点击查看第 \($0) 段中文译文" } ?? "点击查看本段中文译文"
+                    )
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    Spacer()
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 }
-                .buttonStyle(.plain)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7.5)
+                .background(EnglishPalette.subtleFill(for: colorScheme))
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-
-            if !question.paraphrases.isEmpty {
-                ForEach(question.paraphrases, id: \.questionPhrase) { pair in
-                    HStack(spacing: 6) {
-                        Text("同义替换")
-                            .font(.caption2.weight(.bold))
-                            .padding(.horizontal, 5)
-                            .padding(.vertical, 2)
-                            .background(EnglishPalette.subtleFill(for: colorScheme))
-                            .foregroundStyle(EnglishPalette.ink)
-                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                        Text("\(pair.questionPhrase) ↔ \(pair.passagePhrase)")
-                            .font(.caption.weight(.medium))
-                            .foregroundStyle(EnglishPalette.ink)
-                    }
-                }
-            }
-
-            Text(question.explanation)
-                .font(.caption)
-                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                .fixedSize(horizontal: false, vertical: true)
+            .buttonStyle(.plain)
         }
     }
 }
