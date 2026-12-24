@@ -1,82 +1,147 @@
-name: Build English IPA & macOS App
+name: Build English iOS IPA
 
 on:
   push:
-    branches: [main]
-    tags: ["v*"]
+    branches:
+      - main
+    tags:
+      - "v*"
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS Runner"
+        required: false
+        default: "macos-26-intel"
+        type: choice
+        options:
+          - macos-26-intel
+          - macos-15-intel
+          - macos-latest
+
+concurrency:
+  group: build-english-ipa-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
-  build:
-    runs-on: macos-15
+  build-ipa:
+    name: Build Unsigned English.ipa (v0.2.0 4-Tab Edition)
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 15
     steps:
-      - name: Checkout repository
+      - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Generate Xcode Project via XcodeGen
+      - name: Select Latest Installed Apple Xcode
         run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
+          ls -d /Applications/Xcode*.app || true
+          LATEST_XCODE=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i "beta" | sort -V | tail -n 1 || true)
+          if [ -z "$LATEST_XCODE" ]; then
+            LATEST_XCODE=$(ls -d /Applications/Xcode*.app 2>/dev/null | sort -V | tail -n 1 || true)
           fi
-          xcodegen generate
+          if [ -n "$LATEST_XCODE" ] && [ -d "$LATEST_XCODE" ]; then
+            sudo xcode-select -s "$LATEST_XCODE/Contents/Developer"
+          fi
+          xcodebuild -version
 
-      - name: Build Unsigned iOS / iPadOS IPA (English.ipa)
+      - name: Verify Core Bundles, Vocabulary, Grammar & Lemmatization
         run: |
-          xcodebuild \
+          swiftc \
+            EnglishApp/Models/DocumentModels.swift \
+            EnglishApp/Models/PersistenceModels.swift \
+            EnglishApp/Services/DictionaryLookupService.swift \
+            Tools/verify_core.swift \
+            -framework SwiftUI -framework NaturalLanguage -lsqlite3 \
+            -o /tmp/verify_core
+          /tmp/verify_core
+
+      - name: Generate Xcode Project via Prebuilt XcodeGen
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+        run: |
+          if command -v xcodegen >/dev/null 2>&1; then
+            xcodegen generate
+          else
+            rm -rf /tmp/xg && mkdir -p /tmp/xg
+            if gh release download --repo yonaskolb/XcodeGen --pattern "xcodegen.zip" --dir /tmp/xg; then
+              unzip -q /tmp/xg/xcodegen.zip -d /tmp/xg
+              XCODEGEN_BIN=$(find /tmp/xg -type f -name xcodegen | head -n 1)
+              chmod +x "$XCODEGEN_BIN"
+              "$XCODEGEN_BIN" generate
+            else
+              brew install xcodegen
+              xcodegen generate
+            fi
+          fi
+
+      - name: Build English Scheme (arm64 iOS / iPadOS)
+        run: |
+          set -o pipefail
+          xcodebuild build \
             -project English.xcodeproj \
-            -scheme EnglishApp \
+            -scheme "English" \
             -configuration Release \
             -sdk iphoneos \
-            -destination "generic/platform=iOS" \
-            -derivedDataPath DerivedData-iOS \
+            -derivedDataPath build \
+            -jobs 2 \
+            ARCHS=arm64 \
+            ONLY_ACTIVE_ARCH=NO \
+            SWIFT_COMPILATION_MODE=singlefile \
+            SWIFT_OPTIMIZATION_LEVEL=-Osize \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            DEBUG_INFORMATION_FORMAT=dwarf \
             CODE_SIGN_IDENTITY="" \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
-            AD_HOC_CODE_SIGNING_ALLOWED=YES \
-            build
-          IOS_APP="$(find DerivedData-iOS/Build/Products -name "English.app" -type d | head -n 1)"
-          test -n "$IOS_APP"
-          mkdir -p Payload dist
-          cp -R "$IOS_APP" Payload/English.app
-          codesign --force --deep --sign - Payload/English.app
-          ditto -c -k --sequesterRsrc --keepParent Payload dist/English.ipa
-          rm -rf Payload
-          ls -lh dist/English.ipa
+            DEVELOPMENT_TEAM="" 2>&1 | tee "/tmp/xcodebuild_English.log" || {
+              grep -E "error:|fatal error:" "/tmp/xcodebuild_English.log" | head -n 30 | while IFS= read -r errline; do
+                echo "::error title=English Build Error::${errline}"
+              done
+              tail -n 80 "/tmp/xcodebuild_English.log"
+              exit 1
+            }
 
-      - name: Build macOS App (English-macOS.zip)
+      - name: Ad-hoc Sign & Package English.ipa
         run: |
-          xcodebuild \
-            -project English.xcodeproj \
-            -scheme EnglishApp \
-            -configuration Release \
-            -destination "generic/platform=macOS" \
-            -derivedDataPath DerivedData-macOS \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-          MAC_APP="$(find DerivedData-macOS/Build/Products -name "English.app" -type d | head -n 1)"
-          test -n "$MAC_APP"
-          mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent "$MAC_APP" dist/English-macOS.zip
-          ls -lh dist/English-macOS.zip
+          APP_PATH="build/Build/Products/Release-iphoneos/English.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::English.app not found at $APP_PATH"
+            ls -la build/Build/Products || true
+            exit 1
+          fi
+          codesign --force --sign - --timestamp=none "$APP_PATH"
+          rm -rf Payload English.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/English.app
+          zip -qry English.ipa Payload
+          ls -lh English.ipa
 
-      - name: Upload Build Artifacts (English.ipa + English-macOS.zip)
+      - name: Upload English.ipa Build Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: English-Packages
-          path: |
-            dist/English.ipa
-            dist/English-macOS.zip
+          name: English-iOS-IPA
+          path: English.ipa
+          if-no-files-found: error
 
-      - name: Publish GitHub Release on Tag
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: |
-            dist/English.ipa
-            dist/English-macOS.zip
-          generate_release_notes: true
+      - name: Publish English.ipa (v0.2.0) to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG_NAME="${GITHUB_REF_NAME}"
+          if [[ "$TAG_NAME" != v* ]]; then
+            TAG_NAME="v0.2.0"
+          fi
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" English.ipa --clobber
+          else
+            gh release create "$TAG_NAME" English.ipa \
+              --title "English ${TAG_NAME} — 4-Tab Vocab, Exam Bank, Grammar Compendium & Study Profile" \
+              --notes "English v0.2.0 四大模块发布：1) 单词：涵盖高考、四六级·考研、托福·雅思核心词库与真题自收生词本（支持 FSRS 闪卡背诵与遮罩词表自测双模式）；2) 题库：内置四六级、考研英语、雅思学术阅读 5 套样卷，支持大屏左右双栏机考与 iPhone 单栏紧凑切换、原文句子级证据定位高亮、同义替换对照与段落译文毛玻璃遮罩；3) 语法：6 大门类 × 18 个核心语法专题全明细手册（句法公式、细分规则、真题例句拆解、避坑指南、检索与掌握度追踪）；4) 我的：备考目标切换、12 周学习热力矩阵、刷题档案与深浅双模式外观设置。"
+          fi
