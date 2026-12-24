@@ -29,6 +29,9 @@ struct VocabTabView: View {
                 WordBookDetailView(book: book)
             }
         }
+        .sheet(item: $bindableLibrary.inspectingWordDetail) { word in
+            WordEntryDetailSheet(wordId: word.id, fallbackWord: word)
+        }
         #if os(iOS)
         .fullScreenCover(item: $bindableLibrary.activeStudySession) { session in
             VocabStudySessionView(session: session) {
@@ -40,12 +43,12 @@ struct VocabTabView: View {
             VocabStudySessionView(session: session) {
                 library.activeStudySession = nil
             }
-            .frame(minWidth: 680, minHeight: 540)
+            .frame(minWidth: 740, minHeight: 620)
         }
         #endif
     }
 
-    // MARK: - Top Bar (IMG_1183: Left Desk Grid Button + Center Lookup Capsule + Right Starred/Collected Book)
+    // MARK: - Top Bar (Left Desk Grid Button + Center Full-Dimension Search Capsule + Right Collected Book)
     private func topSearchHeaderBar(@Bindable bindableLibrary: LibraryStore) -> some View {
         HStack(spacing: 12) {
             Button {
@@ -64,7 +67,7 @@ struct VocabTabView: View {
                     .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
 
-                TextField("输入想查词或检索词库的中英文", text: $bindableLibrary.homeQuickLookupText)
+                TextField("查单词、词根、派生、近义替换或中文...", text: $bindableLibrary.homeQuickLookupText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
 
@@ -109,7 +112,7 @@ struct VocabTabView: View {
         .padding(.bottom, 10)
     }
 
-    // MARK: - Spacious Minimal Home Body (IMG_1183 Layout in Monochrome + Brown Micro-Accent)
+    // MARK: - Spacious Minimal Home Body (Monochrome + Brown Micro-Accent)
     private var minimalCheckInHomeBody: some View {
         let book = dataStore.activeBook
         let stats = dataStore.detailedStats(forBook: book.id)
@@ -117,7 +120,7 @@ struct VocabTabView: View {
 
         return ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
-                Spacer().frame(height: 54)
+                Spacer().frame(height: 50)
 
                 // Check-in Days Hero
                 VStack(spacing: 10) {
@@ -136,10 +139,10 @@ struct VocabTabView: View {
                         .foregroundStyle(EnglishPalette.ink)
                 }
 
-                Spacer().frame(height: 62)
+                Spacer().frame(height: 56)
 
                 // Current WordBook Card (Tap title -> 书桌 Desk, Tap 词表 -> Word List)
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .center) {
                         Button {
                             library.selectedVocabStage = book.stage == .collected ? .kaoyan : book.stage
@@ -174,6 +177,11 @@ struct VocabTabView: View {
                         .buttonStyle(.plain)
                     }
 
+                    Text("每词含：词义 · 词根词缀 · 派生词 · 形近词 · 同义替换 · 固定搭配 · 例句")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        .lineLimit(1)
+
                     VStack(spacing: 8) {
                         HStack {
                             Text("已学 \(stats.learnedPercentageText)")
@@ -204,7 +212,7 @@ struct VocabTabView: View {
                 .englishFlatCard(cornerRadius: 18)
                 .padding(.horizontal, 20)
 
-                Spacer().frame(height: 48)
+                Spacer().frame(height: 44)
 
                 // Today's New vs Review Counts
                 HStack(spacing: 34) {
@@ -260,7 +268,7 @@ struct VocabTabView: View {
                     Circle()
                         .fill(EnglishPalette.logoBrown(for: colorScheme))
                         .frame(width: 5.5, height: 5.5)
-                    Text("轻触上方词书名或左上角图标可进入「书桌」切换阶段词书与短语")
+                    Text("轻触上方词书名或左上角图标可进入「书桌」切换高考/四六级/考研/雅思词库")
                         .font(.system(size: 11.5))
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 }
@@ -270,7 +278,7 @@ struct VocabTabView: View {
         }
     }
 
-    // MARK: - Instant Top Search Lookup Overlay
+    // MARK: - Instant Top Search Lookup Overlay (Tappable for Full 7-Dimension Sheet)
     private var quickDictionaryResultsList: some View {
         let hits = dataStore.globalSearchWords(library.homeQuickLookupText)
         let fallback = DictionaryLookupService.lookup(
@@ -281,9 +289,10 @@ struct VocabTabView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: 10) {
                 if hits.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
+                    VStack(alignment: .leading, spacing: 8) {
                         Text(fallback.lemma)
                             .font(.system(size: 20, weight: .bold, design: .serif))
+                            .foregroundStyle(EnglishPalette.ink)
                         Text(fallback.definition)
                             .font(.subheadline)
                             .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
@@ -292,44 +301,55 @@ struct VocabTabView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .englishFlatCard(cornerRadius: 14)
                 } else {
-                    Text("词库与短语检索结果 (\(hits.count))")
+                    Text("全阶段词库检索结果 (\(hits.count)) · 轻触展开七维详解")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         .padding(.horizontal, 4)
 
                     ForEach(hits) { word in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(word.lemma)
-                                    .font(.system(size: 18, weight: .bold, design: .serif))
+                        Button {
+                            library.inspectingWordDetail = word
+                        } label: {
+                            VStack(alignment: .leading, spacing: 7) {
+                                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                                    Text(word.lemma)
+                                        .font(.system(size: 18, weight: .bold, design: .serif))
+                                        .foregroundStyle(EnglishPalette.ink)
+                                    if !word.phonetic.isEmpty {
+                                        Text(word.phonetic)
+                                            .font(.caption)
+                                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                    }
+                                    Spacer()
+                                    Text("七维详解 ›")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                }
+
+                                Text(word.briefDefinition)
+                                    .font(.subheadline.weight(.medium))
                                     .foregroundStyle(EnglishPalette.ink)
-                                if !word.phonetic.isEmpty {
-                                    Text(word.phonetic)
+                                    .multilineTextAlignment(.leading)
+
+                                if !word.etymology.isEmpty {
+                                    Text("构词：\(word.etymology)")
                                         .font(.caption)
                                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                        .lineLimit(1)
                                 }
-                                Spacer()
-                                Button {
-                                    dataStore.toggleStar(wordId: word.id)
-                                } label: {
-                                    Image(systemName: word.isStarred ? "bookmark.fill" : "bookmark")
+
+                                if !word.synonyms.isEmpty {
+                                    Text("近义替换：\(word.synonyms.prefix(3).map(\.word).joined(separator: " / "))")
                                         .font(.caption)
-                                        .foregroundStyle(word.isStarred ? EnglishPalette.logoBrown(for: colorScheme) : .secondary)
+                                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                        .lineLimit(1)
                                 }
-                                .buttonStyle(.plain)
                             }
-                            Text(word.briefDefinition)
-                                .font(.subheadline.weight(.medium))
-                                .foregroundStyle(EnglishPalette.ink)
-                            if !word.examNote.isEmpty {
-                                Text(word.examNote)
-                                    .font(.caption)
-                                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                            }
+                            .padding(14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .englishFlatCard(cornerRadius: 14)
                         }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .englishFlatCard(cornerRadius: 14)
+                        .buttonStyle(.plain)
                     }
                 }
             }
@@ -338,7 +358,7 @@ struct VocabTabView: View {
     }
 }
 
-// MARK: - 书桌 (VocabDeskView — IMG_1184 "单词书" & IMG_1185 "短语" in Monochrome + Logo Brown)
+// MARK: - 书桌 (VocabDeskView)
 
 struct VocabDeskView: View {
     @Environment(LibraryStore.self) private var library
@@ -407,7 +427,7 @@ struct VocabDeskView: View {
         .background(EnglishPalette.canvas)
     }
 
-    // MARK: - Desk Tab 1: 单词书 (IMG_1184)
+    // MARK: - Desk Tab 1: 单词书
     private var wordBooksDeskBody: some View {
         let currentBook = dataStore.activeBook
         let stats = dataStore.detailedStats(forBook: currentBook.id)
@@ -646,14 +666,13 @@ struct VocabDeskView: View {
         .padding(.bottom, 32)
     }
 
-    // MARK: - Desk Tab 2: 短语 (IMG_1185)
+    // MARK: - Desk Tab 2: 短语
     private var phrasesDeskBody: some View {
         let activeWordBook = dataStore.activeBook
         let pairedPhraseBook = dataStore.pairedPhraseBookForActiveBook ?? dataStore.phraseBooksOnly.first!
         let samplePhrase = dataStore.words(inBook: pairedPhraseBook.id).first
 
         return VStack(alignment: .leading, spacing: 20) {
-            // 1. 背单词书 · 配套短语 Pairing Card
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("背单词书 · 配套短语")
@@ -691,8 +710,8 @@ struct VocabDeskView: View {
                                 .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                                 .lineLimit(1)
 
-                            if let occ = samplePhrase?.occurrences.first {
-                                Text(occ.sentenceText)
+                            if let ex = samplePhrase?.primaryFrontExample {
+                                Text(ex.en)
                                     .font(.system(size: 11, design: .serif))
                                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                                     .lineLimit(2)
@@ -737,7 +756,6 @@ struct VocabDeskView: View {
                 .englishFlatCard(cornerRadius: 18)
             }
 
-            // 2. 单独背短语 Grid Showcase
             VStack(alignment: .leading, spacing: 12) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("单独背短语")
@@ -1007,7 +1025,7 @@ struct MasteryDistributionSheet: View {
     }
 }
 
-// MARK: - WordBookDetailView & VocabStudySessionView
+// MARK: - WordBookDetailView (Tap Any Row to Inspect All 7 Dimensions)
 
 struct WordBookDetailView: View {
     let book: VocabBookMeta
@@ -1088,7 +1106,7 @@ struct WordBookDetailView: View {
                         Image(systemName: "magnifyingglass")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        TextField("搜索本册单词、短语或考点...", text: $bindableLibrary.bookDetailSearchText)
+                        TextField("搜索单词、词根、派生、近义替换或搭配...", text: $bindableLibrary.bookDetailSearchText)
                             .textFieldStyle(.plain)
                             .font(.subheadline)
                     }
@@ -1120,7 +1138,7 @@ struct WordBookDetailView: View {
 
                 if bookWords.isEmpty {
                     Text(book.id == VocabBookMeta.collectedBook.id
-                         ? "在“题库”做完真题进入复盘后，点击任意英文词即可一键收集至此。"
+                         ? "在“题库”做真题或复盘时，轻触任意英文单词即可连同考场原句与全维构词解析一键归档至此。"
                          : "未找到匹配的词条")
                         .font(.caption)
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
@@ -1128,7 +1146,7 @@ struct WordBookDetailView: View {
                         .padding(.vertical, 36)
                         .englishFlatCard(cornerRadius: 14)
                 } else {
-                    VStack(spacing: 9) {
+                    LazyVStack(spacing: 9) {
                         ForEach(bookWords) { word in
                             wordRow(word: word)
                         }
@@ -1161,7 +1179,7 @@ struct WordBookDetailView: View {
 
     private func wordRow(word: VocabWord) -> some View {
         let masked = library.maskDefinitionsInBookList && !library.revealedListWordIds.contains(word.id)
-        return VStack(alignment: .leading, spacing: 7) {
+        return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(word.lemma)
                     .font(.system(size: 17.5, weight: .bold, design: .serif))
@@ -1175,6 +1193,12 @@ struct WordBookDetailView: View {
 
                 Spacer()
 
+                if !library.maskDefinitionsInBookList {
+                    Text("详解 ›")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+
                 Button {
                     dataStore.toggleStar(wordId: word.id)
                 } label: {
@@ -1185,22 +1209,47 @@ struct WordBookDetailView: View {
                 .buttonStyle(.plain)
             }
 
-            Text(word.briefDefinition)
-                .font(.subheadline)
-                .foregroundStyle(EnglishPalette.ink)
-                .blur(radius: masked ? 6 : 0)
-                .overlay(alignment: .leading) {
-                    if masked {
-                        Text("轻触显影释义")
-                            .font(.caption2.weight(.semibold))
-                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                    }
+            if masked {
+                HStack(spacing: 6) {
+                    Image(systemName: "hand.tap")
+                        .font(.system(size: 11))
+                    Text("轻触显影词义与构词速记")
+                        .font(.caption.weight(.semibold))
+                }
+                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                .padding(.horizontal, 10)
+                .padding(.vertical, 6)
+                .background(EnglishPalette.subtleFill(for: colorScheme))
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            } else {
+                Text(word.briefDefinition)
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(EnglishPalette.ink)
+
+                if !word.etymology.isEmpty {
+                    Text("词根词缀：\(word.etymology)")
+                        .font(.caption)
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        .lineLimit(1)
                 }
 
-            if !masked, !word.examNote.isEmpty {
-                Text(word.examNote)
-                    .font(.caption)
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                HStack(spacing: 6) {
+                    if !word.derivatives.isEmpty {
+                        miniDimensionTag("派生 \(word.derivatives.count)")
+                    }
+                    if !word.lookAlikes.isEmpty {
+                        miniDimensionTag("形近 \(word.lookAlikes.count)")
+                    }
+                    if !word.synonyms.isEmpty {
+                        miniDimensionTag("替换 \(word.synonyms.count)")
+                    }
+                    if !word.collocations.isEmpty {
+                        miniDimensionTag("搭配 \(word.collocations.count)")
+                    }
+                    if !word.allDisplayExamples.isEmpty {
+                        miniDimensionTag("例句 \(word.allDisplayExamples.count)")
+                    }
+                }
             }
         }
         .padding(13)
@@ -1210,10 +1259,103 @@ struct WordBookDetailView: View {
         .onTapGesture {
             if library.maskDefinitionsInBookList {
                 library.toggleWordRowReveal(word.id)
+            } else {
+                library.inspectingWordDetail = word
+            }
+        }
+    }
+
+    private func miniDimensionTag(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10.5, weight: .medium))
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(EnglishPalette.subtleFill(for: colorScheme))
+            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+            .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+    }
+}
+
+// MARK: - Standalone 7-Dimension Inspector Sheet (From Search or Word List)
+
+struct WordEntryDetailSheet: View {
+    let wordId: String
+    let fallbackWord: VocabWord
+
+    @Environment(EnglishDataStore.self) private var dataStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let word = dataStore.vocabWords.first(where: { $0.id == wordId }) ?? fallbackWord
+
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(alignment: .center) {
+                            Text(word.isMastered ? "已深度牢记" : (word.reviewCount > 0 ? "已复习 \(word.reviewCount) 次" : "待学习词条"))
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(EnglishPalette.subtleFill(for: colorScheme))
+                                .foregroundStyle(word.isMastered ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                                .clipShape(Capsule())
+
+                            Spacer()
+
+                            Button {
+                                dataStore.markWordMastered(id: word.id)
+                            } label: {
+                                Label(word.isMastered ? "已标熟" : "标记已熟", systemImage: word.isMastered ? "checkmark.circle.fill" : "checkmark.circle")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(word.isMastered ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                dataStore.toggleStar(wordId: word.id)
+                            } label: {
+                                Image(systemName: word.isStarred ? "bookmark.fill" : "bookmark")
+                                    .font(.subheadline)
+                                    .foregroundStyle(word.isStarred ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Text(word.lemma)
+                            .font(.system(size: 32, weight: .bold, design: .serif))
+                            .foregroundStyle(EnglishPalette.ink)
+
+                        if !word.phonetic.isEmpty {
+                            Text(word.phonetic)
+                                .font(.system(size: 15.5))
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        }
+                    }
+                    .padding(18)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .englishFlatCard(cornerRadius: 16)
+
+                    VocabSevenDimensionsDetailView(word: word)
+                }
+                .padding(16)
+            }
+            .background(EnglishPalette.canvas)
+            .navigationTitle("词汇全维详解")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
             }
         }
     }
 }
+
+// MARK: - 背词界面 (VocabStudySessionView — Full 7-Dimension Study Workspace)
 
 struct VocabStudySessionView: View {
     var session: VocabStudySessionController
@@ -1240,13 +1382,31 @@ struct VocabStudySessionView: View {
 
     private var topSessionBar: some View {
         VStack(spacing: 10) {
-            HStack {
+            HStack(spacing: 10) {
                 Button(action: onClose) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(EnglishPalette.ink)
+                        .frame(width: 28, height: 28)
                 }
                 .buttonStyle(.plain)
+
+                if session.canGoBack {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            session.goBack()
+                        }
+                    } label: {
+                        Text("上一词")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
 
                 Spacer()
 
@@ -1256,6 +1416,21 @@ struct VocabStudySessionView: View {
                     .lineLimit(1)
 
                 Spacer()
+
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        session.showContextHintOnFront.toggle()
+                    }
+                } label: {
+                    Text(session.showContextHintOnFront ? "例句助记" : "纯词盲背")
+                        .font(.system(size: 11, weight: .semibold))
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 4)
+                        .background(session.showContextHintOnFront ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(session.showContextHintOnFront ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
 
                 Text("\(min(session.currentIndex + 1, session.wordIds.count))/\(session.wordIds.count)")
                     .font(.caption.monospacedDigit().weight(.bold))
@@ -1272,133 +1447,114 @@ struct VocabStudySessionView: View {
             }
             .frame(height: 4)
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 12)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 11)
         .background(EnglishPalette.surface)
         .overlay(alignment: .bottom) { Divider() }
     }
 
     private func activeFlashcardBody(word: VocabWord) -> some View {
-        VStack(spacing: 16) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 22) {
-                    HStack {
-                        Text(word.reviewCount == 0 ? "新学" : "复习 · 已背 \(word.reviewCount) 次")
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 3)
-                            .background(EnglishPalette.subtleFill(for: colorScheme))
-                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                            .clipShape(Capsule())
-
-                        Spacer()
-
-                        Button {
-                            dataStore.markWordMastered(id: word.id)
-                            session.advance(requeueCurrent: false)
-                        } label: {
-                            Label("太简单·标熟", systemImage: "checkmark.circle")
-                                .font(.caption.weight(.semibold))
+        VStack(spacing: 0) {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 14) {
+                    // Top Headword & Recall Prompt Card
+                    VStack(alignment: .leading, spacing: 16) {
+                        HStack(spacing: 10) {
+                            Text(word.reviewCount == 0 ? "新学词条" : "复习巩固 · 已背 \(word.reviewCount) 次")
+                                .font(.caption2.weight(.semibold))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3.5)
+                                .background(EnglishPalette.subtleFill(for: colorScheme))
                                 .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                .clipShape(Capsule())
+
+                            Spacer()
+
+                            Button {
+                                dataStore.markWordMastered(id: word.id)
+                                withAnimation(.easeOut(duration: 0.15)) {
+                                    session.advance(requeueCurrent: false)
+                                }
+                            } label: {
+                                Label("太简单·标熟", systemImage: "checkmark.circle")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                dataStore.toggleStar(wordId: word.id)
+                            } label: {
+                                Image(systemName: word.isStarred ? "bookmark.fill" : "bookmark")
+                                    .font(.subheadline)
+                                    .foregroundStyle(word.isStarred ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                            }
+                            .buttonStyle(.plain)
                         }
-                        .buttonStyle(.plain)
 
-                        Button {
-                            dataStore.toggleStar(wordId: word.id)
-                        } label: {
-                            Image(systemName: word.isStarred ? "bookmark.fill" : "bookmark")
-                                .font(.subheadline)
-                                .foregroundStyle(word.isStarred ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
-                        }
-                        .buttonStyle(.plain)
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(word.lemma)
-                            .font(.system(size: 36, weight: .bold, design: .serif))
-                            .foregroundStyle(EnglishPalette.ink)
-
-                        if !word.phonetic.isEmpty {
-                            Text(word.phonetic)
-                                .font(.system(size: 16))
-                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                        }
-                    }
-
-                    if let firstOcc = word.occurrences.first {
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text("真题语境例句")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                            Text(firstOcc.sentenceText)
-                                .font(.system(size: 17.5, weight: .regular, design: .serif))
-                                .lineSpacing(5)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text(word.lemma)
+                                .font(.system(size: 34, weight: .bold, design: .serif))
                                 .foregroundStyle(EnglishPalette.ink)
 
-                            if session.isRevealed {
-                                Text(firstOcc.sentenceTranslation)
-                                    .font(.system(size: 14.5))
+                            if !word.phonetic.isEmpty {
+                                Text(word.phonetic)
+                                    .font(.system(size: 16))
                                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                                    .padding(.top, 2)
                             }
                         }
-                        .padding(14)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(EnglishPalette.subtleFill(for: colorScheme))
-                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    }
 
-                    if session.isRevealed {
-                        Divider()
-
-                        VStack(alignment: .leading, spacing: 14) {
-                            VStack(alignment: .leading, spacing: 5) {
-                                Text("核心词义")
-                                    .font(.caption2.weight(.bold))
-                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                                Text(word.briefDefinition)
-                                    .font(.system(size: 21, weight: .bold))
-                                    .foregroundStyle(EnglishPalette.ink)
-                            }
-
-                            if !word.examNote.isEmpty {
-                                HStack(alignment: .top, spacing: 10) {
-                                    RoundedRectangle(cornerRadius: 1.5)
-                                        .fill(EnglishPalette.logoBrown(for: colorScheme))
-                                        .frame(width: 3.5)
-                                    VStack(alignment: .leading, spacing: 4) {
-                                        Text("考场搭配与替换要点")
-                                            .font(.caption.weight(.bold))
+                        // Front Recall Context Box (before revealing full 7 dimensions)
+                        if !session.isRevealed {
+                            if session.showContextHintOnFront, let frontEx = word.primaryFrontExample {
+                                VStack(alignment: .leading, spacing: 7) {
+                                    HStack {
+                                        Text("语境助忆例句")
+                                            .font(.caption2.weight(.bold))
                                             .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                                        Text(word.examNote)
-                                            .font(.system(size: 14.5))
-                                            .lineSpacing(3)
-                                            .foregroundStyle(EnglishPalette.ink)
+                                        Spacer()
+                                        if let src = frontEx.source, !src.isEmpty {
+                                            Text(src)
+                                                .font(.system(size: 10.5))
+                                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                        }
                                     }
+
+                                    Text(VocabTextHighlighter.highlightedSentence(frontEx.en, lemma: word.lemma, accent: EnglishPalette.logoBrown(for: colorScheme)))
+                                        .font(.system(size: 16.5, weight: .regular, design: .serif))
+                                        .lineSpacing(4)
+                                        .foregroundStyle(EnglishPalette.ink)
                                 }
-                                .padding(12)
+                                .padding(13)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(EnglishPalette.logoBrownSoft(for: colorScheme))
-                                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                .background(EnglishPalette.subtleFill(for: colorScheme))
+                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                             }
+
+                            VStack(spacing: 8) {
+                                Image(systemName: "hand.tap")
+                                    .font(.system(size: 20))
+                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                Text("回想该词意思、词根派生与搭配，轻触卡片展开七维精析")
+                                    .font(.caption)
+                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                    .multilineTextAlignment(.center)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 26)
                         }
-                    } else {
-                        VStack(spacing: 6) {
-                            Image(systemName: "hand.tap")
-                                .font(.title3)
-                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                            Text("结合例句回想词义，轻触屏幕显影详解")
-                                .font(.caption)
-                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                        }
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 32)
+                    }
+                    .padding(18)
+                    .englishFlatCard(cornerRadius: 18)
+
+                    // Revealed Full 7-Dimension Breakdown
+                    if session.isRevealed {
+                        VocabSevenDimensionsDetailView(word: word)
                     }
                 }
-                .padding(20)
-                .englishFlatCard(cornerRadius: 18)
                 .padding(.horizontal, 16)
-                .padding(.top, 16)
+                .padding(.top, 14)
+                .padding(.bottom, 22)
             }
             .contentShape(Rectangle())
             .onTapGesture {
@@ -1423,7 +1579,7 @@ struct VocabStudySessionView: View {
                         session.isRevealed = true
                     }
                 } label: {
-                    Text("看答案")
+                    Text("看答案 · 展开七维精析")
                         .font(.system(size: 16.5, weight: .bold))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 14)
@@ -1480,7 +1636,7 @@ struct VocabStudySessionView: View {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(EnglishPalette.ink)
 
-            Text("已完成《\(session.book.title)》本轮 \(session.completedCount) 项词汇/短语训练。")
+            Text("已完成《\(session.book.title)》本轮 \(session.completedCount) 项词汇/短语七维精练。")
                 .font(.subheadline)
                 .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 .multilineTextAlignment(.center)
@@ -1499,5 +1655,262 @@ struct VocabStudySessionView: View {
             Spacer()
         }
         .frame(maxWidth: .infinity)
+    }
+}
+
+// MARK: - Shared 7-Dimension Structured Study Cards (词义 / 词根词缀 / 派生词 / 长得相似词 / 意义相近可替换词 / 固定搭配 / 例句)
+
+struct VocabSevenDimensionsDetailView: View {
+    let word: VocabWord
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let allExamples = word.allDisplayExamples
+
+        VStack(alignment: .leading, spacing: 12) {
+            // 1. 该词意思 (Core Meaning + Exam Trap/Polysemy Tip)
+            VStack(alignment: .leading, spacing: 10) {
+                sectionHeader(number: "01", title: "该词意思", subtitle: "核心词性与考纲释义", highlightBrown: true)
+
+                Text(word.briefDefinition)
+                    .font(.system(size: 19.5, weight: .bold))
+                    .lineSpacing(3)
+                    .foregroundStyle(EnglishPalette.ink)
+
+                if !word.examNote.isEmpty {
+                    HStack(alignment: .top, spacing: 9) {
+                        RoundedRectangle(cornerRadius: 1.5)
+                            .fill(EnglishPalette.logoBrown(for: colorScheme))
+                            .frame(width: 3)
+                        Text(word.examNote)
+                            .font(.system(size: 13.5))
+                            .lineSpacing(3)
+                            .foregroundStyle(EnglishPalette.ink)
+                    }
+                    .padding(11)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .englishFlatCard(cornerRadius: 16)
+
+            // 2. 词根词缀 (Etymology & Affix Breakdown)
+            if !word.etymology.isEmpty {
+                VStack(alignment: .leading, spacing: 9) {
+                    sectionHeader(number: "02", title: "词根词缀", subtitle: "构词拆解与底层助记", highlightBrown: false)
+
+                    Text(word.etymology)
+                        .font(.system(size: 14.5, weight: .medium))
+                        .lineSpacing(4)
+                        .foregroundStyle(EnglishPalette.ink)
+                        .padding(12)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .englishFlatCard(cornerRadius: 16)
+            }
+
+            // 3. 派生词 (Derivatives / Word Family)
+            if !word.derivatives.isEmpty {
+                relatedListCard(
+                    number: "03",
+                    title: "派生词",
+                    subtitle: "同根词族与词性拓展",
+                    items: word.derivatives,
+                    highlightWordBrown: false
+                )
+            }
+
+            // 4. 长得相似词 (Look-Alikes / Orthographic Confusables)
+            if !word.lookAlikes.isEmpty {
+                relatedListCard(
+                    number: "04",
+                    title: "长得相似词",
+                    subtitle: "形近易混对比 · 防考场看走眼",
+                    items: word.lookAlikes,
+                    highlightWordBrown: true
+                )
+            }
+
+            // 5. 意义相近词 / 可以替换的词 (Synonyms & Paraphrase Upgrades)
+            if !word.synonyms.isEmpty {
+                relatedListCard(
+                    number: "05",
+                    title: "意义相近词 / 可替换词",
+                    subtitle: "阅读同义改写 · 写作升级替换",
+                    items: word.synonyms,
+                    highlightWordBrown: false
+                )
+            }
+
+            // 6. 固定搭配 (High-Frequency Collocations)
+            if !word.collocations.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    sectionHeader(number: "06", title: "固定搭配", subtitle: "完形阅读高频词伙与写作句型", highlightBrown: false)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        ForEach(word.collocations) { col in
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(col.word)
+                                    .font(.system(size: 15, weight: .bold, design: .serif))
+                                    .foregroundStyle(EnglishPalette.ink)
+                                Text(col.meaning)
+                                    .font(.system(size: 13))
+                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                            }
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 9)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .englishFlatCard(cornerRadius: 16)
+            }
+
+            // 7. 例句 (Bilingual Authentic Exam & Practical Examples)
+            if !allExamples.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    sectionHeader(number: "07", title: "例句", subtitle: "真题语境与双语精译", highlightBrown: false)
+
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(Array(allExamples.enumerated()), id: \.element.id) { idx, ex in
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack(alignment: .firstTextBaseline) {
+                                    Text("例 \(idx + 1)")
+                                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                    Spacer()
+                                    if let src = ex.source, !src.isEmpty {
+                                        Text(src)
+                                            .font(.system(size: 11))
+                                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                            .lineLimit(1)
+                                    }
+                                }
+
+                                Text(VocabTextHighlighter.highlightedSentence(ex.en, lemma: word.lemma, accent: EnglishPalette.logoBrown(for: colorScheme)))
+                                    .font(.system(size: 15.5, weight: .regular, design: .serif))
+                                    .lineSpacing(4)
+                                    .foregroundStyle(EnglishPalette.ink)
+
+                                if !ex.zh.isEmpty {
+                                    Text(ex.zh)
+                                        .font(.system(size: 13.5))
+                                        .lineSpacing(3)
+                                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                }
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        }
+                    }
+                }
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .englishFlatCard(cornerRadius: 16)
+            }
+        }
+    }
+
+    private func sectionHeader(number: String, title: String, subtitle: String, highlightBrown: Bool) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Text(number)
+                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+            Text(title)
+                .font(.system(size: 15.5, weight: .bold))
+                .foregroundStyle(highlightBrown ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+            Text("· \(subtitle)")
+                .font(.system(size: 11.5))
+                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                .lineLimit(1)
+            Spacer()
+        }
+    }
+
+    private func relatedListCard(
+        number: String,
+        title: String,
+        subtitle: String,
+        items: [VocabRelatedItem],
+        highlightWordBrown: Bool
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionHeader(number: number, title: title, subtitle: subtitle, highlightBrown: highlightWordBrown)
+
+            VStack(spacing: 7) {
+                ForEach(items) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Text(item.word)
+                            .font(.system(size: 15, weight: .bold, design: .serif))
+                            .foregroundStyle(highlightWordBrown ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+                            .frame(minWidth: 96, alignment: .leading)
+
+                        Text(item.meaning)
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(EnglishPalette.ink.opacity(0.86))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 8.5)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .englishFlatCard(cornerRadius: 16)
+    }
+}
+
+enum VocabTextHighlighter {
+    static func highlightedSentence(_ sentence: String, lemma: String, accent: Color) -> AttributedString {
+        var attr = AttributedString(sentence)
+        let tokens = lemma
+            .lowercased()
+            .replacingOccurrences(of: "...", with: " ")
+            .replacingOccurrences(of: "(", with: " ")
+            .replacingOccurrences(of: ")", with: " ")
+            .replacingOccurrences(of: "/", with: " ")
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { $0.count >= 3 && !["the", "and", "for", "into", "with", "from"].contains($0) }
+
+        guard !tokens.isEmpty else { return attr }
+
+        let lowerSentence = sentence.lowercased()
+        for tok in tokens {
+            let stem = tok.count >= 6 ? String(tok.dropLast(1)) : tok
+            var searchStart = lowerSentence.startIndex
+            while let range = lowerSentence.range(of: stem, range: searchStart..<lowerSentence.endIndex) {
+                // Expand to end of alphabetic word for clean inflected highlighting (e.g. cultivate -> cultivating)
+                var wordEnd = range.upperBound
+                while wordEnd < lowerSentence.endIndex, lowerSentence[wordEnd].isLetter {
+                    wordEnd = lowerSentence.index(after: wordEnd)
+                }
+                let isWordStart = range.lowerBound == lowerSentence.startIndex
+                    || !lowerSentence[lowerSentence.index(before: range.lowerBound)].isLetter
+                if isWordStart,
+                   let attrStart = AttributedString.Index(range.lowerBound, within: attr),
+                   let attrEnd = AttributedString.Index(wordEnd, within: attr) {
+                    attr[attrStart..<attrEnd].foregroundColor = accent
+                    attr[attrStart..<attrEnd].inlinePresentationIntent = .stronglyEmphasized
+                }
+                searchStart = wordEnd
+            }
+        }
+        return attr
     }
 }

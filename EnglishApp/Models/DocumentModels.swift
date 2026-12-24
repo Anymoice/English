@@ -220,7 +220,7 @@ struct GrammarTopic: Codable, Identifiable, Hashable, Sendable {
     let quiz: GrammarQuizItem?
 }
 
-// MARK: - WordBook & PhraseBook Desk Models
+// MARK: - 7-Dimension WordBook & PhraseBook Desk Models
 
 enum VocabBookKind: String, Codable, CaseIterable, Identifiable, Sendable {
     case word = "word"
@@ -314,10 +314,31 @@ struct VocabBookMeta: Codable, Identifiable, Hashable, Sendable {
         stage: .collected,
         kind: .word,
         title: "真题精读自收生词本",
-        subtitle: "刷真题复盘时轻触任意单词即可连同考场原句自动归档至此",
+        subtitle: "刷真题复盘时轻触任意单词即可连同考场原句与全维构词解析自动归档至此",
         tag: "真题原句",
         level: "自定义积累"
     )
+}
+
+struct VocabRelatedItem: Codable, Hashable, Identifiable, Sendable {
+    let word: String
+    let meaning: String
+
+    var id: String { "\(word)|\(meaning)" }
+}
+
+struct VocabExampleItem: Codable, Hashable, Identifiable, Sendable {
+    let en: String
+    let zh: String
+    let source: String?
+
+    var id: String { en }
+
+    init(en: String, zh: String, source: String? = nil) {
+        self.en = en
+        self.zh = zh
+        self.source = source
+    }
 }
 
 struct SeedCatalogWord: Codable, Hashable, Sendable {
@@ -326,8 +347,44 @@ struct SeedCatalogWord: Codable, Hashable, Sendable {
     let phonetic: String
     let briefDefinition: String
     let examNote: String
+    let etymology: String
+    let derivatives: [VocabRelatedItem]
+    let lookAlikes: [VocabRelatedItem]
+    let synonyms: [VocabRelatedItem]
+    let collocations: [VocabRelatedItem]
+    let examples: [VocabExampleItem]
     let exampleEn: String
     let exampleZh: String
+
+    enum CodingKeys: String, CodingKey {
+        case bookId, lemma, phonetic, briefDefinition, examNote
+        case etymology, derivatives, lookAlikes, synonyms, collocations, examples
+        case exampleEn, exampleZh
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        bookId = try c.decode(String.self, forKey: .bookId)
+        lemma = try c.decode(String.self, forKey: .lemma)
+        phonetic = try c.decodeIfPresent(String.self, forKey: .phonetic) ?? ""
+        briefDefinition = try c.decode(String.self, forKey: .briefDefinition)
+        examNote = try c.decodeIfPresent(String.self, forKey: .examNote) ?? ""
+        etymology = try c.decodeIfPresent(String.self, forKey: .etymology) ?? ""
+        derivatives = try c.decodeIfPresent([VocabRelatedItem].self, forKey: .derivatives) ?? []
+        lookAlikes = try c.decodeIfPresent([VocabRelatedItem].self, forKey: .lookAlikes) ?? []
+        synonyms = try c.decodeIfPresent([VocabRelatedItem].self, forKey: .synonyms) ?? []
+        collocations = try c.decodeIfPresent([VocabRelatedItem].self, forKey: .collocations) ?? []
+        let decodedExamples = try c.decodeIfPresent([VocabExampleItem].self, forKey: .examples) ?? []
+        let legacyEn = try c.decodeIfPresent(String.self, forKey: .exampleEn) ?? decodedExamples.first?.en ?? ""
+        let legacyZh = try c.decodeIfPresent(String.self, forKey: .exampleZh) ?? decodedExamples.first?.zh ?? ""
+        exampleEn = legacyEn
+        exampleZh = legacyZh
+        if decodedExamples.isEmpty && !legacyEn.isEmpty {
+            examples = [VocabExampleItem(en: legacyEn, zh: legacyZh, source: nil)]
+        } else {
+            examples = decodedExamples
+        }
+    }
 }
 
 struct VocabCatalogPayload: Codable, Sendable {

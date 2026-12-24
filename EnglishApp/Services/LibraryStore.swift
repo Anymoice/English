@@ -63,6 +63,7 @@ final class VocabStudySessionController: Identifiable {
     var wordIds: [String]
     var currentIndex: Int = 0
     var isRevealed: Bool = false
+    var showContextHintOnFront: Bool = true
     var completedCount: Int = 0
 
     init(book: VocabBookMeta, wordIds: [String]) {
@@ -79,6 +80,10 @@ final class VocabStudySessionController: Identifiable {
         return wordIds[currentIndex]
     }
 
+    var canGoBack: Bool {
+        currentIndex > 0 && !isFinished
+    }
+
     var progressFraction: Double {
         guard !wordIds.isEmpty else { return 1.0 }
         return min(1.0, Double(currentIndex) / Double(wordIds.count))
@@ -93,6 +98,15 @@ final class VocabStudySessionController: Identifiable {
         isRevealed = false
         currentIndex += 1
     }
+
+    func goBack() {
+        guard currentIndex > 0 else { return }
+        currentIndex -= 1
+        if completedCount > 0 {
+            completedCount -= 1
+        }
+        isRevealed = true
+    }
 }
 
 @MainActor
@@ -102,7 +116,7 @@ final class LibraryStore {
 
     var selectedTab: MainTabItem = .vocab
 
-    // Tab 1: Home + Desk
+    // Tab 1: Home + Desk + 7-Dimension Word Inspector
     var homeQuickLookupText: String = ""
     var showingVocabDesk: Bool = false
     var deskTopTab: VocabDeskTopTab = .wordBooks
@@ -112,6 +126,7 @@ final class LibraryStore {
     var showingResetBookAlert: Bool = false
 
     var inspectingBook: VocabBookMeta?
+    var inspectingWordDetail: VocabWord?
     var activeStudySession: VocabStudySessionController?
     var bookDetailSearchText: String = ""
     var maskDefinitionsInBookList: Bool = false

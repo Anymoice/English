@@ -117,6 +117,12 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
     var phonetic: String
     var briefDefinition: String
     var examNote: String
+    var etymology: String
+    var derivatives: [VocabRelatedItem]
+    var lookAlikes: [VocabRelatedItem]
+    var synonyms: [VocabRelatedItem]
+    var collocations: [VocabRelatedItem]
+    var examples: [VocabExampleItem]
     var isStarred: Bool
     var createdAt: Date
     var nextReviewAt: Date
@@ -129,6 +135,7 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case bookId, category, lemma, phonetic, briefDefinition, examNote
+        case etymology, derivatives, lookAlikes, synonyms, collocations, examples
         case isStarred, createdAt, nextReviewAt, stability, difficulty, reviewCount, occurrences
     }
 
@@ -138,6 +145,12 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
         phonetic: String = "",
         briefDefinition: String,
         examNote: String = "",
+        etymology: String = "",
+        derivatives: [VocabRelatedItem] = [],
+        lookAlikes: [VocabRelatedItem] = [],
+        synonyms: [VocabRelatedItem] = [],
+        collocations: [VocabRelatedItem] = [],
+        examples: [VocabExampleItem] = [],
         isStarred: Bool = false,
         createdAt: Date = .now,
         nextReviewAt: Date = .now,
@@ -151,6 +164,12 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
         self.phonetic = phonetic
         self.briefDefinition = briefDefinition
         self.examNote = examNote
+        self.etymology = etymology
+        self.derivatives = derivatives
+        self.lookAlikes = lookAlikes
+        self.synonyms = synonyms
+        self.collocations = collocations
+        self.examples = examples
         self.isStarred = isStarred
         self.createdAt = createdAt
         self.nextReviewAt = nextReviewAt
@@ -177,6 +196,12 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
         self.phonetic = try c.decodeIfPresent(String.self, forKey: .phonetic) ?? ""
         self.briefDefinition = try c.decode(String.self, forKey: .briefDefinition)
         self.examNote = try c.decodeIfPresent(String.self, forKey: .examNote) ?? ""
+        self.etymology = try c.decodeIfPresent(String.self, forKey: .etymology) ?? ""
+        self.derivatives = try c.decodeIfPresent([VocabRelatedItem].self, forKey: .derivatives) ?? []
+        self.lookAlikes = try c.decodeIfPresent([VocabRelatedItem].self, forKey: .lookAlikes) ?? []
+        self.synonyms = try c.decodeIfPresent([VocabRelatedItem].self, forKey: .synonyms) ?? []
+        self.collocations = try c.decodeIfPresent([VocabRelatedItem].self, forKey: .collocations) ?? []
+        self.examples = try c.decodeIfPresent([VocabExampleItem].self, forKey: .examples) ?? []
         self.isStarred = try c.decodeIfPresent(Bool.self, forKey: .isStarred) ?? false
         self.createdAt = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
         self.nextReviewAt = try c.decodeIfPresent(Date.self, forKey: .nextReviewAt) ?? .now
@@ -193,6 +218,12 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
         try c.encode(phonetic, forKey: .phonetic)
         try c.encode(briefDefinition, forKey: .briefDefinition)
         try c.encode(examNote, forKey: .examNote)
+        try c.encode(etymology, forKey: .etymology)
+        try c.encode(derivatives, forKey: .derivatives)
+        try c.encode(lookAlikes, forKey: .lookAlikes)
+        try c.encode(synonyms, forKey: .synonyms)
+        try c.encode(collocations, forKey: .collocations)
+        try c.encode(examples, forKey: .examples)
         try c.encode(isStarred, forKey: .isStarred)
         try c.encode(createdAt, forKey: .createdAt)
         try c.encode(nextReviewAt, forKey: .nextReviewAt)
@@ -200,6 +231,58 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
         try c.encode(difficulty, forKey: .difficulty)
         try c.encode(reviewCount, forKey: .reviewCount)
         try c.encode(occurrences, forKey: .occurrences)
+    }
+
+    /// Combines curated bilingual examples with any user-captured real exam occurrences (deduplicated)
+    var allDisplayExamples: [VocabExampleItem] {
+        var result: [VocabExampleItem] = []
+        var seen = Set<String>()
+
+        func push(_ item: VocabExampleItem) {
+            let key = item.en.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            guard !key.isEmpty && !seen.contains(key) else { return }
+            seen.insert(key)
+            result.append(item)
+        }
+
+        if bookId == VocabBookMeta.collectedBook.id {
+            for occ in occurrences where !occ.sentenceId.hasPrefix("seed_") {
+                push(VocabExampleItem(en: occ.sentenceText, zh: occ.sentenceTranslation, source: "真题精读自收 · \(occ.sourceTitle)"))
+            }
+        }
+        for ex in examples {
+            push(ex)
+        }
+        for occ in occurrences {
+            push(VocabExampleItem(en: occ.sentenceText, zh: occ.sentenceTranslation, source: occ.sourceTitle))
+        }
+        return result
+    }
+
+    var primaryFrontExample: VocabExampleItem? {
+        allDisplayExamples.first
+    }
+
+    func matchesSearchQuery(_ lowerQuery: String) -> Bool {
+        if lemma.contains(lowerQuery)
+            || briefDefinition.lowercased().contains(lowerQuery)
+            || examNote.lowercased().contains(lowerQuery)
+            || etymology.lowercased().contains(lowerQuery) {
+            return true
+        }
+        if derivatives.contains(where: { $0.word.lowercased().contains(lowerQuery) || $0.meaning.lowercased().contains(lowerQuery) }) {
+            return true
+        }
+        if synonyms.contains(where: { $0.word.lowercased().contains(lowerQuery) || $0.meaning.lowercased().contains(lowerQuery) }) {
+            return true
+        }
+        if lookAlikes.contains(where: { $0.word.lowercased().contains(lowerQuery) }) {
+            return true
+        }
+        if collocations.contains(where: { $0.word.lowercased().contains(lowerQuery) || $0.meaning.lowercased().contains(lowerQuery) }) {
+            return true
+        }
+        return false
     }
 
     var isMastered: Bool {
@@ -242,7 +325,7 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
 }
 
 struct EnglishPersistedSnapshot: Codable, Sendable {
-    var schemaVersion: Int = 4
+    var schemaVersion: Int = 5
     var activeWordBookId: String = "ky_core"
     var smartWordOrderEnabled: Bool = true
     var attempts: [AttemptRecord] = []
@@ -265,7 +348,7 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
     }
 
     init(
-        schemaVersion: Int = 4,
+        schemaVersion: Int = 5,
         activeWordBookId: String = "ky_core",
         smartWordOrderEnabled: Bool = true,
         attempts: [AttemptRecord] = [],
@@ -298,7 +381,7 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 3
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 4
         activeWordBookId = try c.decodeIfPresent(String.self, forKey: .activeWordBookId) ?? "ky_core"
         smartWordOrderEnabled = try c.decodeIfPresent(Bool.self, forKey: .smartWordOrderEnabled) ?? true
         attempts = try c.decodeIfPresent([AttemptRecord].self, forKey: .attempts) ?? []
@@ -418,14 +501,22 @@ final class EnglishDataStore {
         guard !q.isEmpty else { return [] }
         var seen = Set<String>()
         var hits: [VocabWord] = []
-        for w in vocabWords {
-            if w.lemma.contains(q) || w.briefDefinition.lowercased().contains(q) || w.examNote.lowercased().contains(q) {
-                if !seen.contains(w.lemma) {
-                    seen.insert(w.lemma)
-                    hits.append(w)
-                }
+        // Prioritize exact lemma prefix matches first
+        let sorted = vocabWords.sorted { lhs, rhs in
+            let lExact = lhs.lemma == q
+            let rExact = rhs.lemma == q
+            if lExact != rExact { return lExact }
+            let lPref = lhs.lemma.hasPrefix(q)
+            let rPref = rhs.lemma.hasPrefix(q)
+            if lPref != rPref { return lPref }
+            return lhs.lemma < rhs.lemma
+        }
+        for w in sorted where w.matchesSearchQuery(q) {
+            if !seen.contains(w.lemma) {
+                seen.insert(w.lemma)
+                hits.append(w)
             }
-            if hits.count >= 25 { break }
+            if hits.count >= 30 { break }
         }
         return hits
     }
@@ -440,9 +531,7 @@ final class EnglishDataStore {
             .filter { $0.bookId == bookId }
             .filter { word in
                 guard !q.isEmpty else { return true }
-                return word.lemma.contains(q)
-                    || word.briefDefinition.lowercased().contains(q)
-                    || word.examNote.lowercased().contains(q)
+                return word.matchesSearchQuery(q)
             }
         if smartWordOrderEnabled {
             return filtered.sorted { lhs, rhs in
@@ -561,18 +650,28 @@ final class EnglishDataStore {
             if !vocabWords[idx].occurrences.contains(where: {
                 $0.sentenceId == sentence.id && $0.sourceTitle == sourceTitle
             }) {
-                vocabWords[idx].occurrences.append(occurrence)
+                vocabWords[idx].occurrences.insert(occurrence, at: 0)
             }
             bumpTodayActivity(by: 1)
             saveToDisk()
             return vocabWords[idx]
         } else {
+            // Pull 7-dimension enrichment from catalog if lemma exists in any official book, or generate morphological breakdown
+            let template = vocabWords.first(where: { $0.lemma == key && $0.bookId != collectedId })
+            let fallback = DictionaryLookupService.enrichLexicalProfile(for: key, catalogPool: vocabWords)
+
             let created = VocabWord(
                 bookId: collectedId,
                 lemma: key,
-                phonetic: entry.phonetic,
-                briefDefinition: entry.definition,
-                examNote: "源自真题精读点选收集",
+                phonetic: template?.phonetic.isEmpty == false ? (template?.phonetic ?? entry.phonetic) : entry.phonetic,
+                briefDefinition: template?.briefDefinition ?? entry.definition,
+                examNote: template?.examNote.isEmpty == false ? (template?.examNote ?? "源自真题精读点选收集") : "源自真题精读点选收集 · \(sourceTitle)",
+                etymology: template?.etymology ?? fallback.etymology,
+                derivatives: template?.derivatives ?? fallback.derivatives,
+                lookAlikes: template?.lookAlikes ?? fallback.lookAlikes,
+                synonyms: template?.synonyms ?? fallback.synonyms,
+                collocations: template?.collocations ?? fallback.collocations,
+                examples: template?.examples ?? [],
                 occurrences: [occurrence]
             )
             vocabWords.append(created)
@@ -696,12 +795,48 @@ final class EnglishDataStore {
             activeWordBookId = firstId
         }
 
-        var existingMap = Dictionary(uniqueKeysWithValues: vocabWords.map { ($0.id, $0) })
+        // Deduplicate any historical duplicate word IDs while preserving review counts
+        var uniqueList: [VocabWord] = []
+        var indexById: [String: Int] = [:]
         var changed = false
+        for w in vocabWords {
+            if let existingIdx = indexById[w.id] {
+                if w.reviewCount > uniqueList[existingIdx].reviewCount {
+                    uniqueList[existingIdx] = w
+                }
+                changed = true
+            } else {
+                indexById[w.id] = uniqueList.count
+                uniqueList.append(w)
+            }
+        }
+        vocabWords = uniqueList
 
         for seed in payload.words {
             let wordId = "\(seed.bookId)_\(seed.lemma.lowercased())"
-            if existingMap[wordId] == nil {
+            if let idx = indexById[wordId] {
+                // Hydrate 7-dimension fields in place while preserving user's FSRS review history & stars!
+                if vocabWords[idx].etymology != seed.etymology
+                    || vocabWords[idx].derivatives != seed.derivatives
+                    || vocabWords[idx].lookAlikes != seed.lookAlikes
+                    || vocabWords[idx].synonyms != seed.synonyms
+                    || vocabWords[idx].collocations != seed.collocations
+                    || vocabWords[idx].examples != seed.examples
+                    || vocabWords[idx].briefDefinition != seed.briefDefinition
+                    || vocabWords[idx].phonetic != seed.phonetic
+                    || vocabWords[idx].examNote != seed.examNote {
+                    vocabWords[idx].phonetic = seed.phonetic
+                    vocabWords[idx].briefDefinition = seed.briefDefinition
+                    vocabWords[idx].examNote = seed.examNote
+                    vocabWords[idx].etymology = seed.etymology
+                    vocabWords[idx].derivatives = seed.derivatives
+                    vocabWords[idx].lookAlikes = seed.lookAlikes
+                    vocabWords[idx].synonyms = seed.synonyms
+                    vocabWords[idx].collocations = seed.collocations
+                    vocabWords[idx].examples = seed.examples
+                    changed = true
+                }
+            } else {
                 let occ = WordOccurrence(
                     surfaceForm: seed.lemma,
                     sourceTitle: bookTitles[seed.bookId] ?? "核心词书",
@@ -716,13 +851,41 @@ final class EnglishDataStore {
                     phonetic: seed.phonetic,
                     briefDefinition: seed.briefDefinition,
                     examNote: seed.examNote,
+                    etymology: seed.etymology,
+                    derivatives: seed.derivatives,
+                    lookAlikes: seed.lookAlikes,
+                    synonyms: seed.synonyms,
+                    collocations: seed.collocations,
+                    examples: seed.examples,
                     occurrences: [occ]
                 )
+                indexById[wordId] = vocabWords.count
                 vocabWords.append(created)
-                existingMap[wordId] = created
                 changed = true
             }
         }
+
+        // Also enrich any existing user-collected words in collected_exam_book that lack etymology
+        let collectedId = VocabBookMeta.collectedBook.id
+        let officialPool = vocabWords.filter { $0.bookId != collectedId }
+        for idx in vocabWords.indices where vocabWords[idx].bookId == collectedId && vocabWords[idx].etymology.isEmpty {
+            let key = vocabWords[idx].lemma
+            if let tpl = officialPool.first(where: { $0.lemma == key }) {
+                vocabWords[idx].etymology = tpl.etymology
+                vocabWords[idx].derivatives = tpl.derivatives
+                vocabWords[idx].lookAlikes = tpl.lookAlikes
+                vocabWords[idx].synonyms = tpl.synonyms
+                vocabWords[idx].collocations = tpl.collocations
+                if vocabWords[idx].examples.isEmpty { vocabWords[idx].examples = tpl.examples }
+            } else {
+                let fb = DictionaryLookupService.enrichLexicalProfile(for: key, catalogPool: officialPool)
+                vocabWords[idx].etymology = fb.etymology
+                vocabWords[idx].derivatives = fb.derivatives
+                vocabWords[idx].lookAlikes = fb.lookAlikes
+            }
+            changed = true
+        }
+
         if changed { saveToDisk() }
     }
 
@@ -749,7 +912,7 @@ final class EnglishDataStore {
 
     func saveToDisk() {
         let snapshot = EnglishPersistedSnapshot(
-            schemaVersion: 4,
+            schemaVersion: 5,
             activeWordBookId: activeWordBookId,
             smartWordOrderEnabled: smartWordOrderEnabled,
             attempts: attempts,

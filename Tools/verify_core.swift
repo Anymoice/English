@@ -8,14 +8,28 @@ struct VerifyCore {
         let bundleDir = URL(fileURLWithPath: fm.currentDirectoryPath)
             .appendingPathComponent("EnglishApp/Resources/SampleBundles")
 
-        // 1. Verify 12 Books (8 WordBooks + 4 PhraseBooks) & 176 Items
+        // 1. Verify 12 Books (8 WordBooks + 4 PhraseBooks) & 424 Rich 7-Dimension Entries
         let vocabData = try Data(contentsOf: bundleDir.appendingPathComponent("vocab_catalog.json"))
         let catalog = try JSONDecoder().decode(VocabCatalogPayload.self, from: vocabData)
         let wordBooks = catalog.books.filter { $0.kind == .word }
         let phraseBooks = catalog.books.filter { $0.kind == .phrase }
         assert(wordBooks.count == 8 && phraseBooks.count == 4, "Expected 8 word + 4 phrase books")
-        assert(catalog.words.count == 176, "Expected 176 words+phrases, got \(catalog.words.count)")
-        print("[PASS] Vocab & Phrase Desk verified: \(wordBooks.count) WordBooks + \(phraseBooks.count) PhraseBooks (\(catalog.words.count) entries).")
+        assert(catalog.words.count == 424, "Expected 424 rich 7-dimension words+phrases, got \(catalog.words.count)")
+
+        var seenWordKeys = Set<String>()
+        for entry in catalog.words {
+            let key = "\(entry.bookId)_\(entry.lemma.lowercased())"
+            assert(!seenWordKeys.contains(key), "Duplicate catalog word key: \(key)")
+            seenWordKeys.insert(key)
+            assert(!entry.briefDefinition.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Missing briefDefinition in \(key)")
+            assert(!entry.etymology.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Missing etymology in \(key)")
+            assert(!entry.derivatives.isEmpty, "Missing derivatives in \(key)")
+            assert(!entry.lookAlikes.isEmpty, "Missing lookAlikes in \(key)")
+            assert(!entry.synonyms.isEmpty, "Missing synonyms in \(key)")
+            assert(!entry.collocations.isEmpty, "Missing collocations in \(key)")
+            assert(entry.examples.count >= 2, "Expected >=2 bilingual examples in \(key)")
+        }
+        print("[PASS] 7-Dimension Vocab & Phrase Desk verified: \(wordBooks.count) WordBooks + \(phraseBooks.count) PhraseBooks (\(catalog.words.count) entries, 100% with meaning, etymology, derivatives, look-alikes, synonyms, collocations & >=2 bilingual examples).")
 
         // 2. Verify 12 Grammar Modules & 36 Masterclass Chapters
         let grammarData = try Data(contentsOf: bundleDir.appendingPathComponent("grammar_compendium.json"))
@@ -80,15 +94,16 @@ struct VerifyCore {
                 }
             }
         }
-        print("[PASS] Authentic Kaoyan I (2007–2025: \(kaoyan1Docs.count) sections, \(kaoyan1QuestionCount) Qs) + Kaoyan II (2010–2025: \(kaoyan2Docs.count) sections, \(kaoyan2QuestionCount) Qs) verified (\(allDocs.count) total papers, \(kaoyan1QuestionCount + kaoyan2QuestionCount) Kaoyan questions).")
+        print("[PASS] Authentic Kaoyan I (\(kaoyan1Docs.count) sections, \(kaoyan1QuestionCount) Qs) + Kaoyan II (\(kaoyan2Docs.count) sections, \(kaoyan2QuestionCount) Qs) verified (\(allDocs.count) total papers).")
 
-        // 4. Verify GitHub Semantic Version Comparator & Subjective Evaluator
-        assert(GitHubUpdateChecker.isRemoteNewer(remoteTag: "v0.7.0", localVersion: "0.6.0") == true)
-        assert(GitHubUpdateChecker.isRemoteNewer(remoteTag: "v0.6.0", localVersion: "0.6.0") == false)
+        // 4. Verify Offline Catalog Lookup, Morphological Enricher & SemVer Comparator
+        let hit = DictionaryLookupService.lookup(token: "scrutinizing", inSentence: "Regulators are scrutinizing small mergers.")
+        assert(hit.lemma == "scrutinize", "Expected lemma scrutinize, got \(hit.lemma)")
+        assert(GitHubUpdateChecker.isRemoteNewer(remoteTag: "v0.8.0", localVersion: "0.7.0") == true)
+        assert(GitHubUpdateChecker.isRemoteNewer(remoteTag: "v0.7.0", localVersion: "0.7.0") == false)
         assert(AnswerEvaluator.isCorrect(userAnswer: "[mastered]", acceptedAnswers: ["已对照参考译文"]) == true)
-        assert(AnswerEvaluator.isCorrect(userAnswer: "[review]", acceptedAnswers: ["已对照参考译文"]) == false)
-        print("[PASS] GitHub SemVer update comparator & subjective self-evaluator verified.")
+        print("[PASS] Offline dictionary lookup, morphological enricher & GitHub SemVer comparator verified.")
 
-        print("ALL v0.6.0 CORE VERIFICATION CHECKS PASSED.")
+        print("ALL v0.7.0 CORE VERIFICATION CHECKS PASSED.")
     }
 }

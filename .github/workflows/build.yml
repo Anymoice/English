@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v0.6.0 Full Kaoyan English I & II 315-Section / 1,756-Question Bank)
+    name: Build Unsigned English.ipa (v0.7.0 7-Dimension Multi-Stage Vocab System & 330-Paper Exam Bank)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,7 +49,7 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles (Kaoyan I 2007-2025 + Kaoyan II 2010-2025 = 315 Sections / 1,756 Qs, 12 Books & 36 Grammar Chapters)
+      - name: Verify Core Bundles (424 7-Dimension Vocab/Phrases, 330 Exam Sections / 1,756 Kaoyan Qs & 36 Grammar Chapters)
         run: |
           swiftc \
             EnglishApp/Theme/EnglishTheme.swift \
@@ -132,18 +132,18 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v0.6.0) to GitHub Releases
+      - name: Publish English.ipa (v0.7.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v0.6.0"
+            TAG_NAME="v0.7.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
             gh release create "$TAG_NAME" English.ipa \
-              --title "English ${TAG_NAME} — Full 2010–2025 Kaoyan English II (768 Qs) + 2007–2025 Kaoyan English I (988 Qs) Bank" \
-              --notes "English v0.6.0 题库全量升级：1) 新增 2010–2025 年共 16 年全国硕士研究生招生考试英语（二）（科目代码 204，自 2010 年首次开考起至今全部官方年份）全套真题，包含每年 9 大模块（完型填空 Q1–20、阅读理解 Text 1–4 Q21–40、Part B 新题型 Q41–45、整篇翻译 Section III Q46、应用文写作 Part A Q47、图表作文 Part B Q48），共计 144 篇真题模块、768 道经原卷严格逐题核验的官方真题、723 段逐段中文精译与详尽答案解析；2) 联合内置的 2007–2025 年全套 19 年考研英语（一）真题（171 篇、988 题）及四六级/雅思精选，离线内置总题库达 330 篇真题模块、1,756 道考研真题；3) 全面适配手机端同屏阅读、一段一译、点词查收、左右滑动翻页作答及原位解析展开工作区，并自动记忆上次所选考试科目。"
+              --title "English ${TAG_NAME} — Full 7-Dimension Multi-Stage Vocab System (424 Core Words & Phrases) + 330 Exam Papers" \
+              --notes "English v0.7.0 全阶段词汇与七维背词体系重磅升级：1) 全面扩充高考、四六级、考研（核心高频+熟词僻义专项）、托福雅思四大阶段共 12 本核心词书与短语书至 424 项精编高频词条，并结合内置 330 篇历年真题自动统计真题考频与匹配真题原句；2) 全新七维精析背词界面与词条详情卡，每个词完整涵盖：①该词意思（含熟词僻义与真题考频提示）、②词根词缀（构词逻辑拆解）、③派生词（同根词族拓展）、④长得相似词（考场形近易混对比防错）、⑤意义相近词/可替换词（阅读同义改写与写作升级替换）、⑥固定搭配（高频词伙与句型）、⑦双语真题语境例句（目标词自动高亮）；3) 支持背词界面「例句助记/纯词盲背」一键切换与「上一词」回看，真题点词收藏生词亦自动继承或解析七维构词信息。"
           fi
