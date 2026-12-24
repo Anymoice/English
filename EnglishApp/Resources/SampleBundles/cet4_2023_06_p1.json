@@ -1,0 +1,121 @@
+{
+  "id": "cet4_2023_06_p1",
+  "sourceType": "CET-4",
+  "year": 2023,
+  "sessionLabel": "2023年6月卷 · 第二套",
+  "paperTypeTag": "仔细阅读",
+  "collectionTitle": "2023年6月大学英语四级 · Section C",
+  "title": "The Rise of Repair Cafes and Circular Consumption",
+  "subtitle": "限时 10 分钟 · Section C 四选一阅读",
+  "recommendedMinutes": 10,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "c23_1",
+      "label": "1",
+      "translation": "针对小家电“坏了比修还贵”的一次性消费困局，欧洲多地兴起了由退休工程师志愿坐镇的“维修咖啡馆”，手把手教居民修复烤面包机、台灯与旧衣物。",
+      "sentences": [
+        {
+          "id": "c23_1_s1",
+          "text": "Pushing back against a throwaway culture in which replacing a broken toaster costs less than fixing it, neighbourhood Repair Cafes staffed by volunteer engineers have spread across Europe.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "c23_2",
+      "label": "2",
+      "translation": "除了每年减少数千吨电子垃圾填埋外，这种面对面协作还倒逼制造商在欧盟新规下提供可拆卸螺丝与长达十年的官方备件供应。",
+      "sentences": [
+        {
+          "id": "c23_2_s1",
+          "text": "Beyond diverting thousands of tonnes of electronic waste from landfills, the movement has pressured manufacturers under new right-to-repair rules to supply spare parts for up to a decade.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "cet4_23_g1",
+      "type": "single_choice",
+      "title": "Questions 1–2 · Careful Reading",
+      "instruction": "Choose the best answer A, B, C, or D.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "What motivated the emergence of neighbourhood Repair Cafes?",
+          "options": [
+            {
+              "key": "A",
+              "text": "A desire to counter wasteful throwaway consumption habits."
+            },
+            {
+              "key": "B",
+              "text": "Commercial sponsorship from major home-appliance brands."
+            },
+            {
+              "key": "C",
+              "text": "A shortage of coffee shops in suburban residential areas."
+            },
+            {
+              "key": "D",
+              "text": "Government subsidies for retired mechanical engineers."
+            }
+          ],
+          "acceptedAnswers": [
+            "A"
+          ],
+          "evidenceSentenceIds": [
+            "c23_1_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "counter wasteful throwaway consumption",
+              "passagePhrase": "Pushing back against a throwaway culture"
+            }
+          ],
+          "explanation": "首句指出维修咖啡馆是为了抵制坏了就扔的一次性消费文化，故选 A。"
+        },
+        {
+          "number": 2,
+          "prompt": "How has the right-to-repair movement influenced appliance manufacturers?",
+          "options": [
+            {
+              "key": "A",
+              "text": "They have lowered retail prices of brand-new toasters."
+            },
+            {
+              "key": "B",
+              "text": "They are required to make replacement parts available longer."
+            },
+            {
+              "key": "C",
+              "text": "They have closed down authorized service centres in Europe."
+            },
+            {
+              "key": "D",
+              "text": "They now outsource product design to community volunteers."
+            }
+          ],
+          "acceptedAnswers": [
+            "B"
+          ],
+          "evidenceSentenceIds": [
+            "c23_2_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "make replacement parts available longer",
+              "passagePhrase": "supply spare parts for up to a decade"
+            }
+          ],
+          "explanation": "第 2 段指出维修权新规迫使厂商提供长达十年的备件供应，故选 B。"
+        }
+      ]
+    }
+  ]
+}

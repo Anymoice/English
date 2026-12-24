@@ -1,0 +1,124 @@
+{
+  "id": "ielts_2023_cam17_t3_p2",
+  "sourceType": "IELTS",
+  "year": 2023,
+  "sessionLabel": "剑雅17风格 (2023) · Test 3",
+  "paperTypeTag": "TFNG + 摘要填空",
+  "collectionTitle": "IELTS Academic Reading · 2023 Series",
+  "title": "Ancient Roman Concrete and Self-Healing Marine Piers",
+  "subtitle": "限时 15 分钟 · 考古材料工程阅读",
+  "recommendedMinutes": 15,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "rc1",
+      "label": "A",
+      "translation": "现代硅酸盐水泥海堤在海水冲刷数十年后往往因钢筋锈蚀而开裂，然而古罗马人两千年前筑造的港口防波堤至今仍屹立于地中海浪涛之中。",
+      "sentences": [
+        {
+          "id": "rc1_s1",
+          "text": "Modern Portland-cement seawalls often crack within decades as saltwater corrodes internal steel bars, yet Roman harbour piers built two millennia ago still withstand Mediterranean waves.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "rc2",
+      "label": "B",
+      "translation": "电子显微镜分析揭示，罗马工匠并非偶然混入未充分消化的白色生石灰颗粒（lime clasts）：一旦微裂纹出现并渗入海水，这些石灰颗粒便迅速溶解再结晶，自动封堵裂缝。",
+      "sentences": [
+        {
+          "id": "rc2_s1",
+          "text": "Electron microscopy reveals that Roman builders deliberately mixed reactive white lime clasts with volcanic ash at high temperatures.",
+          "audioStart": null,
+          "audioEnd": null
+        },
+        {
+          "id": "rc2_s2",
+          "text": "Whenever tiny fissures open and seawater seeps in, these lime pockets dissolve and recrystallize along the crack, sealing damage before it spreads.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "rc_tfng",
+      "type": "tfng",
+      "title": "Questions 1–2 · TRUE / FALSE / NOT GIVEN",
+      "instruction": "Do the following statements agree with the information given in the Reading Passage?",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "White lime clasts found in Roman concrete were the result of careless mixing by ancient workers.",
+          "options": null,
+          "acceptedAnswers": [
+            "FALSE"
+          ],
+          "evidenceSentenceIds": [
+            "rc2_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "careless mixing",
+              "passagePhrase": "deliberately mixed"
+            }
+          ],
+          "explanation": "B 段首句指出罗马建造者是有意（deliberately）在高温下混入活性石灰颗粒，而非粗心所致，故为 FALSE。"
+        },
+        {
+          "number": 2,
+          "prompt": "Seawater entering microscopic cracks triggers a chemical reaction that repairs Roman piers.",
+          "options": null,
+          "acceptedAnswers": [
+            "TRUE"
+          ],
+          "evidenceSentenceIds": [
+            "rc2_s2"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "microscopic cracks",
+              "passagePhrase": "tiny fissures"
+            },
+            {
+              "questionPhrase": "repairs",
+              "passagePhrase": "sealing damage"
+            }
+          ],
+          "explanation": "B 段第 2 句指出微裂纹渗入海水后，石灰团溶解再结晶并封堵损伤，故为 TRUE。"
+        }
+      ]
+    },
+    {
+      "id": "rc_gap",
+      "type": "gap_fill",
+      "title": "Question 3 · Summary Completion",
+      "instruction": "Choose ONE WORD ONLY from the passage.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 3,
+          "prompt": " Roman builders combined lime clasts with ____ ash to create durable marine concrete.",
+          "options": null,
+          "acceptedAnswers": [
+            "volcanic"
+          ],
+          "evidenceSentenceIds": [
+            "rc2_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "combined ... with",
+              "passagePhrase": "mixed ... with"
+            }
+          ],
+          "explanation": "B 段首句 mixed reactive white lime clasts with volcanic ash，故填 volcanic。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,121 @@
+{
+  "id": "cet6_2023_06_p1",
+  "sourceType": "CET-6",
+  "year": 2023,
+  "sessionLabel": "2023年6月卷 · 第一套",
+  "paperTypeTag": "仔细阅读",
+  "collectionTitle": "2023年6月大学英语六级 · Section C",
+  "title": "Urban Dark-Sky Preserves and Nocturnal Ecosystems",
+  "subtitle": "限时 10 分钟 · 生态与城市治理阅读",
+  "recommendedMinutes": 10,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "c6_23_1",
+      "label": "1",
+      "translation": "夜间过度泛滥的蓝白光 LED 路灯在照亮街道的同时，严重扰乱了夜间授粉蛾类的导航节律与候鸟迁徙通道。",
+      "sentences": [
+        {
+          "id": "c6_23_1_s1",
+          "text": "Excessive blue-white LED streetlighting, while brightening urban avenues, severely disrupts nocturnal pollinating moths and disorients migratory birds.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "c6_23_2",
+      "label": "2",
+      "translation": "多座示范城市通过改用向下聚光灯罩与暖琥珀色光谱，在丝毫不降低夜间交通安全的前提下削减了四成光污染与市政电费。",
+      "sentences": [
+        {
+          "id": "c6_23_2_s1",
+          "text": "By adopting downward-shielded fixtures and warm-amber spectra, pilot cities cut skyglow and electricity bills by forty percent without compromising street safety.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "cet6_23_g1",
+      "type": "single_choice",
+      "title": "Questions 1–2 · Careful Reading",
+      "instruction": "Choose the best answer A, B, C, or D.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "What ecological problem is linked to unshielded blue-white LED streetlights?",
+          "options": [
+            {
+              "key": "A",
+              "text": "They accelerate asphalt cracking during winter nights."
+            },
+            {
+              "key": "B",
+              "text": "They interfere with night pollinators and migrating birds."
+            },
+            {
+              "key": "C",
+              "text": "They raise ambient street temperatures by several degrees."
+            },
+            {
+              "key": "D",
+              "text": "They consume more power than vintage incandescent lamps."
+            }
+          ],
+          "acceptedAnswers": [
+            "B"
+          ],
+          "evidenceSentenceIds": [
+            "c6_23_1_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "interfere with",
+              "passagePhrase": "severely disrupts ... and disorients"
+            }
+          ],
+          "explanation": "第 1 段指出蓝白 LED 路灯严重干扰夜间传粉蛾类并使候鸟迷失方向，故选 B。"
+        },
+        {
+          "number": 2,
+          "prompt": "What did pilot cities achieve by switching to shielded warm-amber lighting?",
+          "options": [
+            {
+              "key": "A",
+              "text": "Reduced light pollution and energy costs while maintaining safety."
+            },
+            {
+              "key": "B",
+              "text": "Complete elimination of nighttime traffic accidents."
+            },
+            {
+              "key": "C",
+              "text": "Doubled pedestrian foot traffic in commercial districts."
+            },
+            {
+              "key": "D",
+              "text": "Total replacement of municipal streetlights with reflective paint."
+            }
+          ],
+          "acceptedAnswers": [
+            "A"
+          ],
+          "evidenceSentenceIds": [
+            "c6_23_2_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "while maintaining safety",
+              "passagePhrase": "without compromising street safety"
+            }
+          ],
+          "explanation": "第 2 段指出在不损害街道安全（without compromising street safety — 经典熟词僻义！）的前提下削减了四成光污染与电费，故选 A。"
+        }
+      ]
+    }
+  ]
+}

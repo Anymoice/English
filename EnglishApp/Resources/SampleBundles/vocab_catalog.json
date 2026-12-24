@@ -1,0 +1,1222 @@
+{
+  "books": [
+    {
+      "id": "gk_core",
+      "stage": "高考阶段",
+      "title": "高考英语 3500 核心高频词",
+      "subtitle": "完形填空与阅读理解必考骨干词汇",
+      "tag": "考纲核心",
+      "level": "基础 — 进阶"
+    },
+    {
+      "id": "gk_writing",
+      "stage": "高考阶段",
+      "title": "高考书面表达与读后续写高分词",
+      "subtitle": "替换简单口语词，直击应用文与续写亮点",
+      "tag": "冲刺 135+",
+      "level": "高分进阶"
+    },
+    {
+      "id": "cet4_core",
+      "stage": "四六级阶段",
+      "title": "四级（CET-4）高频核心词汇",
+      "subtitle": "覆盖四级听力对话、长篇匹配与仔细阅读核心词",
+      "tag": "四级必刷",
+      "level": "CET-4"
+    },
+    {
+      "id": "cet6_academic",
+      "stage": "四六级阶段",
+      "title": "六级（CET-6）深度阅读与翻译进阶词",
+      "subtitle": "聚焦六级社会评论、科技生态与传统文化翻译",
+      "tag": "六级高分",
+      "level": "CET-6"
+    },
+    {
+      "id": "ky_core",
+      "stage": "考研阶段",
+      "title": "考研英语大纲核心高频词（英一/英二）",
+      "subtitle": "精选外刊同源学术论证动词、抽象名词与态度词",
+      "tag": "大纲骨干",
+      "level": "考研核心"
+    },
+    {
+      "id": "ky_polysemy",
+      "stage": "考研阶段",
+      "title": "考研英语必考“熟词僻义”专项册",
+      "subtitle": "专治每个字母都认识但整句读不懂的命题高频陷阱",
+      "tag": "重难点突破",
+      "level": "熟词僻义"
+    },
+    {
+      "id": "ielts_synonym",
+      "stage": "托福雅思",
+      "title": "雅思阅读与听力考场同义替换词库",
+      "subtitle": "每词绑定剑雅真题“题干 ↔ 原文”高频替换链",
+      "tag": "剑雅替换",
+      "level": "Band 7.0+"
+    },
+    {
+      "id": "toefl_academic",
+      "stage": "托福雅思",
+      "title": "托福 / 雅思六大学术场景核心词",
+      "subtitle": "涵盖生态农业、地质天文、认知心理与城市规划",
+      "tag": "学术场景",
+      "level": "TOEFL / IELTS"
+    }
+  ],
+  "words": [
+    {
+      "bookId": "gk_core",
+      "lemma": "acknowledge",
+      "phonetic": "/əkˈnɒlɪdʒ/",
+      "briefDefinition": "v. 承认；致谢；确认收到",
+      "examNote": "搭配：acknowledge doing sth. / It is universally acknowledged that...",
+      "exampleEn": "Historians generally acknowledge that printing transformed public education.",
+      "exampleZh": "历史学家普遍认为印刷术改变了大众教育。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "accessible",
+      "phonetic": "/əkˈsesəbl/",
+      "briefDefinition": "adj. 可到达的；易获取的；平易近人的",
+      "examNote": "搭配：be accessible to sb.（注意后缀 -ible）",
+      "exampleEn": "Public libraries make reliable knowledge accessible to every citizen.",
+      "exampleZh": "公共图书馆让每位市民都能便捷地获取可靠知识。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "consequence",
+      "phonetic": "/ˈkɒnsɪkwəns/",
+      "briefDefinition": "n. 结果，后果；重要性",
+      "examNote": "短语：as a consequence (of) 因此；in consequence",
+      "exampleEn": "Extreme weather occurs more frequently as a consequence of climate shifts.",
+      "exampleZh": "由于气候变化，极端天气发生得更加频繁。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "distinguish",
+      "phonetic": "/dɪˈstɪŋɡwɪʃ/",
+      "briefDefinition": "v. 区分，辨别；使杰出",
+      "examNote": "搭配：distinguish between A and B / distinguish A from B",
+      "exampleEn": "Young children gradually learn to distinguish fact from imagination.",
+      "exampleZh": "幼童逐渐学会把事实与想象区分开来。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "enthusiasm",
+      "phonetic": "/ɪnˈθjuːziæzəm/",
+      "briefDefinition": "n. 热情，热忱",
+      "examNote": "派生：enthusiastic adj. 热情的（be enthusiastic about）",
+      "exampleEn": "Her enthusiasm for community volunteering inspired the whole class.",
+      "exampleZh": "她对社区志愿服务的热情感染了全班同学。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "inevitable",
+      "phonetic": "/ɪnˈevɪtəbl/",
+      "briefDefinition": "adj. 不可避免的，必然发生的",
+      "examNote": "派生：inevitably adv. 不可避免地（完形高频逻辑副词）",
+      "exampleEn": "Occasional mistakes are an inevitable part of mastering a language.",
+      "exampleZh": "偶尔犯错是掌握一门语言过程中不可避免的一部分。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "priority",
+      "phonetic": "/praɪˈɒrəti/",
+      "briefDefinition": "n. 优先事项；优先权",
+      "examNote": "搭配：give top priority to... 优先考虑；take priority over",
+      "exampleEn": "Passenger safety must always take priority over tight schedules.",
+      "exampleZh": "乘客安全必须始终优先于紧凑的时刻表。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "reluctant",
+      "phonetic": "/rɪˈlʌktənt/",
+      "briefDefinition": "adj. 不情愿的，勉强的",
+      "examNote": "搭配：be reluctant to do sth.；反义词 willing / eager",
+      "exampleEn": "Many elderly residents were initially reluctant to adopt mobile payments.",
+      "exampleZh": "许多老年居民起初不太情愿使用移动支付。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "accumulate",
+      "phonetic": "/əˈkjuːmjəleɪt/",
+      "briefDefinition": "v. 积累，积聚",
+      "examNote": "名词：accumulation；搭配 accumulate experience / wealth",
+      "exampleEn": "Dust quickly accumulates on bookshelves if a room stays closed.",
+      "exampleZh": "如果房间一直紧闭，书架上很快就会积满灰尘。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "adapt",
+      "phonetic": "/əˈdæpt/",
+      "briefDefinition": "v. 适应；改编",
+      "examNote": "易混辨析：adapt to（适应，介词 to）vs adopt（采纳；收养）",
+      "exampleEn": "Migratory birds rapidly adapt to seasonal shifts in temperature.",
+      "exampleZh": "候鸟能迅速适应季节性的气温变化。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "advocate",
+      "phonetic": "/ˈædvəkeɪt/",
+      "briefDefinition": "v. 提倡，拥护；n. 倡导者",
+      "examNote": "搭配：advocate doing sth.（后接动名词作宾语）",
+      "exampleEn": "Nutritionists advocate consuming fresh seasonal vegetables daily.",
+      "exampleZh": "营养学家提倡每天摄入新鲜应季蔬菜。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "appreciate",
+      "phonetic": "/əˈpriːʃieɪt/",
+      "briefDefinition": "v. 欣赏；感激；理解",
+      "examNote": "句式：I would appreciate it if you could...（不能直接跟宾从，需加形式宾语 it）",
+      "exampleEn": "I would appreciate it if you could reply at your earliest convenience.",
+      "exampleZh": "如能尽早回复，我将不胜感激。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "available",
+      "phonetic": "/əˈveɪləbl/",
+      "briefDefinition": "adj. 可获得的；有空的",
+      "examNote": "常作后置定语：tickets available online",
+      "exampleEn": "Free digital archives are now available to students nationwide.",
+      "exampleZh": "免费数字档案库如今面向全国学生开放。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "circumstance",
+      "phonetic": "/ˈsɜːkəmstəns/",
+      "briefDefinition": "n. 环境，条件，境况",
+      "examNote": "倒装高频：Under no circumstances should we give up.",
+      "exampleEn": "Under no circumstances should safety procedures be ignored.",
+      "exampleZh": "在任何情况下都不应忽视安全规程。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "commitment",
+      "phonetic": "/kəˈmɪtmənt/",
+      "briefDefinition": "n. 承诺；投入，奉献",
+      "examNote": "搭配：make a commitment to doing / sth.",
+      "exampleEn": "Mastering an instrument requires years of steady commitment.",
+      "exampleZh": "精通一门乐器需要数年的持续投入。"
+    },
+    {
+      "bookId": "gk_core",
+      "lemma": "convince",
+      "phonetic": "/kənˈvɪns/",
+      "briefDefinition": "v. 使确信；说服",
+      "examNote": "搭配：convince sb. of sth. / be convinced that...",
+      "exampleEn": "Clear experimental data convinced the committee to fund the project.",
+      "exampleZh": "清晰的实验数据说服委员会资助该项目。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "sufficient",
+      "phonetic": "/səˈfɪʃnt/",
+      "briefDefinition": "adj. 充足的，足够的",
+      "examNote": "写作升级：替换 enough；反义词 insufficient",
+      "exampleEn": "Make sure you allocate sufficient time to proofread your draft.",
+      "exampleZh": "务必留出充足的时间来校对初稿。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "hesitate",
+      "phonetic": "/ˈhezɪteɪt/",
+      "briefDefinition": "v. 犹豫，踌躇",
+      "examNote": "书信万能句尾：Please do not hesitate to contact me.",
+      "exampleEn": "She did not hesitate to assist the lost tourist at the station.",
+      "exampleZh": "她在车站毫不犹豫地帮助了迷路的游客。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "indispensable",
+      "phonetic": "/ˌɪndɪˈspensəbl/",
+      "briefDefinition": "adj. 不可或缺的，必需的",
+      "examNote": "写作升级：替换 very important / necessary；be indispensable to",
+      "exampleEn": "Mutual trust is indispensable to any lasting friendship.",
+      "exampleZh": "相互信任对于任何长久的友谊都是不可或缺的。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "exhausted",
+      "phonetic": "/ɪɡˈzɔːstɪd/",
+      "briefDefinition": "adj. 筋疲力尽的",
+      "examNote": "读后续写形容词作状语：Exhausted but relieved, they reached camp.",
+      "exampleEn": "Exhausted yet thrilled, the hikers finally reached the summit.",
+      "exampleZh": "徒步者们筋疲力尽却又无比兴奋，终于登上了顶峰。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "tremendous",
+      "phonetic": "/trəˈmendəs/",
+      "briefDefinition": "adj. 巨大的；极好的",
+      "examNote": "写作升级：替换 big / great（tremendous effort / progress）",
+      "exampleEn": "The volunteer programme made a tremendous difference to local schools.",
+      "exampleZh": "该志愿者项目给当地学校带来了巨大改变。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "beneficial",
+      "phonetic": "/ˌbenɪˈfɪʃl/",
+      "briefDefinition": "adj. 有益的，有利的",
+      "examNote": "写作升级：be of great benefit to = be highly beneficial to",
+      "exampleEn": "Regular outdoor exercise is beneficial to both physical and mental health.",
+      "exampleZh": "规律户外运动对身心健康都有益处。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "endeavour",
+      "phonetic": "/ɪnˈdevə(r)/",
+      "briefDefinition": "v./n. 努力，尽力",
+      "examNote": "写作升级：替换 try hard（endeavour to do / make every endeavour）",
+      "exampleEn": "We should make every endeavour to preserve traditional handicrafts.",
+      "exampleZh": "我们应尽一切努力保护传统手工艺。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "witness",
+      "phonetic": "/ˈwɪtnəs/",
+      "briefDefinition": "v. 见证，目睹；n. 目击者",
+      "examNote": "无灵主语句：The past decade has witnessed dramatic urban renewal.",
+      "exampleEn": "The past five years have witnessed rapid growth in clean energy.",
+      "exampleZh": "过去五年见证了清洁能源的快速发展。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "cultivate",
+      "phonetic": "/ˈkʌltɪveɪt/",
+      "briefDefinition": "v. 培养（习惯/品质）；耕作",
+      "examNote": "写作升级：替换 develop（cultivate critical thinking）",
+      "exampleEn": "Reading classic literature helps cultivate empathy and patience.",
+      "exampleZh": "阅读经典文学有助于培养共情力与耐心。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "overwhelmed",
+      "phonetic": "/ˌəʊvəˈwelmd/",
+      "briefDefinition": "adj. 不知所措的；深受感动的",
+      "examNote": "读后续写心理描写：be overwhelmed with gratitude / relief",
+      "exampleEn": "She stood on the stage, overwhelmed with gratitude for her mentor.",
+      "exampleZh": "她站在舞台上，对导师充满难以言表的感激。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "prosperous",
+      "phonetic": "/ˈprɒspərəs/",
+      "briefDefinition": "adj. 繁荣的，兴旺的",
+      "examNote": "名词：prosperity 繁荣",
+      "exampleEn": "Maritime trade turned the small harbour into a prosperous city.",
+      "exampleZh": "海上贸易将这座小渔港变成了繁荣的都市。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "spontaneous",
+      "phonetic": "/spɒnˈteɪniəs/",
+      "briefDefinition": "adj. 自发的，不由自主的",
+      "examNote": "搭配：spontaneous applause 自发响起的掌声",
+      "exampleEn": "The audience burst into spontaneous applause at the end of the speech.",
+      "exampleZh": "演讲结束时，听众席爆发出自发的掌声。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "allocate",
+      "phonetic": "/ˈæləkeɪt/",
+      "briefDefinition": "v. 分配，划拨（资金/时间/资源）",
+      "examNote": "搭配：allocate funds / resources to...",
+      "exampleEn": "The university decided to allocate more funds to laboratory safety.",
+      "exampleZh": "学校决定划拨更多经费用于实验室安全。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "anticipate",
+      "phonetic": "/ænˈtɪsɪpeɪt/",
+      "briefDefinition": "v. 预期，预料；期盼",
+      "examNote": "后接动名词：anticipate doing sth.；名词 anticipation",
+      "exampleEn": "Organizers did not anticipate such a huge turnout on a rainy morning.",
+      "exampleZh": "主办方没料到雨天早晨会有如此多的人到场。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "capacity",
+      "phonetic": "/kəˈpæsəti/",
+      "briefDefinition": "n. 容量；能力；身份",
+      "examNote": "搭配：at full capacity 满负荷运转；capacity to do",
+      "exampleEn": "The stadium was filled to capacity two hours before kickoff.",
+      "exampleZh": "开赛前两小时体育场便已座无虚席。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "collapse",
+      "phonetic": "/kəˈlæps/",
+      "briefDefinition": "v./n. 倒塌；崩溃；暴跌",
+      "examNote": "不及物动词，无被动语态",
+      "exampleEn": "Share prices collapsed after the company disclosed accounting errors.",
+      "exampleZh": "该公司披露财务差错后股价暴跌。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "comprehensive",
+      "phonetic": "/ˌkɒmprɪˈhensɪv/",
+      "briefDefinition": "adj. 全面的，综合的",
+      "examNote": "易混辨析：comprehensive（全面的）vs comprehensible（可理解的）",
+      "exampleEn": "The report offers a comprehensive review of urban transit reforms.",
+      "exampleZh": "该报告对城市公交改革做了全面回顾。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "confront",
+      "phonetic": "/kənˈfrʌnt/",
+      "briefDefinition": "v. 面临，遭遇；正视",
+      "examNote": "搭配：be confronted with... 面临……挑战",
+      "exampleEn": "Graduates today are confronted with a rapidly shifting job market.",
+      "exampleZh": "当今毕业生面临着瞬息万变的就业市场。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "convert",
+      "phonetic": "/kənˈvɜːt/",
+      "briefDefinition": "v. 转化，改造；改变信仰",
+      "examNote": "搭配：convert A into B 把 A 改造为 B",
+      "exampleEn": "Planners converted vacant street corners into compact pocket parks.",
+      "exampleZh": "规划人员将闲置街角改造成了紧凑的口袋公园。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "decline",
+      "phonetic": "/dɪˈklaɪn/",
+      "briefDefinition": "v. 下降；婉言谢绝；n. 衰退",
+      "examNote": "熟词活用：decline an invitation 婉拒邀请；on the decline 在走下坡路",
+      "exampleEn": "Print newspaper circulation has been on the decline for two decades.",
+      "exampleZh": "纸质报纸发行量二十年来一直呈下降趋势。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "eliminate",
+      "phonetic": "/ɪˈlɪmɪneɪt/",
+      "briefDefinition": "v. 消除，排除；淘汰",
+      "examNote": "同义替换：remove / get rid of / eradicate",
+      "exampleEn": "Automated checks cannot completely eliminate human oversight errors.",
+      "exampleZh": "自动化核查无法彻底消除人为疏忽误差。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "emerge",
+      "phonetic": "/ɪˈmɜːdʒ/",
+      "briefDefinition": "v. 浮现，出现；显露",
+      "examNote": "不及物动词（无被动）；派生名词 emergence（出现）vs emergency（紧急情况）",
+      "exampleEn": "New battery materials have emerged from university research labs.",
+      "exampleZh": "新型电池材料已从高校研究实验室中涌现。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "enhance",
+      "phonetic": "/ɪnˈhɑːns/",
+      "briefDefinition": "v. 增强，提高，改善",
+      "examNote": "搭配：enhance efficiency / reputation / quality",
+      "exampleEn": "Shaded walkways significantly enhance pedestrian comfort in summer.",
+      "exampleZh": "林荫步道显著提升了夏季行人的舒适度。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "exceed",
+      "phonetic": "/ɪkˈsiːd/",
+      "briefDefinition": "v. 超过，超出（限度或预期）",
+      "examNote": "反义词：fall short of 未达到",
+      "exampleEn": "Global solar installations exceeded official forecasts last year.",
+      "exampleZh": "去年全球太阳能装机量超出了官方预测。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "impose",
+      "phonetic": "/ɪmˈpəʊz/",
+      "briefDefinition": "v. 推行，强制实行（税款/限制）；把……强加于",
+      "examNote": "高频搭配：impose a tax / ban / restriction on...",
+      "exampleEn": "Several cities have imposed strict speed limits on electric scooters.",
+      "exampleZh": "多座城市已对电动滑板车实施严格的限速规定。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "maintain",
+      "phonetic": "/meɪnˈteɪn/",
+      "briefDefinition": "v. 维持；维修；坚持认为",
+      "examNote": "阅读态度词：maintain that...（坚称，主张）",
+      "exampleEn": "Critics maintain that test scores alone reflect only narrow skills.",
+      "exampleZh": "批评者坚持认为单凭考试分数只能反映狭隘的技能。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "undermine",
+      "phonetic": "/ˌʌndəˈmaɪn/",
+      "briefDefinition": "v. 逐渐削弱，暗中损害，动摇",
+      "examNote": "六级阅读选项头号高频词：替换 weaken / erode / impair",
+      "exampleEn": "Rapid skimming across feeds quietly undermines deep reading circuits.",
+      "exampleZh": "在信息流中快速跳跃浏览正悄然削弱深度阅读神经回路。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "vulnerable",
+      "phonetic": "/ˈvʌlnərəbl/",
+      "briefDefinition": "adj. 脆弱的，易受冲击或伤害的",
+      "examNote": "搭配：be vulnerable to...；名词 vulnerability",
+      "exampleEn": "Low-lying coastal towns remain vulnerable to seasonal storm surges.",
+      "exampleZh": "低洼沿海城镇依然易受季节性风暴潮冲击。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "intrinsic",
+      "phonetic": "/ɪnˈtrɪnzɪk/",
+      "briefDefinition": "adj. 固有的，内在的，本质的",
+      "examNote": "反义词：extrinsic 外在的；intrinsic value 内在价值",
+      "exampleEn": "Deep reading is not an intrinsic instinct, but a practised skill.",
+      "exampleZh": "深度阅读并非先天本能，而是一项后天习得的技能。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "compensate",
+      "phonetic": "/ˈkɒmpenseɪt/",
+      "briefDefinition": "v. 弥补，抵消；赔偿",
+      "examNote": "搭配：compensate for... 弥补……的不足",
+      "exampleEn": "Higher wages alone rarely compensate for a toxic workplace culture.",
+      "exampleZh": "单靠高薪很少能弥补糟糕的职场文化。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "ambiguous",
+      "phonetic": "/æmˈbɪɡjuəs/",
+      "briefDefinition": "adj. 模棱两可的，含糊不清的",
+      "examNote": "名词：ambiguity 模糊性；反义词 explicit / unambiguous",
+      "exampleEn": "The committee issued an ambiguous statement that satisfied neither side.",
+      "exampleZh": "委员会发表了一份令双方都不满意的含糊声明。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "deteriorate",
+      "phonetic": "/dɪˈtɪəriəreɪt/",
+      "briefDefinition": "v. 恶化，退化，变糟",
+      "examNote": "不及物动词；同义替换 worsen / degrade",
+      "exampleEn": "Without regular practice, analytical reading stamina begins to deteriorate.",
+      "exampleZh": "缺乏规律练习，分析性阅读耐力便会开始退化。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "foster",
+      "phonetic": "/ˈfɒstə(r)/",
+      "briefDefinition": "v. 促进，培育，助长；领养",
+      "examNote": "六级写作与阅读高频词：foster innovation / social ties",
+      "exampleEn": "Community gardens foster intergenerational social ties in dense cities.",
+      "exampleZh": "社区花园在高密度城市中促进了跨代际社交纽带。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "prohibitively",
+      "phonetic": "/prəˈhɪbətɪvli/",
+      "briefDefinition": "adv. （价格/成本）高得令人望而却步地",
+      "examNote": "经典搭配：prohibitively expensive 贵得离谱（源自 prohibit 禁止）",
+      "exampleEn": "Acquiring downtown land for large parks is often prohibitively expensive.",
+      "exampleZh": "在市中心征地建设大型公园往往贵得令人望而却步。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "permeable",
+      "phonetic": "/ˈpɜːmiəbl/",
+      "briefDefinition": "adj. 可渗透的，透水的",
+      "examNote": "反义词：impermeable 不透水的",
+      "exampleEn": "Permeable pavements absorb heavy summer stormwater runoff.",
+      "exampleZh": "透水铺装能有效吸收夏季暴雨径流。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "stamina",
+      "phonetic": "/ˈstæmɪnə/",
+      "briefDefinition": "n. 耐力，持久力，毅力",
+      "examNote": "搭配：reading / physical / mental stamina",
+      "exampleEn": "Thirty uninterrupted minutes a day can restore long-form reading stamina.",
+      "exampleZh": "每天三十分钟无干扰阅读即可恢复长文阅读耐力。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "nuanced",
+      "phonetic": "/ˈnjuːɑːnst/",
+      "briefDefinition": "adj. 细致入微的，有微妙差别的",
+      "examNote": "搭配：a nuanced argument / understanding 细致全面的论述",
+      "exampleEn": "Short posts rarely leave room for nuanced policy discussions.",
+      "exampleZh": "简短帖子很少给细致入微的政策讨论留出空间。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "skeptical",
+      "phonetic": "/ˈskeptɪkl/",
+      "briefDefinition": "adj. 持怀疑态度的",
+      "examNote": "态度题必背词：be skeptical of/about；名词 skepticism",
+      "exampleEn": "Many economists remain skeptical about short-term price controls.",
+      "exampleZh": "许多经济学家对短期价格管制仍持怀疑态度。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "hamper",
+      "phonetic": "/ˈhæmpə(r)/",
+      "briefDefinition": "v. 阻碍，妨碍，牵制",
+      "examNote": "同义替换：hinder / impede / obstruct",
+      "exampleEn": "Supply bottlenecks continued to hamper electric vehicle production.",
+      "exampleZh": "供应链瓶颈持续制约着电动汽车的产能。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "incentive",
+      "phonetic": "/ɪnˈsentɪv/",
+      "briefDefinition": "n. 激励，刺激，诱因",
+      "examNote": "搭配：financial / tax incentives 财政/税收激励",
+      "exampleEn": "Tax incentives encouraged factories to upgrade wastewater filters.",
+      "exampleZh": "税收激励政策促使工厂升级废水过滤设备。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "scrutiny",
+      "phonetic": "/ˈskruːtəni/",
+      "briefDefinition": "n. 仔细审查，严格监督",
+      "examNote": "考研真题高频：survive / come under close scrutiny",
+      "exampleEn": "Algorithmic predictions must survive rigorous empirical scrutiny.",
+      "exampleZh": "算法预测必须经受严格的实证检验。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "paradigm",
+      "phonetic": "/ˈpærədaɪm/",
+      "briefDefinition": "n. 范式，典范，研究模式",
+      "examNote": "搭配：an emerging paradigm / a paradigm shift",
+      "exampleEn": "AI-assisted screening represents an emerging paradigm of discovery.",
+      "exampleZh": "人工智能辅助筛选代表着一种新兴的科学发现范式。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "empirical",
+      "phonetic": "/ɪmˈpɪrɪkl/",
+      "briefDefinition": "adj. 实证的，经验主义的",
+      "examNote": "反义词：theoretical / speculative；empirical evidence",
+      "exampleEn": "Hypotheses carry little weight until backed by empirical data.",
+      "exampleZh": "假说在获得实证数据支撑前几乎没有分量。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "plausible",
+      "phonetic": "/ˈplɔːzəbl/",
+      "briefDefinition": "adj. 貌似有理的，看似可信的",
+      "examNote": "反义词：implausible 难以置信的",
+      "exampleEn": "Machine-learning models generate plausible hypotheses rapidly.",
+      "exampleZh": "机器学习模型能迅速生成看似合理的假说。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "autonomous",
+      "phonetic": "/ɔːˈtɒnəməs/",
+      "briefDefinition": "adj. 自主的；自治的",
+      "examNote": "名词：autonomy 自主权，自治",
+      "exampleEn": "Autonomous laboratories pair robotic synthesis with closed-loop feedback.",
+      "exampleZh": "自主实验室将机器人合成与闭环反馈相结合。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "amplify",
+      "phonetic": "/ˈæmplɪfaɪ/",
+      "briefDefinition": "v. 放大，加剧；详述",
+      "examNote": "同义替换：magnify / intensify",
+      "exampleEn": "Opaque pipelines risk amplifying survivorship bias in published papers.",
+      "exampleZh": "不透明的流程可能放大已发表论文中的幸存者偏差。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "consensus",
+      "phonetic": "/kənˈsensəs/",
+      "briefDefinition": "n. 共识，一致意见",
+      "examNote": "搭配：reach a consensus on... 达成共识",
+      "exampleEn": "There is growing scientific consensus on curbing methane emissions.",
+      "exampleZh": "科学界在遏制甲烷排放问题上正形成越来越多的共识。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "paradox",
+      "phonetic": "/ˈpærədɒks/",
+      "briefDefinition": "n. 悖论，自相矛盾的现象",
+      "examNote": "形容词：paradoxical 看似矛盾实则合理的",
+      "exampleEn": "It is a modern paradox that abundant choices often breed anxiety.",
+      "exampleZh": "选择越丰富反而越容易滋生焦虑，这是现代社会的一大悖论。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "legitimate",
+      "phonetic": "/lɪˈdʒɪtɪmət/",
+      "briefDefinition": "adj. 正当合理的；合法的",
+      "examNote": "考研常考“合情合理的”（legitimate concern 合理的担忧）",
+      "exampleEn": "Privacy advocates raised legitimate concerns over biometric tracking.",
+      "exampleZh": "隐私倡导者对生物识别追踪提出了合情合理的担忧。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "unprecedented",
+      "phonetic": "/ʌnˈpresɪdentɪd/",
+      "briefDefinition": "adj. 前所未有的，空前的",
+      "examNote": "词根：un（无）+ precedent（先例）+ ed",
+      "exampleEn": "Digital archives grant historians unprecedented access to manuscripts.",
+      "exampleZh": "数字档案馆赋予历史学家接触手稿的空前便利。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "indifference",
+      "phonetic": "/ɪnˈdɪfrəns/",
+      "briefDefinition": "n. 漠不关心，冷漠",
+      "examNote": "考研作者态度题永久陪跑干扰项（indifferent / unconcerned 多不选）",
+      "exampleEn": "Public indifference can doom even the best environmental reform.",
+      "exampleZh": "公众的冷漠甚至会让最优秀的环保改革夭折。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "reconcile",
+      "phonetic": "/ˈrekənsaɪl/",
+      "briefDefinition": "v. 调和，使一致；和解",
+      "examNote": "搭配：reconcile A with B 使 A 与 B 相协调",
+      "exampleEn": "Planners struggled to reconcile heritage conservation with commercial growth.",
+      "exampleZh": "规划者努力在遗产保护与商业增长之间寻求协调。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "status quo",
+      "phonetic": "/ˌsteɪtəs ˈkwəʊ/",
+      "briefDefinition": "n. 现状",
+      "examNote": "搭配：maintain / challenge / disrupt the status quo",
+      "exampleEn": "Established monopolies naturally prefer to preserve the status quo.",
+      "exampleZh": "既得垄断巨头自然倾向于维持现状。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "pragmatic",
+      "phonetic": "/præɡˈmætɪk/",
+      "briefDefinition": "adj. 务实的，讲求实效的",
+      "examNote": "态度题高频正面词：a pragmatic approach 务实的做法",
+      "exampleEn": "City officials adopted a pragmatic approach to phasing out coal boilers.",
+      "exampleZh": "市政官员采取了务实的步骤逐步淘汰燃煤锅炉。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "modest",
+      "phonetic": "/ˈmɒdɪst/",
+      "briefDefinition": "adj. 【僻】数额不大的，小幅的，有限的（熟：谦虚的）",
+      "examNote": "真题铁律：修饰增长/收益/改进时 100% 译为“小幅的、有限的”！",
+      "exampleEn": "Staple grains yield only modest financial returns per square metre.",
+      "exampleZh": "主粮作物每平方米仅能带来有限的经济回报。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "harbour",
+      "phonetic": "/ˈhɑːbə(r)/",
+      "briefDefinition": "v. 【僻】心怀（疑虑/怨恨/幻想）；窝藏（熟：n. 海港）",
+      "examNote": "真题搭配：harbour doubts / illusions / resentment",
+      "exampleEn": "Several scholars still harbour deep doubts about the model's validity.",
+      "exampleZh": "多位学者仍对该模型的有效性心存深深疑虑。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "address",
+      "phonetic": "/əˈdres/",
+      "briefDefinition": "v. 【僻】解决，处理，应对；向……发表演说（熟：n. 地址）",
+      "examNote": "真题搭配：address climate change / address the bottleneck",
+      "exampleEn": "New policies were drafted to address the acute shortage of nurses.",
+      "exampleZh": "新政策的起草旨在应对护士严重短缺的问题。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "weather",
+      "phonetic": "/ˈweðə(r)/",
+      "briefDefinition": "v. 【僻】经受住，平安度过（危机/风暴）（熟：n. 天气）",
+      "examNote": "真题搭配：weather the financial storm / recession 度过衰退",
+      "exampleEn": "Diversified small firms weathered the recession better than expected.",
+      "exampleZh": "多元化经营的小企业比预期更平稳地度过了经济衰退。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "champion",
+      "phonetic": "/ˈtʃæmpiən/",
+      "briefDefinition": "v. 【僻】捍卫，大力支持，声援（熟：n. 冠军）",
+      "examNote": "真题用法：作及物动词 = advocate / defend strongly",
+      "exampleEn": "She spent her career championing equal access to legal aid.",
+      "exampleZh": "她整个职业生涯都在大力捍卫平等获得法律援助的权利。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "novel",
+      "phonetic": "/ˈnɒvl/",
+      "briefDefinition": "adj. 【僻】新颖的，新奇的（熟：n. 长篇小说）",
+      "examNote": "派生名词：novelty 新奇性（a novel solution 新颖的解法）",
+      "exampleEn": "The engineers proposed a novel cooling architecture for data centres.",
+      "exampleZh": "工程师们为数据中心提出了一种新颖的散热架构。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "arrest",
+      "phonetic": "/əˈrest/",
+      "briefDefinition": "v. 【僻】遏制，阻止；吸引（注意力）（熟：逮捕）",
+      "examNote": "真题搭配：arrest the decline 遏制下滑；arrest sb.'s attention",
+      "exampleEn": "Reforestation helped arrest soil erosion along the upper valley.",
+      "exampleZh": "植树造林帮助遏制了河谷上游的水土流失。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "discipline",
+      "phonetic": "/ˈdɪsəplɪn/",
+      "briefDefinition": "n. 【僻】学科，学术领域（熟：纪律；自律）",
+      "examNote": "真题用法：across scientific disciplines 跨科学学科",
+      "exampleEn": "Cognitive science draws insights from multiple academic disciplines.",
+      "exampleZh": "认知科学汲取了多个学术学科的研究洞见。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "subscribe",
+      "phonetic": "/səbˈskraɪb/",
+      "briefDefinition": "v. 【僻】赞同，同意（subscribe to a view）（熟：订阅）",
+      "examNote": "真题短语：subscribe to the theory / notion 赞同该观点",
+      "exampleEn": "Few modern linguists subscribe to such an extreme hypothesis.",
+      "exampleZh": "几乎没有现代语言学家赞同如此极端的假说。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "observe",
+      "phonetic": "/əbˈzɜːv/",
+      "briefDefinition": "v. 【僻】遵守（法律/习俗）；评论说（熟：观察）",
+      "examNote": "真题三重义：观察 / 评论说（observe that...）/ 遵守规则（observe the law）",
+      "exampleEn": "All international vessels must observe strict marine safety rules.",
+      "exampleZh": "所有国际船只都必须遵守严格的海上安全规范。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "compromise",
+      "phonetic": "/ˈkɒmprəmaɪz/",
+      "briefDefinition": "v. 【僻】危及，损害（安全/原则/质量）（熟：妥协，折中）",
+      "examNote": "真题高频动词义：compromise safety / integrity 损害安全性/完整性",
+      "exampleEn": "Cutting maintenance budgets will inevitably compromise rail safety.",
+      "exampleZh": "削减维护预算必将危及铁路运行安全。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "informed",
+      "phonetic": "/ɪnˈfɔːmd/",
+      "briefDefinition": "adj. 【僻】明智的，有根据的；见多识广的（熟：被告知的）",
+      "examNote": "真题搭配：make an informed decision 做出明智有据的决策",
+      "exampleEn": "Transparent nutrition labels help consumers make informed choices.",
+      "exampleZh": "透明的营养标签帮助消费者做出明智的选择。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "fine",
+      "phonetic": "/faɪn/",
+      "briefDefinition": "adj. 【僻】细微的，微妙的；精细的（熟：好的；n. 罚款）",
+      "examNote": "真题搭配：a fine line / distinction 微妙的界限/差别",
+      "exampleEn": "There is often a fine line between confidence and overconfidence.",
+      "exampleZh": "自信与盲目自大之间往往只有一线之隔。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "project",
+      "phonetic": "/prəˈdʒekt/",
+      "briefDefinition": "v. 【僻】预测，预计；投射（熟：/ˈprɒdʒekt/ n. 项目）",
+      "examNote": "注意重音后移：is projected to rise 预计将上升",
+      "exampleEn": "Global urban population is projected to reach 68% by 2050.",
+      "exampleZh": "预计到 2050 年全球城镇人口比例将达到 68%。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "abandoned",
+      "phonetic": "/əˈbændənd/",
+      "briefDefinition": "adj. 废弃的，闲置的",
+      "examNote": "剑雅替换链：abandoned ↔ derelict / disused / vacant / deserted",
+      "exampleEn": "On top of an abandoned exhibition hall sits a thriving rooftop farm.",
+      "exampleZh": "在一座废弃展览馆顶层坐落着生机勃勃的屋顶农场。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "conventional",
+      "phonetic": "/kənˈvenʃənl/",
+      "briefDefinition": "adj. 传统的，常规的",
+      "examNote": "剑雅替换链：conventional ↔ traditional / orthodox / standard",
+      "exampleEn": "Aeroponics uses far less water than conventional field farming.",
+      "exampleZh": "气雾栽培的耗水量远低于传统大田农业。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "isolate",
+      "phonetic": "/ˈaɪsəleɪt/",
+      "briefDefinition": "v. 分离，提纯；使孤立",
+      "examNote": "剑雅替换链：isolate ↔ extract / separate / purify",
+      "exampleEn": "Curie managed to isolate pure radium chloride from tonnes of residue.",
+      "exampleZh": "居里夫人成功从数吨矿渣中分离出纯净的氯化镭。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "mitigate",
+      "phonetic": "/ˈmɪtɪɡeɪt/",
+      "briefDefinition": "v. 缓解，减轻",
+      "examNote": "剑雅替换链：mitigate ↔ alleviate / ease / reduce / cushion",
+      "exampleEn": "Green roofs help mitigate urban flooding during summer downpours.",
+      "exampleZh": "绿色屋顶有助于缓解夏季暴雨期间的城市内涝。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "viable",
+      "phonetic": "/ˈvaɪəbl/",
+      "briefDefinition": "adj. 切实可行的；能存活的",
+      "examNote": "剑雅替换链：viable ↔ feasible / workable / practical",
+      "exampleEn": "Offshore wind has become an economically viable power source.",
+      "exampleZh": "海上风电已成为一种经济上切实可行的能源。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "resemble",
+      "phonetic": "/rɪˈzembl/",
+      "briefDefinition": "v. 像，与……相似",
+      "examNote": "剑雅替换链：resemble ↔ look like / bear a resemblance to（无被动！）",
+      "exampleEn": "Early flying machines closely resembled giant wooden gliders.",
+      "exampleZh": "早期飞行器外形酷似巨大的木制滑翔机。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "scarce",
+      "phonetic": "/skeəs/",
+      "briefDefinition": "adj. 稀缺的，不足的",
+      "examNote": "剑雅替换链：scarce ↔ in short supply / limited / rare；名词 scarcity",
+      "exampleEn": "Freshwater resources are becoming increasingly scarce in arid basins.",
+      "exampleZh": "干旱盆地的淡水资源正变得日益稀缺。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "hazardous",
+      "phonetic": "/ˈhæzədəs/",
+      "briefDefinition": "adj. 危险的，有害的",
+      "examNote": "剑雅替换链：hazardous ↔ perilous / toxic / dangerous to health",
+      "exampleEn": "Robots now handle hazardous radioactive waste inside sealed chambers.",
+      "exampleZh": "如今由机器人在密封舱内处理危险的放射性废料。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "obsolete",
+      "phonetic": "/ˈɒbsəliːt/",
+      "briefDefinition": "adj. 过时的，被淘汰的",
+      "examNote": "剑雅替换链：obsolete ↔ outdated / outmoded / no longer in use",
+      "exampleEn": "Digital streaming rapidly rendered magnetic video tapes obsolete.",
+      "exampleZh": "数字流媒体迅速使磁带录像带被淘汰。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "fluctuate",
+      "phonetic": "/ˈflʌktʃueɪt/",
+      "briefDefinition": "v. 波动，起伏不定",
+      "examNote": "剑雅替换链：fluctuate ↔ vary / oscillate / rise and fall erratically",
+      "exampleEn": "Wholesale electricity prices fluctuate sharply with wind output.",
+      "exampleZh": "批发电力价格随风电出力大幅波动。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "indispensable",
+      "phonetic": "/ˌɪndɪˈspensəbl/",
+      "briefDefinition": "adj. 必不可少的，不可或缺的",
+      "examNote": "剑雅替换链：indispensable ↔ vital / crucial / integral",
+      "exampleEn": "Pollinating insects play an indispensable role in orchard yields.",
+      "exampleZh": "传粉昆虫在果园产量中扮演着不可或缺的角色。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "gruelling",
+      "phonetic": "/ˈɡruːəlɪŋ/",
+      "briefDefinition": "adj. 极其艰苦的，累垮人的",
+      "examNote": "剑雅替换链：gruelling ↔ arduous / exhausting / demanding",
+      "exampleEn": "After four years of gruelling refinement, pure radium was obtained.",
+      "exampleZh": "经过四年极其艰苦的提纯，终于获得了纯镭。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "counterpart",
+      "phonetic": "/ˈkaʊntəpɑːt/",
+      "briefDefinition": "n. 对应的人或物",
+      "examNote": "剑雅阅读比较考点词：urban dwellers and their rural counterparts",
+      "exampleEn": "Wild salmon grow more slowly than their farm-raised counterparts.",
+      "exampleZh": "野生三文鱼的生长速度比人工养殖的同类更慢。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "sporadic",
+      "phonetic": "/spəˈrædɪk/",
+      "briefDefinition": "adj. 零星的，断断续续的",
+      "examNote": "剑雅替换链：sporadic ↔ occasional / intermittent / scattered",
+      "exampleEn": "Only sporadic historical records survived the seventeenth-century fire.",
+      "exampleZh": "仅有零星的历史记录在十七世纪的大火中幸存下来。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "aeroponic",
+      "phonetic": "/ˌeərəˈpɒnɪk/",
+      "briefDefinition": "adj. 气雾栽培的",
+      "examNote": "农业生态场景：区别于 hydroponic（水培的）与 geoponic（土耕的）",
+      "exampleEn": "Aeroponic vertical tubes nourish plant roots with nutrient mist.",
+      "exampleZh": "气雾垂直管柱利用营养水雾滋养植物根系。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "ubiquitous",
+      "phonetic": "/juːˈbɪkwɪtəs/",
+      "briefDefinition": "adj. 无处不在的，普遍存在的",
+      "examNote": "生态与科技场景：ubiquitous ↔ omnipresent / pervasive",
+      "exampleEn": "Microplastics have become ubiquitous across deep-sea sediments.",
+      "exampleZh": "微塑料在深海沉积物中已变得无处不在。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "perishable",
+      "phonetic": "/ˈperɪʃəbl/",
+      "briefDefinition": "adj. 易腐烂变质的",
+      "examNote": "农业贸易场景：perishable commodities 易腐商品",
+      "exampleEn": "Refrigerated rail cars revolutionized trade in perishable produce.",
+      "exampleZh": "冷藏铁路车厢彻底改变了易腐农产品的贸易格局。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "proliferate",
+      "phonetic": "/prəˈlɪfəreɪt/",
+      "briefDefinition": "v. 激增，迅速繁殖扩散",
+      "examNote": "生物与历史场景：名词 proliferation（激增；扩散）",
+      "exampleEn": "Cyanobacteria proliferated in shallow warm seas billions of years ago.",
+      "exampleZh": "数十亿年前蓝藻在温暖的浅海中大量繁殖。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "resilience",
+      "phonetic": "/rɪˈzɪliəns/",
+      "briefDefinition": "n. 生态韧性；恢复力",
+      "examNote": "城市规划与生态核心词：ecosystem / urban resilience",
+      "exampleEn": "Mangrove forests bolster coastal resilience against typhoons.",
+      "exampleZh": "红树林增强了海岸带抵御台风的生态韧性。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "sediment",
+      "phonetic": "/ˈsedɪmənt/",
+      "briefDefinition": "n. 沉积物，沉淀物",
+      "examNote": "地质考古必考词：sedimentary rock 沉积岩",
+      "exampleEn": "Core samples drilled from lake sediments preserve ancient pollen.",
+      "exampleZh": "从湖泊沉积物钻取的岩芯样本保存着远古花粉。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "photosynthesis",
+      "phonetic": "/ˌfəʊtəʊˈsɪnθəsɪs/",
+      "briefDefinition": "n. 光合作用",
+      "examNote": "植物生物场景核心词：convert sunlight via photosynthesis",
+      "exampleEn": "Canopy leaves capture sunlight to drive photosynthesis.",
+      "exampleZh": "树冠叶片捕获阳光以驱动光合作用。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "anomaly",
+      "phonetic": "/əˈnɒməli/",
+      "briefDefinition": "n. 反常现象，异常值",
+      "examNote": "科学史与天文学高频词：an unexplained anomaly",
+      "exampleEn": "Curie noticed an anomaly in the radiation emitted by pitchblende.",
+      "exampleZh": "居里夫人注意到沥青铀矿辐射强度上的反常现象。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "symbiosis",
+      "phonetic": "/ˌsɪmbaɪˈəʊsɪs/",
+      "briefDefinition": "n. 共生关系",
+      "examNote": "生物场景：symbiotic relationship 互利共生关系",
+      "exampleEn": "Coral polyps live in delicate symbiosis with microscopic algae.",
+      "exampleZh": "珊瑚虫与微藻之间维持着微妙的共生关系。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "urbanization",
+      "phonetic": "/ˌɜːbənaɪˈzeɪʃn/",
+      "briefDefinition": "n. 城市化，城镇化",
+      "examNote": "社会地理场景：rapid urbanization / urban sprawl（城市无序扩张）",
+      "exampleEn": "Rapid urbanization demands smarter stormwater infrastructure.",
+      "exampleZh": "快速城市化要求建设更智慧的雨洪基础设施。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "cognition",
+      "phonetic": "/kɒɡˈnɪʃn/",
+      "briefDefinition": "n. 认知，认识能力",
+      "examNote": "心理学场景：cognitive load 认知负荷",
+      "exampleEn": "Sleep plays a pivotal role in memory and spatial cognition.",
+      "exampleZh": "睡眠在记忆与空间认知中发挥着关键作用。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "arid",
+      "phonetic": "/ˈærɪd/",
+      "briefDefinition": "adj. 干旱的，贫瘠的",
+      "examNote": "地理气候梯度：arid（干旱）— semi-arid（半干旱）— humid（湿润）",
+      "exampleEn": "Drip irrigation enables orchard farming across arid plateaus.",
+      "exampleZh": "滴灌技术使干旱高原上的果园种植成为可能。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "excavate",
+      "phonetic": "/ˈekskəveɪt/",
+      "briefDefinition": "v. 挖掘，发掘（古迹）",
+      "examNote": "考古学核心词：名词 excavation 考古发掘",
+      "exampleEn": "Archaeologists excavated bronze vessels from the sunken merchant ship.",
+      "exampleZh": "考古学家从沉没商船中发掘出了青铜器皿。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "indigenous",
+      "phonetic": "/ɪnˈdɪdʒənəs/",
+      "briefDefinition": "adj. 本土的，土生土长的",
+      "examNote": "生态与人类学高频词：be indigenous to... 原产于……",
+      "exampleEn": "Native shrubs indigenous to the region require minimal watering.",
+      "exampleZh": "原产于该地区的本土灌木几乎不需要人工浇水。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "endeavour",
+      "phonetic": "/ɪnˈdevə(r)/",
+      "briefDefinition": "v./n. 竭力，努力尝试",
+      "examNote": "书面高分替换 try one's best：make every endeavour to do...",
+      "exampleEn": "Every citizen should make every endeavour to conserve freshwater.",
+      "exampleZh": "每位公民都应竭尽全力节约淡水资源。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "rewarding",
+      "phonetic": "/rɪˈwɔːdɪŋ/",
+      "briefDefinition": "adj. 有意义的，值得做的",
+      "examNote": "申请信与活动报道满分词：替换 good / meaningful",
+      "exampleEn": "Volunteering at the community library proved a deeply rewarding experience.",
+      "exampleZh": "在社区图书馆做志愿者被证明是一段极具收获的经历。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "cultivate",
+      "phonetic": "/ˈkʌltɪveɪt/",
+      "briefDefinition": "v. 培养，陶冶；耕作",
+      "examNote": "育人话题高分词：cultivate critical thinking / team spirit",
+      "exampleEn": "Outdoor excursions cultivate resilience and teamwork among teenagers.",
+      "exampleZh": "户外研学在青少年中培养了韧性与团队协作精神。"
+    },
+    {
+      "bookId": "gk_writing",
+      "lemma": "overwhelming",
+      "phonetic": "/ˌəʊvəˈwelmɪŋ/",
+      "briefDefinition": "adj. 压倒性的；难以抗拒的",
+      "examNote": "续写情绪与议论文比例词：an overwhelming majority of...",
+      "exampleEn": "An overwhelming majority of students applauded the flexible schedule.",
+      "exampleZh": "压倒性多数的学生对弹性作息表表示赞赏。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "accommodate",
+      "phonetic": "/əˈkɒmədeɪt/",
+      "briefDefinition": "v. 容纳；为……提供食宿；顺应",
+      "examNote": "四级听力与阅读高频词：accommodate up to 500 commuters",
+      "exampleEn": "The renovated lectura hall can accommodate over four hundred guests.",
+      "exampleZh": "翻新后的报告厅可容纳四百余名宾客。"
+    },
+    {
+      "bookId": "cet4_core",
+      "lemma": "acknowledge",
+      "phonetic": "/əkˈnɒlɪdʒ/",
+      "briefDefinition": "v. 承认；致谢；确认收到",
+      "examNote": "学术客观句型：It is widely acknowledged that...",
+      "exampleEn": "Urban planners widely acknowledge the cooling benefits of street trees.",
+      "exampleZh": "城市规划者普遍认可行道树的降温效益。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "deteriorate",
+      "phonetic": "/dɪˈtɪəriəreɪt/",
+      "briefDefinition": "v. 恶化，退化，变质",
+      "examNote": "六级生态环境高频词：替换 get worse；名词 deterioration",
+      "exampleEn": "Air quality tends to deteriorate rapidly during stagnant winter inversions.",
+      "exampleZh": "在静稳冬季逆温期间，空气质量往往会迅速恶化。"
+    },
+    {
+      "bookId": "cet6_academic",
+      "lemma": "unprecedented",
+      "phonetic": "/ʌnˈpresɪdentɪd/",
+      "briefDefinition": "adj. 前所未有的，空前的",
+      "examNote": "六级翻译与写作万能高分词：at an unprecedented pace",
+      "exampleEn": "Renewable energy capacity is expanding at an unprecedented pace.",
+      "exampleZh": "可再生能源装机容量正以前所未有的速度扩张。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "paradigm",
+      "phonetic": "/ˈpærədaɪm/",
+      "briefDefinition": "n. 范式，思维典范",
+      "examNote": "考研科技哲学科普核心词：a paradigm shift 范式转移",
+      "exampleEn": "Self-healing bio-concrete represents a paradigm shift in civil engineering.",
+      "exampleZh": "自愈生物混凝土代表了土木工程领域的一次范式革新。"
+    },
+    {
+      "bookId": "ky_core",
+      "lemma": "scrutiny",
+      "phonetic": "/ˈskruːtəni/",
+      "briefDefinition": "n. 仔细审查，严格监督",
+      "examNote": "考研法律与商业文本核心搭配：come under close scrutiny",
+      "exampleEn": "Algorithmic hiring tools have come under intense regulatory scrutiny.",
+      "exampleZh": "算法招聘工具已受到监管机构的严格审视。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "novel",
+      "phonetic": "/ˈnɒvl/",
+      "briefDefinition": "adj. 【僻】新颖的，前所未见的（非“小说”）",
+      "examNote": "考研科技阅读必考熟词僻义：a novel catalyst / approach",
+      "exampleEn": "Materials scientists devised a novel method to recycle carbon fibres.",
+      "exampleZh": "材料科学家设计出一种回收碳纤维的新颖方法。"
+    },
+    {
+      "bookId": "ky_polysemy",
+      "lemma": "temper",
+      "phonetic": "/ˈtempə(r)/",
+      "briefDefinition": "v. 【僻】调和，缓和，使适度（非“脾气”）",
+      "examNote": "考研态度题关键动词：temper optimism with caution 以审慎缓和盲目乐观",
+      "exampleEn": "Economists tempered their optimism with warnings about supply bottlenecks.",
+      "exampleZh": "经济学家在表达乐观的同时，也对供应链瓶颈发出了审慎警告。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "prohibitive",
+      "phonetic": "/prəˈhɪbətɪv/",
+      "briefDefinition": "adj. （费用）高得令人望而却步的；禁止的",
+      "examNote": "剑雅经济成本高频替换：prohibitively expensive ↔ unaffordable",
+      "exampleEn": "Prohibitive downtown land costs spurred interest in compact pocket parks.",
+      "exampleZh": "令人望而却步的市中心地价激发了人们对紧凑口袋公园的兴趣。"
+    },
+    {
+      "bookId": "ielts_synonym",
+      "lemma": "intact",
+      "phonetic": "/ɪnˈtækt/",
+      "briefDefinition": "adj. 完好无损的，原封未动的",
+      "examNote": "剑雅考古生物替换链：remain intact ↔ undamaged / well-preserved",
+      "exampleEn": "Two-millennia-old Roman harbour piers still stand structurally intact.",
+      "exampleZh": "两千年前的古罗马港口防波堤至今仍在结构上保持完好无损。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "permeable",
+      "phonetic": "/ˈpɜːmiəbl/",
+      "briefDefinition": "adj. 可渗透的，透水的",
+      "examNote": "地质与海绵城市场景：permeable pavement 透水铺装（反义 impermeable）",
+      "exampleEn": "Permeable pavements allow summer rainwater to recharge aquifers directly.",
+      "exampleZh": "透水铺装让夏季雨水能够直接回补地下含水层。"
+    },
+    {
+      "bookId": "toefl_academic",
+      "lemma": "stratigraphy",
+      "phonetic": "/strəˈtɪɡrəfi/",
+      "briefDefinition": "n. 地层学；岩层分布",
+      "examNote": "地质考古高频术语：stratigraphic layers 地层层序",
+      "exampleEn": "Ice-core stratigraphy preserves an unbroken chronicle of ancient volcanic ash.",
+      "exampleZh": "冰芯地层序列保存着远古火山灰的不间断编年记录。"
+    }
+  ]
+}

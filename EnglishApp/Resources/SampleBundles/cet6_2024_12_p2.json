@@ -1,0 +1,121 @@
+{
+  "id": "cet6_2024_12_p2",
+  "sourceType": "CET-6",
+  "year": 2024,
+  "sessionLabel": "2024年12月卷 · 第二套",
+  "paperTypeTag": "仔细阅读",
+  "collectionTitle": "2024年12月大学英语六级 · Section C",
+  "title": "Algorithmic Dynamic Pricing and Consumer Trust",
+  "subtitle": "限时 10 分钟 · 经济科技评论阅读",
+  "recommendedMinutes": 10,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "c6_24_1",
+      "label": "1",
+      "translation": "过去仅见于航空机票与酒店预订的“动态定价算法”，如今已迅速蔓延至连锁超市电子价签与餐饮高峰时段菜单。",
+      "sentences": [
+        {
+          "id": "c6_24_1_s1",
+          "text": "Dynamic pricing algorithms, once confined to airline seats and hotel bookings, are rapidly spreading to supermarket digital shelf labels and peak-hour restaurant menus.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "c6_24_2",
+      "label": "2",
+      "translation": "经济学家承认实时调价能在短期内平衡供需并减少临期食品浪费，但行为学研究警告，一旦消费者感觉日常必需品在趁火打劫，品牌的长期忠诚度便会遭受难以逆转的反噬。",
+      "sentences": [
+        {
+          "id": "c6_24_2_s1",
+          "text": "While economists note that real-time price adjustments can clear perishable inventory before expiry, behavioural studies warn that surge pricing on daily necessities erodes consumer trust.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "cet6_24_g1",
+      "type": "single_choice",
+      "title": "Questions 1–2 · Careful Reading",
+      "instruction": "Choose the best answer A, B, C, or D.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "What benefit of dynamic pricing in supermarkets is acknowledged by economists?",
+          "options": [
+            {
+              "key": "A",
+              "text": "It guarantees lower prices during evening rush hours."
+            },
+            {
+              "key": "B",
+              "text": "It helps sell off perishable goods before they go bad."
+            },
+            {
+              "key": "C",
+              "text": "It eliminates the cost of installing electronic shelf displays."
+            },
+            {
+              "key": "D",
+              "text": "It simplifies household grocery budgeting for retirees."
+            }
+          ],
+          "acceptedAnswers": [
+            "B"
+          ],
+          "evidenceSentenceIds": [
+            "c6_24_2_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "sell off perishable goods before they go bad",
+              "passagePhrase": "clear perishable inventory before expiry"
+            }
+          ],
+          "explanation": "第 2 段前半句让步分句明确提及实时调价有助于在保质期前出清易腐库存，故选 B。"
+        },
+        {
+          "number": 2,
+          "prompt": "What risk do behavioural researchers highlight regarding surge pricing on essentials?",
+          "options": [
+            {
+              "key": "A",
+              "text": "It may severely damage shoppers' long-term trust in brands."
+            },
+            {
+              "key": "B",
+              "text": "It will force airlines to abandon flexible ticket fares."
+            },
+            {
+              "key": "C",
+              "text": "It violates international accounting standards on retail tax."
+            },
+            {
+              "key": "D",
+              "text": "It causes frequent hardware failures in digital shelf tags."
+            }
+          ],
+          "acceptedAnswers": [
+            "A"
+          ],
+          "evidenceSentenceIds": [
+            "c6_24_2_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "damage shoppers' long-term trust",
+              "passagePhrase": "erodes consumer trust"
+            }
+          ],
+          "explanation": "第 2 段主句指出对日常必需品搞高峰涨价会侵蚀消费者信任（erodes consumer trust），故选 A。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,9 +1,12 @@
 {
-  "id": "05_ielts_marie_curie",
+  "id": "ielts_2024_cam18_t2_p1",
   "sourceType": "IELTS",
-  "collectionTitle": "IELTS Official Sample · Passage 2",
+  "year": 2024,
+  "sessionLabel": "官方样题精选 (2024) · Test 2",
+  "paperTypeTag": "TFNG + 笔记填空",
+  "collectionTitle": "IELTS Academic Reading · 2024 Series",
   "title": "Marie Curie and the Discovery of Radium",
-  "subtitle": "Suggested time: 15 minutes · Questions 1–4 (TFNG + Note Completion)",
+  "subtitle": "限时 15 分钟 · 人物传记与自然科学史",
   "recommendedMinutes": 15,
   "audioFilename": null,
   "paragraphs": [

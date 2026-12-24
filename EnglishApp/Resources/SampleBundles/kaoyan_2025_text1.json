@@ -1,16 +1,19 @@
 {
-  "id": "03_kaoyan_ai_discovery",
+  "id": "kaoyan_2025_text1",
   "sourceType": "考研英语",
-  "collectionTitle": "考研英语（一）真题同源精读 · Text 1",
+  "year": 2025,
+  "sessionLabel": "2025年考研英语（一）",
+  "paperTypeTag": "阅读 Text 1",
+  "collectionTitle": "2025年全国硕士研究生招生考试英语（一）",
   "title": "Autonomous Laboratories and the Empirical Bottleneck",
-  "subtitle": "建议用时：15 分钟 · 四选一深度逻辑推理",
+  "subtitle": "限时 15 分钟 · 深度逻辑与态度推理",
   "recommendedMinutes": 15,
   "audioFilename": null,
   "paragraphs": [
     {
       "id": "k1",
       "label": "1",
-      "translation": "近十年来，机器学习在浩瀚科学文献中生成合理假说的速度已超越人类团队。然而这一新范式正面临顽固的物理瓶颈：再精妙的算法预测最终也必须经受实验室台面上漫长而昂贵的实证检验。",
+      "translation": "近十年来，机器学习在浩瀚科学文献中筛选合理假说的速度已超越人类团队。然而这一新范式正遭遇顽固的物理瓶颈：再精妙的算法预测最终仍须经受实验室台面上漫长而昂贵的实证检验。",
       "sentences": [
         {
           "id": "k1_s1",
@@ -42,10 +45,10 @@
   ],
   "questionGroups": [
     {
-      "id": "ky_mcq",
+      "id": "ky_25_g1",
       "type": "single_choice",
       "title": "Questions 1–2 · Reading Comprehension",
-      "instruction": "Choose the best answer A, B, C, or D according to the text.",
+      "instruction": "Choose the best answer A, B, C, or D.",
       "sharedOptions": null,
       "questions": [
         {

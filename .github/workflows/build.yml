@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v0.2.0 4-Tab Edition)
+    name: Build Unsigned English.ipa (v0.3.0 Monochrome & Brown Edition)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,15 +49,9 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles, Vocabulary, Grammar & Lemmatization
+      - name: Verify Core Bundles (8 WordBooks, 12 Multi-Year Papers & 30 Grammar Chapters)
         run: |
-          swiftc \
-            EnglishApp/Models/DocumentModels.swift \
-            EnglishApp/Models/PersistenceModels.swift \
-            EnglishApp/Services/DictionaryLookupService.swift \
-            Tools/verify_core.swift \
-            -framework SwiftUI -framework NaturalLanguage -lsqlite3 \
-            -o /tmp/verify_core
+          swiftc             EnglishApp/Models/DocumentModels.swift             EnglishApp/Models/PersistenceModels.swift             EnglishApp/Services/DictionaryLookupService.swift             Tools/verify_core.swift             -framework SwiftUI -framework NaturalLanguage -lsqlite3             -o /tmp/verify_core
           /tmp/verify_core
 
       - name: Generate Xcode Project via Prebuilt XcodeGen
@@ -84,23 +78,7 @@ jobs:
       - name: Build English Scheme (arm64 iOS / iPadOS)
         run: |
           set -o pipefail
-          xcodebuild build \
-            -project English.xcodeproj \
-            -scheme "English" \
-            -configuration Release \
-            -sdk iphoneos \
-            -derivedDataPath build \
-            -jobs 2 \
-            ARCHS=arm64 \
-            ONLY_ACTIVE_ARCH=NO \
-            SWIFT_COMPILATION_MODE=singlefile \
-            SWIFT_OPTIMIZATION_LEVEL=-Osize \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            DEBUG_INFORMATION_FORMAT=dwarf \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            DEVELOPMENT_TEAM="" 2>&1 | tee "/tmp/xcodebuild_English.log" || {
+          xcodebuild build             -project English.xcodeproj             -scheme "English"             -configuration Release             -sdk iphoneos             -derivedDataPath build             -jobs 2             ARCHS=arm64             ONLY_ACTIVE_ARCH=NO             SWIFT_COMPILATION_MODE=singlefile             SWIFT_OPTIMIZATION_LEVEL=-Osize             COMPILER_INDEX_STORE_ENABLE=NO             DEBUG_INFORMATION_FORMAT=dwarf             CODE_SIGN_IDENTITY=""             CODE_SIGNING_REQUIRED=NO             CODE_SIGNING_ALLOWED=NO             DEVELOPMENT_TEAM="" 2>&1 | tee "/tmp/xcodebuild_English.log" || {
               grep -E "error:|fatal error:" "/tmp/xcodebuild_English.log" | head -n 30 | while IFS= read -r errline; do
                 echo "::error title=English Build Error::${errline}"
               done
@@ -130,18 +108,16 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v0.2.0) to GitHub Releases
+      - name: Publish English.ipa (v0.3.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v0.2.0"
+            TAG_NAME="v0.3.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
-            gh release create "$TAG_NAME" English.ipa \
-              --title "English ${TAG_NAME} — 4-Tab Vocab, Exam Bank, Grammar Compendium & Study Profile" \
-              --notes "English v0.2.0 四大模块发布：1) 单词：涵盖高考、四六级·考研、托福·雅思核心词库与真题自收生词本（支持 FSRS 闪卡背诵与遮罩词表自测双模式）；2) 题库：内置四六级、考研英语、雅思学术阅读 5 套样卷，支持大屏左右双栏机考与 iPhone 单栏紧凑切换、原文句子级证据定位高亮、同义替换对照与段落译文毛玻璃遮罩；3) 语法：6 大门类 × 18 个核心语法专题全明细手册（句法公式、细分规则、真题例句拆解、避坑指南、检索与掌握度追踪）；4) 我的：备考目标切换、12 周学习热力矩阵、刷题档案与深浅双模式外观设置。"
+            gh release create "$TAG_NAME" English.ipa               --title "English ${TAG_NAME} — Monochrome & Brown Overhaul, 8 WordBooks, Multi-Year Exam Timeline & 30-Chapter Grammar Encyclopedia"               --notes "English v0.3.0 全面升级发布：1) 纯粹黑白灰扁平美学 + Logo 陶棕微点缀；2) 单词三级闭环（选备考阶段 -> 选阶段词书[8本共125精编考纲词+真题生词本] -> 全屏沉浸 FSRS 背诵与词表遮罩自测）；3) 题库按 2025 -> 2024 -> 2023 年份序列时间轴分类，覆盖四级、六级、考研英语、雅思共 12 套历年样卷；4) 语法百科全书扩充至词法篇、句法核心篇、特殊句式与实战三大篇 × 10 大模块 × 30 讲完整讲义（含多维对比表、正误病句诊断、双语结构精析与随堂单选自测）。"
           fi

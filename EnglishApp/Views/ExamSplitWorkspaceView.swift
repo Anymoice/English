@@ -137,8 +137,8 @@ struct ExamSplitWorkspaceView: View {
                     .font(.caption.weight(.semibold))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(EnglishPalette.accent)
-                    .foregroundStyle(.white)
+                    .background(EnglishPalette.ink)
+                    .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
                     .clipShape(Capsule())
                     .padding(.top, 56)
             }
@@ -153,14 +153,14 @@ struct ExamSplitWorkspaceView: View {
                     Text("题库")
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(EnglishPalette.accent)
+                .foregroundStyle(EnglishPalette.ink)
             }
             .buttonStyle(.plain)
 
             if isWide {
-                Text(document.title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(EnglishPalette.ink)
+                Text("\(document.year) · \(document.sessionLabel)")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                     .lineLimit(1)
             }
 
@@ -177,8 +177,8 @@ struct ExamSplitWorkspaceView: View {
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(session.remainingSeconds < 180 ? EnglishPalette.accent.opacity(0.18) : EnglishPalette.canvas)
-                    .foregroundStyle(session.remainingSeconds < 180 ? EnglishPalette.accent : EnglishPalette.ink)
+                    .background(session.remainingSeconds < 180 ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+                    .foregroundStyle(session.remainingSeconds < 180 ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
                     .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -188,8 +188,8 @@ struct ExamSplitWorkspaceView: View {
                     .font(.caption.monospacedDigit().weight(.bold))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(EnglishPalette.accent.opacity(0.16))
-                    .foregroundStyle(EnglishPalette.accent)
+                    .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                     .clipShape(Capsule())
 
                 Picker("译文", selection: $bindableSession.translationMode) {
@@ -207,13 +207,13 @@ struct ExamSplitWorkspaceView: View {
                 } label: {
                     Text("交卷")
                         .font(.caption.weight(.bold))
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 13)
                         .padding(.vertical, 6)
-                        .background(EnglishPalette.accent)
-                        .foregroundStyle(.white)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(EnglishPressButtonStyle())
             } else {
                 Button {
                     session.resetToExamMode(firstQuestionNumber: document.allQuestions.first?.number)
@@ -273,12 +273,20 @@ struct ExamSplitWorkspaceView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(document.collectionTitle)
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(EnglishPalette.accent)
+                    VStack(alignment: .leading, spacing: 4) {
+                        HStack(spacing: 6) {
+                            Text("\(document.year)")
+                                .font(.caption2.monospacedDigit().weight(.bold))
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                            Text("·")
+                                .font(.caption2)
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                            Text(document.sessionLabel)
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        }
                         Text(document.title)
-                            .font(.title3.weight(.bold))
+                            .font(.system(size: 20, weight: .bold, design: .serif))
                             .foregroundStyle(EnglishPalette.ink)
                     }
                     .padding(.horizontal, 4)
@@ -286,13 +294,13 @@ struct ExamSplitWorkspaceView: View {
                     if session.stage == .review {
                         HStack(spacing: 8) {
                             Image(systemName: "hand.tap")
-                                .foregroundStyle(EnglishPalette.accent)
-                            Text("复盘精读：点击任意英文单词即可查词并收入“单词 -> 真题生词本”。")
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                            Text("复盘精读：轻触任意英文单词即可查词并归档至“单词 -> 真题生词本”。")
                                 .font(.caption)
                                 .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         }
                         .padding(10)
-                        .englishFlatCard(cornerRadius: 8)
+                        .englishFlatCard(cornerRadius: 10)
                     }
 
                     ForEach(document.paragraphs) { paragraph in
@@ -300,8 +308,8 @@ struct ExamSplitWorkspaceView: View {
                             HStack(alignment: .top, spacing: 10) {
                                 if let label = paragraph.label {
                                     Text(label)
-                                        .font(.subheadline.weight(.bold))
-                                        .foregroundStyle(EnglishPalette.accent)
+                                        .font(.subheadline.monospaced().weight(.bold))
+                                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                                         .frame(width: 18, alignment: .leading)
                                         .padding(.top, 2)
                                 }
@@ -384,13 +392,13 @@ struct ExamSplitWorkspaceView: View {
             .padding(.vertical, isEvidence ? 8 : 0)
             .background(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(isEvidence ? EnglishPalette.accent.opacity(0.18) : Color.clear)
+                    .fill(isEvidence ? EnglishPalette.logoBrownSoft(for: colorScheme) : Color.clear)
             )
             .overlay(alignment: .leading) {
                 if isEvidence {
                     RoundedRectangle(cornerRadius: 2)
-                        .fill(EnglishPalette.accent)
-                        .frame(width: 3.5)
+                        .fill(EnglishPalette.logoBrown(for: colorScheme))
+                        .frame(width: 3)
                 }
             }
         }
@@ -400,7 +408,7 @@ struct ExamSplitWorkspaceView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
                 Text(entry.lemma)
-                    .font(.title3.weight(.bold))
+                    .font(.system(size: 20, weight: .bold, design: .serif))
                     .foregroundStyle(EnglishPalette.ink)
                 if !entry.phonetic.isEmpty {
                     Text(entry.phonetic)
@@ -425,12 +433,12 @@ struct ExamSplitWorkspaceView: View {
                 Label("收入真题生词本", systemImage: "bookmark.fill")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
-                    .background(EnglishPalette.accent)
-                    .foregroundStyle(.white)
+                    .padding(.vertical, 9)
+                    .background(EnglishPalette.ink)
+                    .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
                     .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(EnglishPressButtonStyle())
         }
         .padding(16)
         .frame(width: 300)
@@ -447,8 +455,8 @@ struct ExamSplitWorkspaceView: View {
                                     .font(.headline)
                                     .foregroundStyle(EnglishPalette.ink)
                                 Text(group.instruction)
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(EnglishPalette.accent)
+                                    .font(.caption)
+                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                             }
 
                             if let pool = group.sharedOptions, !pool.isEmpty {
@@ -461,7 +469,7 @@ struct ExamSplitWorkspaceView: View {
                                 }
                                 .padding(10)
                                 .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(EnglishPalette.canvas)
+                                .background(EnglishPalette.subtleFill(for: colorScheme))
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                             }
 
@@ -542,18 +550,18 @@ struct ExamSplitWorkspaceView: View {
                                 .font(.caption.monospacedDigit().weight(.bold))
                             if session.flaggedQuestions.contains(q.number) {
                                 Circle()
-                                    .fill(EnglishPalette.accent)
+                                    .fill(EnglishPalette.logoBrown(for: colorScheme))
                                     .frame(width: 5, height: 5)
                             }
                         }
                         .frame(minWidth: 32, minHeight: 28)
                         .padding(.horizontal, 4)
                         .background(pillBackground(answered: answered, correct: correct))
-                        .foregroundStyle(pillForeground(answered: answered))
+                        .foregroundStyle(pillForeground(answered: answered, correct: correct))
                         .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                .strokeBorder(isCurrent ? EnglishPalette.accent : Color.clear, lineWidth: 1.8)
+                                .strokeBorder(isCurrent ? EnglishPalette.logoBrown(for: colorScheme) : Color.clear, lineWidth: 1.5)
                         )
                     }
                     .buttonStyle(.plain)
@@ -568,16 +576,16 @@ struct ExamSplitWorkspaceView: View {
 
     private func pillBackground(answered: Bool, correct: Bool) -> Color {
         if session.stage == .review {
-            return correct ? Color.green.opacity(0.22) : Color.red.opacity(0.20)
+            return correct ? EnglishPalette.ink : EnglishPalette.logoBrownSoft(for: colorScheme)
         }
-        return answered ? EnglishPalette.ink : EnglishPalette.canvas
+        return answered ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme)
     }
 
-    private func pillForeground(answered: Bool) -> Color {
+    private func pillForeground(answered: Bool, correct: Bool) -> Color {
         if session.stage == .review {
-            return EnglishPalette.ink
+            return correct ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.logoBrown(for: colorScheme)
         }
-        return answered ? EnglishPalette.surface : EnglishPalette.ink
+        return answered ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink
     }
 
     private var gradedScore: (correct: Int, total: Int) {
@@ -595,8 +603,8 @@ struct ExamSplitWorkspaceView: View {
         let score = gradedScore
         let record = AttemptRecord(
             documentId: document.id,
-            documentTitle: document.title,
-            sourceRaw: document.sourceType.rawValue,
+            documentTitle: "\(document.year) · \(document.title)",
+            sourceRaw: document.sourceType.badgeTitle,
             elapsedSeconds: session.elapsedSeconds,
             correctCount: score.correct,
             totalCount: score.total,
@@ -616,14 +624,14 @@ struct ExamSplitWorkspaceView: View {
     private func saveWord(entry: WordLookupEntry, sentence: ArticleSentence) {
         let saved = dataStore.captureWord(
             entry: entry,
-            sourceTitle: "\(document.collectionTitle) · \(document.title)",
+            sourceTitle: "\(document.sessionLabel) · \(document.title)",
             sentence: sentence,
             paragraphTranslation: session.selectedWordParagraphTranslation
         )
         session.selectedWordEntry = nil
 
         withAnimation {
-            session.savedWordToast = "已收入真题生词本：\(saved.lemma)（共 \(saved.occurrences.count) 处考场语境）"
+            session.savedWordToast = "已收入真题生词本：\(saved.lemma)（累计 \(saved.occurrences.count) 处真题语境）"
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
             withAnimation { session.savedWordToast = nil }
@@ -640,23 +648,24 @@ struct ParagraphTranslationBlock: View {
     let isMasked: Bool
     let isRevealed: Bool
     let onTapToggle: () -> Void
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let showClear = !isMasked || isRevealed
         Text(translation)
             .font(.system(size: 14))
             .lineSpacing(4)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(EnglishPalette.canvas)
+            .background(EnglishPalette.subtleFill(for: colorScheme))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .blur(radius: showClear ? 0 : 5.5)
             .overlay {
                 if !showClear {
-                    Text("点击显影本段参考译文")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(EnglishPalette.accent)
+                    Text("轻触显影本段参考译文")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(EnglishPalette.ink)
                 }
             }
             .onTapGesture {
@@ -676,6 +685,8 @@ struct QuestionCardView: View {
     let onToggleFlag: () -> Void
     let onLocateEvidence: () -> Void
 
+    @Environment(\.colorScheme) private var colorScheme
+
     private var isCorrect: Bool {
         AnswerEvaluator.isCorrect(userAnswer: answer, acceptedAnswers: question.acceptedAnswers)
     }
@@ -686,8 +697,8 @@ struct QuestionCardView: View {
                 Text("\(question.number)")
                     .font(.caption.monospacedDigit().weight(.bold))
                     .frame(width: 24, height: 24)
-                    .background(EnglishPalette.accent.opacity(0.16))
-                    .foregroundStyle(EnglishPalette.accent)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .foregroundStyle(EnglishPalette.ink)
                     .clipShape(Circle())
 
                 Text(question.prompt)
@@ -697,9 +708,9 @@ struct QuestionCardView: View {
                 Spacer()
 
                 Button(action: onToggleFlag) {
-                    Image(systemName: isFlagged ? "flag.fill" : "flag")
+                    Image(systemName: isFlagged ? "bookmark.fill" : "bookmark")
                         .font(.caption)
-                        .foregroundStyle(isFlagged ? EnglishPalette.accent : .secondary)
+                        .foregroundStyle(isFlagged ? EnglishPalette.logoBrown(for: colorScheme) : .secondary)
                 }
                 .buttonStyle(.plain)
             }
@@ -711,11 +722,14 @@ struct QuestionCardView: View {
             }
         }
         .padding(12)
-        .background(EnglishPalette.canvas.opacity(0.65))
+        .background(EnglishPalette.subtleFill(for: colorScheme).opacity(0.65))
         .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(isActiveFocus ? EnglishPalette.accent : Color.clear, lineWidth: 1.3)
+                .strokeBorder(
+                    isActiveFocus ? EnglishPalette.logoBrown(for: colorScheme).opacity(0.65) : EnglishPalette.border(for: colorScheme),
+                    lineWidth: isActiveFocus ? 1.1 : 0.5
+                )
         )
     }
 
@@ -769,14 +783,18 @@ struct QuestionCardView: View {
             answer = key
         } label: {
             Text(title)
-                .font(.caption.weight(selected ? .bold : .regular))
+                .font(.caption.weight(selected ? .semibold : .regular))
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: fullWidth ? .infinity : nil, alignment: .leading)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 7)
-                .background(selected ? EnglishPalette.accent : EnglishPalette.surface)
-                .foregroundStyle(selected ? .white : EnglishPalette.ink)
-                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 8)
+                .background(selected ? EnglishPalette.ink : EnglishPalette.surface)
+                .foregroundStyle(selected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(selected ? Color.clear : EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
+                )
         }
         .buttonStyle(.plain)
     }
@@ -786,21 +804,21 @@ struct QuestionCardView: View {
             Divider()
             HStack {
                 Label(
-                    isCorrect ? "回答正确" : "答案：\(question.acceptedAnswers.joined(separator: " / "))",
-                    systemImage: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill"
+                    isCorrect ? "回答正确" : "标准答案：\(question.acceptedAnswers.joined(separator: " / "))",
+                    systemImage: isCorrect ? "checkmark.circle.fill" : "exclamationmark.circle.fill"
                 )
                 .font(.caption.weight(.bold))
-                .foregroundStyle(isCorrect ? .green : .red)
+                .foregroundStyle(isCorrect ? EnglishPalette.ink : EnglishPalette.logoBrown(for: colorScheme))
 
                 Spacer()
 
                 Button(action: onLocateEvidence) {
-                    Label("定位原文", systemImage: "scope")
+                    Label("定位原文依据", systemImage: "scope")
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
-                        .background(EnglishPalette.accent.opacity(0.16))
-                        .foregroundStyle(EnglishPalette.accent)
+                        .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                         .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -809,12 +827,12 @@ struct QuestionCardView: View {
             if !question.paraphrases.isEmpty {
                 ForEach(question.paraphrases, id: \.questionPhrase) { pair in
                     HStack(spacing: 6) {
-                        Text("替换")
+                        Text("同义替换")
                             .font(.caption2.weight(.bold))
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
-                            .background(EnglishPalette.accent.opacity(0.14))
-                            .foregroundStyle(EnglishPalette.accent)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
                             .clipShape(RoundedRectangle(cornerRadius: 4))
                         Text("\(pair.questionPhrase) ↔ \(pair.passagePhrase)")
                             .font(.caption.weight(.medium))
@@ -825,7 +843,7 @@ struct QuestionCardView: View {
 
             Text(question.explanation)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

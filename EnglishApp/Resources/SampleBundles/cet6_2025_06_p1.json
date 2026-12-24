@@ -1,16 +1,19 @@
 {
-  "id": "01_cet6_careful_reading",
-  "sourceType": "CET-4/6",
-  "collectionTitle": "大学英语六级（CET-6）仔细阅读 · Passage 1",
+  "id": "cet6_2025_06_p1",
+  "sourceType": "CET-6",
+  "year": 2025,
+  "sessionLabel": "2025年6月卷 · 第一套",
+  "paperTypeTag": "仔细阅读",
+  "collectionTitle": "2025年6月大学英语六级 · Section C",
   "title": "Deep Reading in an Era of Fragmented Attention",
-  "subtitle": "建议用时：12 分钟 · Section C 四选一仔细阅读",
+  "subtitle": "限时 12 分钟 · Section C 深度议论文阅读",
   "recommendedMinutes": 12,
   "audioFilename": null,
   "paragraphs": [
     {
       "id": "p1",
       "label": "1",
-      "translation": "数字屏幕让我们每日接触的文字量达到历史最高水平，但认知科学家指出，高频跳转浏览正悄然削弱持续深度阅读所需的神经回路。",
+      "translation": "数字屏幕让我们每日接触的文字量达到历史最高水平，但认知科学家警告，高频跳转浏览正悄然削弱持续深度阅读所需的神经回路。",
       "sentences": [
         {
           "id": "p1_s1",
@@ -29,7 +32,7 @@
     {
       "id": "p2",
       "label": "2",
-      "translation": "与口语不同，深度阅读并非写入人类基因的先天本能，而是一种由日常练习塑造的可塑技能；若注意力长期只摄入碎片通知，跟进复杂论证的能力就会退化。",
+      "translation": "与口语不同，深度阅读并非写入基因的先天本能，而是一种由日常练习塑造的可塑技能；若长期只摄入碎片通知，跟进复杂论证的能力就会退化。",
       "sentences": [
         {
           "id": "p2_s1",
@@ -48,7 +51,7 @@
     {
       "id": "p3",
       "label": "3",
-      "translation": "幸运的是，实证研究表明每天划出 20 至 30 分钟无干扰长文阅读时段即可恢复阅读耐力，关键不在于彻底弃用电子设备，而在于刻意保留慢速精读区间。",
+      "translation": "实证研究表明每天划出 20 至 30 分钟无干扰长文阅读即可恢复阅读耐力，关键在于刻意保留慢速精读区间。",
       "sentences": [
         {
           "id": "p3_s1",
@@ -67,10 +70,10 @@
   ],
   "questionGroups": [
     {
-      "id": "cet6_q1_3",
+      "id": "cet6_25_g1",
       "type": "single_choice",
-      "title": "Questions 1–3 · Section C Careful Reading",
-      "instruction": "Choose the best answer A, B, C, or D based on the passage.",
+      "title": "Questions 1–3 · Careful Reading",
+      "instruction": "Choose the best answer A, B, C, or D.",
       "sharedOptions": null,
       "questions": [
         {
@@ -106,7 +109,7 @@
               "passagePhrase": "quietly undermining"
             }
           ],
-          "explanation": "定位第 1 段第 2 句转折词 Yet 后：快速跳跃浏览正悄然削弱（undermining）深度阅读神经回路，故选 B。"
+          "explanation": "第 1 段第 2 句指出快速跳跃浏览正悄然削弱深度阅读神经回路，故选 B。"
         },
         {
           "number": 2,
@@ -142,7 +145,7 @@
               "passagePhrase": "plastic skill shaped by daily practice"
             }
           ],
-          "explanation": "第 2 段指出深度阅读是后天可塑技能而非本能，缺乏练习便会退化（deteriorate），故选 A。"
+          "explanation": "第 2 段指出深度阅读是后天可塑技能而非先天本能，缺乏练习便会退化，故选 A。"
         },
         {
           "number": 3,
@@ -178,7 +181,7 @@
               "passagePhrase": "carving out deliberate intervals"
             }
           ],
-          "explanation": "第 3 段指出解方不是彻底弃用数字设备，而是每天留出 20–30 分钟无干扰长文慢读时段，故选 C。"
+          "explanation": "第 3 段建议每天划出 20–30 分钟无干扰长文慢读时段，故选 C。"
         }
       ]
     }

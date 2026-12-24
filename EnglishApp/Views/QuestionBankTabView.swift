@@ -2,166 +2,266 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct QuestionBankTabView: View {
-    @Environment(LibraryStore.self) private var store
+    @Environment(LibraryStore.self) private var library
     @Environment(EnglishDataStore.self) private var dataStore
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        @Bindable var bindableStore = store
+        @Bindable var bindableLibrary = library
 
         NavigationStack {
-            Group {
-                if let activeDoc = store.activeExamDocument {
-                    ExamSplitWorkspaceView(
-                        document: activeDoc,
-                        session: store.examSession(for: activeDoc, defaultSerif: dataStore.preferSerifPassageFont),
-                        onExit: { store.activeExamDocument = nil }
-                    )
-                    #if os(iOS)
-                    .toolbar(.hidden, for: .tabBar)
-                    #endif
-                } else {
-                    questionBankCatalog
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    examCategoryFilterBar
+
+                    yearSequenceFilterStrip
+
+                    chronologicalYearTimeline
                 }
+                .padding(.horizontal, 16)
+                .padding(.top, 10)
+                .padding(.bottom, 28)
             }
             .background(EnglishPalette.canvas)
-            .navigationTitle(store.activeExamDocument == nil ? "题库" : "")
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
+            .navigationTitle("题库")
             .toolbar {
-                if store.activeExamDocument == nil {
-                    ToolbarItem(placement: .primaryAction) {
-                        Button {
-                            store.showingImporter = true
-                        } label: {
-                            Label("导入真题", systemImage: "square.and.arrow.down")
-                        }
+                ToolbarItem(placement: .primaryAction) {
+                    Button {
+                        library.showingImporter = true
+                    } label: {
+                        Label("导入题包", systemImage: "square.and.arrow.down")
+                            .font(.subheadline)
                     }
                 }
             }
             .fileImporter(
-                isPresented: $bindableStore.showingImporter,
-                allowedContentTypes: [UTType.json],
+                isPresented: $bindableLibrary.showingImporter,
+                allowedContentTypes: [.json],
                 allowsMultipleSelection: false
             ) { result in
-                switch result {
-                case .success(let urls):
-                    if let first = urls.first {
-                        do {
-                            let doc = try store.importDocument(from: first)
-                            store.activeExamDocument = doc
-                        } catch {
-                            store.importErrorMessage = "JSON 题库格式校验未通过：\(error.localizedDescription)"
-                        }
+                if case .success(let urls) = result, let first = urls.first {
+                    do {
+                        _ = try library.importDocument(from: first)
+                    } catch {
+                        library.importErrorMessage = error.localizedDescription
                     }
-                case .failure(let err):
-                    store.importErrorMessage = err.localizedDescription
                 }
             }
-            .alert("导入提示", isPresented: Binding(
-                get: { store.importErrorMessage != nil },
-                set: { if !$0 { store.importErrorMessage = nil } }
-            )) {
-                Button("确定", role: .cancel) { store.importErrorMessage = nil }
-            } message: {
-                Text(store.importErrorMessage ?? "")
+        }
+        #if os(iOS)
+        .fullScreenCover(item: $bindableLibrary.activeExamDocument) { doc in
+            let session = library.examSession(for: doc, defaultSerif: dataStore.preferSerifPassageFont)
+            ExamSplitWorkspaceView(document: doc, session: session) {
+                library.activeExamDocument = nil
+            }
+        }
+        #else
+        .sheet(item: $bindableLibrary.activeExamDocument) { doc in
+            let session = library.examSession(for: doc, defaultSerif: dataStore.preferSerifPassageFont)
+            ExamSplitWorkspaceView(document: doc, session: session) {
+                library.activeExamDocument = nil
+            }
+            .frame(minWidth: 940, minHeight: 640)
+        }
+        #endif
+    }
+
+    private var examCategoryFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(QuestionBankExamFilter.allCases) { item in
+                    let selected = library.bankExamFilter == item
+                    Button {
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            library.bankExamFilter = item
+                            if library.selectedExamYear != 0 && !library.availableYearsForCurrentFilter.contains(library.selectedExamYear) {
+                                library.selectedExamYear = 0
+                            }
+                        }
+                    } label: {
+                        Text(item.rawValue)
+                            .font(.subheadline.weight(selected ? .semibold : .regular))
+                            .padding(.horizontal, 15)
+                            .padding(.vertical, 8)
+                            .background(selected ? EnglishPalette.ink : EnglishPalette.surface)
+                            .foregroundStyle(selected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
+                            .clipShape(Capsule())
+                            .overlay(
+                                Capsule()
+                                    .strokeBorder(selected ? Color.clear : EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
             }
         }
     }
 
-    private var questionBankCatalog: some View {
-        VStack(spacing: 0) {
+    private var yearSequenceFilterStrip: some View {
+        let years = library.availableYearsForCurrentFilter
+
+        return HStack(spacing: 8) {
+            Text("年份序列")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 10) {
-                    ForEach(QuestionBankFilter.allCases) { filter in
-                        let selected = store.bankFilter == filter
-                        Button {
-                            store.bankFilter = filter
-                        } label: {
-                            Text(filter.rawValue)
-                                .font(.subheadline.weight(.semibold))
-                                .padding(.horizontal, 16)
-                                .padding(.vertical, 8)
-                                .background(selected ? EnglishPalette.accent : EnglishPalette.surface)
-                                .foregroundStyle(selected ? .white : EnglishPalette.ink)
-                                .clipShape(Capsule())
-                                .overlay(
-                                    Capsule()
-                                        .strokeBorder(selected ? EnglishPalette.accent : EnglishPalette.border(for: colorScheme), lineWidth: 1)
-                                )
-                        }
-                        .buttonStyle(.plain)
+                HStack(spacing: 6) {
+                    yearChip(year: 0, label: "全部年份")
+                    ForEach(years, id: \.self) { yr in
+                        yearChip(year: yr, label: "\(yr) 真题")
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-            }
-
-            ScrollView {
-                LazyVStack(spacing: 12) {
-                    ForEach(store.examBankDocuments) { doc in
-                        let lastAttempt = dataStore.attempts.first(where: { $0.documentId == doc.id })
-                        Button {
-                            store.activeExamDocument = doc
-                        } label: {
-                            HStack(alignment: .center, spacing: 14) {
-                                Image(systemName: doc.sourceType.systemIcon)
-                                    .font(.system(size: 18, weight: .semibold))
-                                    .foregroundStyle(EnglishPalette.accent)
-                                    .frame(width: 42, height: 42)
-                                    .background(EnglishPalette.accent.opacity(0.14))
-                                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack(spacing: 6) {
-                                        Text(doc.sourceType.badgeTitle)
-                                            .font(.caption2.weight(.bold))
-                                            .padding(.horizontal, 6)
-                                            .padding(.vertical, 2)
-                                            .background(EnglishPalette.accent.opacity(0.15))
-                                            .foregroundStyle(EnglishPalette.accent)
-                                            .clipShape(RoundedRectangle(cornerRadius: 4))
-                                        Text(doc.collectionTitle)
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                            .lineLimit(1)
-                                    }
-
-                                    Text(doc.title)
-                                        .font(.headline)
-                                        .foregroundStyle(EnglishPalette.ink)
-                                        .multilineTextAlignment(.leading)
-
-                                    HStack(spacing: 12) {
-                                        Label("\(doc.allQuestions.count) 题", systemImage: "checklist")
-                                        Label("\(doc.recommendedMinutes) 分钟", systemImage: "clock")
-                                        if let last = lastAttempt {
-                                            Text("最近得分 \(last.correctCount)/\(last.totalCount)")
-                                                .foregroundStyle(EnglishPalette.accent)
-                                                .fontWeight(.semibold)
-                                        }
-                                    }
-                                    .font(.caption)
-                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                                }
-
-                                Spacer()
-
-                                Image(systemName: "chevron.right")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(.secondary)
-                            }
-                            .padding(15)
-                            .englishFlatCard(cornerRadius: 13)
-                        }
-                        .buttonStyle(.plain)
-                    }
-                }
-                .padding(16)
-                .frame(maxWidth: 920)
-                .frame(maxWidth: .infinity)
             }
         }
+    }
+
+    private func yearChip(year: Int, label: String) -> some View {
+        let selected = library.selectedExamYear == year
+        return Button {
+            withAnimation(.easeOut(duration: 0.15)) {
+                library.selectedExamYear = year
+            }
+        } label: {
+            Text(label)
+                .font(.caption.monospacedDigit().weight(selected ? .bold : .medium))
+                .padding(.horizontal, 11)
+                .padding(.vertical, 6)
+                .background(selected ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+                .foregroundStyle(selected ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .strokeBorder(
+                            selected ? EnglishPalette.logoBrown(for: colorScheme).opacity(0.45) : Color.clear,
+                            lineWidth: 0.75
+                        )
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var chronologicalYearTimeline: some View {
+        let sections = library.yearGroupedExamSections
+        let newestYear = sections.first?.year
+
+        return VStack(alignment: .leading, spacing: 22) {
+            ForEach(sections) { section in
+                let completedInYear = section.papers.filter { dataStore.isDocumentCompleted($0.id) }.count
+                let isNewest = section.year == newestYear
+
+                VStack(alignment: .leading, spacing: 12) {
+                    // Chronological Year Header
+                    HStack(alignment: .center, spacing: 10) {
+                        Circle()
+                            .fill(isNewest ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+                            .frame(width: 9, height: 9)
+
+                        Text("\(section.year) 年度真题序列")
+                            .font(.system(size: 18, weight: .bold, design: .monospaced))
+                            .foregroundStyle(EnglishPalette.ink)
+
+                        if isNewest {
+                            Text("NEW")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        }
+
+                        Spacer()
+
+                        Text("已刷 \(completedInYear)/\(section.papers.count) 套")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    }
+
+                    // Timeline Rail + Year's Exam Papers
+                    HStack(alignment: .top, spacing: 12) {
+                        Rectangle()
+                            .fill(EnglishPalette.border(for: colorScheme))
+                            .frame(width: 1.5)
+                            .padding(.leading, 3.7)
+
+                        VStack(spacing: 12) {
+                            ForEach(section.papers) { doc in
+                                examPaperCard(doc: doc)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func examPaperCard(doc: ArticleDocument) -> some View {
+        let best = dataStore.bestAttempt(forDocument: doc.id)
+
+        return Button {
+            library.activeExamDocument = doc
+        } label: {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 6) {
+                    Text(doc.sourceType.badgeTitle)
+                        .font(.caption2.weight(.bold))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+
+                    Text(doc.sessionLabel)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(EnglishPalette.ink)
+
+                    Spacer()
+
+                    Text(doc.paperTypeTag)
+                        .font(.caption2.weight(.medium))
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                }
+
+                Text(doc.title)
+                    .font(.system(size: 16, weight: .bold, design: .serif))
+                    .foregroundStyle(EnglishPalette.ink)
+                    .multilineTextAlignment(.leading)
+
+                HStack(spacing: 12) {
+                    Label("\(doc.recommendedMinutes) 分钟", systemImage: "clock")
+                        .font(.caption2)
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                    Label("\(doc.allQuestions.count) 题", systemImage: "checklist")
+                        .font(.caption2)
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                    Spacer()
+
+                    if let best {
+                        Text("最佳 \(best.correctCount)/\(best.totalCount)")
+                            .font(.caption2.monospacedDigit().weight(.bold))
+                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                    }
+
+                    HStack(spacing: 3) {
+                        Text(best == nil ? "开始做题" : "进入复盘")
+                            .font(.caption.weight(.semibold))
+                        Image(systemName: "arrow.up.right")
+                            .font(.caption2.weight(.bold))
+                    }
+                    .foregroundStyle(EnglishPalette.ink)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .englishFlatCard(cornerRadius: 14)
+        }
+        .buttonStyle(EnglishPressButtonStyle())
     }
 }

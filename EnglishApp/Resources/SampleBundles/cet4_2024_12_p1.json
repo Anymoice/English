@@ -1,0 +1,128 @@
+{
+  "id": "cet4_2024_12_p1",
+  "sourceType": "CET-4",
+  "year": 2024,
+  "sessionLabel": "2024年12月卷 · 第一套",
+  "paperTypeTag": "仔细阅读",
+  "collectionTitle": "2024年12月大学英语四级 · Section C",
+  "title": "Why Handwritten Notes Still Beat Laptop Typing in Lectures",
+  "subtitle": "限时 10 分钟 · Section C 四选一阅读",
+  "recommendedMinutes": 10,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "c24_1",
+      "label": "1",
+      "translation": "尽管笔记本电脑能让大学生几乎逐字敲下课堂讲授内容，但认知心理学对比实验表明，手写笔记的学生在一周后的概念应用测试中表现明显更优。",
+      "sentences": [
+        {
+          "id": "c24_1_s1",
+          "text": "Although laptops allow university students to transcribe lectures almost word for word, controlled experiments show that handwritten note-takers perform significantly better on conceptual tests a week later.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "c24_2",
+      "label": "2",
+      "translation": "原因恰恰在于手写速度较慢：由于无法机械照抄原话，大脑被迫在听讲瞬间对信息进行筛选、概括与重构，这种即时深度加工加固了长期记忆编码。",
+      "sentences": [
+        {
+          "id": "c24_2_s1",
+          "text": "The advantage stems precisely from the slower speed of handwriting: unable to copy every sentence verbatim, learners must actively select, summarize, and rephrase ideas on the spot.",
+          "audioStart": null,
+          "audioEnd": null
+        },
+        {
+          "id": "c24_2_s2",
+          "text": "This effortful cognitive synthesis anchors new concepts far more durably in long-term memory than passive keyboard transcription.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "cet4_24_g1",
+      "type": "single_choice",
+      "title": "Questions 1–2 · Careful Reading",
+      "instruction": "Choose the best answer A, B, C, or D.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "Why does handwriting promote deeper learning than laptop typing during lectures?",
+          "options": [
+            {
+              "key": "A",
+              "text": "It enables students to record every single word spoken by the professor."
+            },
+            {
+              "key": "B",
+              "text": "Its slower pace compels learners to digest and rephrase key points."
+            },
+            {
+              "key": "C",
+              "text": "It eliminates visual fatigue caused by bright computer monitors."
+            },
+            {
+              "key": "D",
+              "text": "It gives students extra time to browse supplementary slides online."
+            }
+          ],
+          "acceptedAnswers": [
+            "B"
+          ],
+          "evidenceSentenceIds": [
+            "c24_2_s1"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "compels learners to digest and rephrase",
+              "passagePhrase": "must actively select, summarize, and rephrase ideas"
+            }
+          ],
+          "explanation": "第 2 段首句点明手写较慢迫使学习者当场筛选、概括与改写观点，故选 B。"
+        },
+        {
+          "number": 2,
+          "prompt": "What disadvantage is associated with word-for-word laptop note-taking?",
+          "options": [
+            {
+              "key": "A",
+              "text": "It often leads to shallower, passive transcription."
+            },
+            {
+              "key": "B",
+              "text": "It slows down classroom discussions significantly."
+            },
+            {
+              "key": "C",
+              "text": "It prevents students from reviewing notes before exams."
+            },
+            {
+              "key": "D",
+              "text": "It increases spelling errors in technical terminology."
+            }
+          ],
+          "acceptedAnswers": [
+            "A"
+          ],
+          "evidenceSentenceIds": [
+            "c24_1_s1",
+            "c24_2_s2"
+          ],
+          "paraphrases": [
+            {
+              "questionPhrase": "passive transcription",
+              "passagePhrase": "passive keyboard transcription"
+            }
+          ],
+          "explanation": "末句将逐字键盘录入定性为被动转录（passive keyboard transcription），记忆留存弱于主动重构，故选 A。"
+        }
+      ]
+    }
+  ]
+}

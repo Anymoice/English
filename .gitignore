@@ -1,4 +1,3 @@
-# Xcode & macOS
 .DS_Store
 xcuserdata/
 *.xcscmblueprint
@@ -7,7 +6,6 @@ build/
 DerivedData/
 *.xcodeproj/project.xcworkspace/
 *.xcodeproj/xcuserdata/
-
-# Local private dictionaries & temporary extracts
 ecdict.sqlite
 *.extracted.txt
+English.ipa
