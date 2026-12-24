@@ -1,4 +1,4 @@
-name: Build English (macOS + iPadOS)
+name: Build English IPA & macOS App
 
 on:
   push:
@@ -23,7 +23,30 @@ jobs:
           fi
           xcodegen generate
 
-      - name: Build macOS App
+      - name: Build Unsigned iOS / iPadOS IPA (English.ipa)
+        run: |
+          xcodebuild \
+            -project English.xcodeproj \
+            -scheme EnglishApp \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination "generic/platform=iOS" \
+            -derivedDataPath DerivedData-iOS \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+          IOS_APP="$(find DerivedData-iOS/Build/Products -name "English.app" -type d | head -n 1)"
+          test -n "$IOS_APP"
+          mkdir -p Payload dist
+          cp -R "$IOS_APP" Payload/English.app
+          codesign --force --deep --sign - Payload/English.app
+          ditto -c -k --sequesterRsrc --keepParent Payload dist/English.ipa
+          rm -rf Payload
+          ls -lh dist/English.ipa
+
+      - name: Build macOS App (English-macOS.zip)
         run: |
           xcodebuild \
             -project English.xcodeproj \
@@ -35,41 +58,25 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
             build
+          MAC_APP="$(find DerivedData-macOS/Build/Products -name "English.app" -type d | head -n 1)"
+          test -n "$MAC_APP"
           mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent \
-            DerivedData-macOS/Build/Products/Release/English.app \
-            dist/English-macOS.zip
+          ditto -c -k --sequesterRsrc --keepParent "$MAC_APP" dist/English-macOS.zip
+          ls -lh dist/English-macOS.zip
 
-      - name: Build Unsigned iPadOS / iOS IPA
-        run: |
-          xcodebuild \
-            -project English.xcodeproj \
-            -scheme EnglishApp \
-            -configuration Release \
-            -destination "generic/platform=iOS" \
-            -derivedDataPath DerivedData-iOS \
-            CODE_SIGN_IDENTITY="" \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGNING_ALLOWED=NO \
-            build
-          mkdir -p Payload dist
-          cp -R DerivedData-iOS/Build/Products/Release-iphoneos/English.app Payload/
-          ditto -c -k --sequesterRsrc --keepParent Payload dist/English.ipa
-          rm -rf Payload
-
-      - name: Upload Build Artifacts
+      - name: Upload Build Artifacts (English.ipa + English-macOS.zip)
         uses: actions/upload-artifact@v4
         with:
-          name: English-Build-Artifacts
+          name: English-Packages
           path: |
-            dist/English-macOS.zip
             dist/English.ipa
+            dist/English-macOS.zip
 
       - name: Publish GitHub Release on Tag
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/English-macOS.zip
             dist/English.ipa
+            dist/English-macOS.zip
           generate_release_notes: true

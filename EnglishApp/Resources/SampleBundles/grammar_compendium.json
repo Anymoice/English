@@ -1,0 +1,402 @@
+[
+  {
+    "id": "cat_1_syntax",
+    "order": 1,
+    "title": "一、句法地基：句子成分与五大基本句型",
+    "icon": "square.stack.3d.up.fill",
+    "summary": "一切长难句都由五大简单句骨架构成，修饰成分只是挂在主干上的枝叶。",
+    "topics": [
+      {
+        "id": "g_1_1",
+        "code": "1.1",
+        "title": "八大句子成分职责与快速识别",
+        "coreLogic": "英语造句遵循“核心骨架（主谓宾表补）+ 修饰枝叶（定状同位语）”的严格分工，词性不直接等同于句子成分。",
+        "formula": "[状语] + (定语) 主语 + (同位语) + 谓语动词 + (定语) 宾语/表语 + [宾补] + [状语]",
+        "details": [
+          "主语与宾语：动作发出者与承受者，由名词、代词、动名词（doing）、不定式（to do）或名词性从句充当。",
+          "谓语动词：全句唯一具有时态、语态和人称变化的灵魂动词；一个简单句绝不能出现两个无连词连接的谓语动词。",
+          "表语：紧跟系动词（be / look, sound / become, turn / remain, stay）之后说明主语身份、性质或状态。",
+          "定语与状语：定语修饰名词（短前长后：单词前置，介词短语、非谓语和从句后置）；状语修饰动词、形容词或全句。",
+          "宾语补足语与同位语：宾补补充说明宾语状态（make it clear）；同位语紧贴名词后对其做等价重述。"
+        ],
+        "examples": [
+          {
+            "en": "The research team [主], a group of young physicists [同位语], published [谓] their findings [宾] last month [状].",
+            "zh": "该研究团队（一群年轻物理学家）上个月发表了他们的研究成果。"
+          }
+        ],
+        "examTip": "考研切长难句与雅思写作防错第一铁律：先锁定“真谓语”（剔除 to do / doing / 被动分词），一句一谓，多一谓必多一连词。"
+      },
+      {
+        "id": "g_1_2",
+        "code": "1.2",
+        "title": "五大基本简单句型全解",
+        "coreLogic": "谓语动词本身的及物性与语义完整性决定了后面必须携带几个核心论元。",
+        "formula": "① S+V  |  ② S+V+P  |  ③ S+V+O  |  ④ S+V+IO+DO  |  ⑤ S+V+O+OC",
+        "details": [
+          "① 主谓（SV）：不及物动词独立表意，不可直接跟宾语，更不可变被动（如 happen, occur, deteriorate, proliferate, rise）。",
+          "② 主系表（SVP）：系动词连接主语与表语（如 The proposal remains economically viable）。",
+          "③ 主谓宾（SVO）：单及物动词后必须接动作承受者（如 Urban trees mitigate heatwaves）。",
+          "④ 主谓双宾（SVOO）：授予动词（give, offer, award, cost）接“间宾（人）+ 直宾（物）”。",
+          "⑤ 主谓宾补（SVOC）：宾语与宾补在逻辑上构成“主谓/主表”关系（render traditional methods obsolete）。"
+        ],
+        "examples": [
+          {
+            "en": "High land prices [S] make [V] city rooftops [O] uneconomical for bulk grain crops [OC].",
+            "zh": "高昂的地价使得城市屋顶对大宗谷物而言不具经济可行性。"
+          }
+        ],
+        "examTip": "四六级翻译与雅思小作文严禁把不及物动词（rise / decline / happen / take place）写成被动语态（如 was happened 属严重硬伤）。"
+      },
+      {
+        "id": "g_1_3",
+        "code": "1.3",
+        "title": "并列句、复合句与“逗号粘连”禁忌",
+        "coreLogic": "汉语靠语义串联分句（意合），英语两个完整主谓句之间必须有显性连词或分号（形合）。",
+        "formula": "主谓句 A + [, and/but/so/yet] 或 [; however,] 或 [从属连词引导从句] + 主谓句 B",
+        "details": [
+          "并列连词（FANBOYS）：for, and, nor, but, or, yet, so 可配合逗号直接连接两个独立分句。",
+          "连接副词注意标点：however, therefore, nevertheless, moreover, otherwise 是副词而非连词！前面必须用分号（;）或句号。",
+          "主从降级原则：有了 although / though 绝不可再写 but；有了 because / since 绝不可再写 so。"
+        ],
+        "examples": [
+          {
+            "en": "Automation boosts output; however, it cannot fully replace human judgment.",
+            "zh": "自动化提升了产出；然而，它无法完全取代人类的判断力。"
+          }
+        ],
+        "examTip": "雅思写作 GRA 6 分冲 7 分最常见失分点就是 Comma Splice（仅用逗号拼接两个主谓句）。"
+      }
+    ]
+  },
+  {
+    "id": "cat_2_verbs",
+    "order": 2,
+    "title": "二、动词核心：时态矩阵、被动语态与情态推测",
+    "icon": "clock.arrow.2.circlepath",
+    "summary": "把握“四时间（现/过/将/过将）× 四状态（一般/进行/完成/完成进行）”二维坐标。",
+    "topics": [
+      {
+        "id": "g_2_1",
+        "code": "2.1",
+        "title": "核心时态坐标与易混时态边界",
+        "coreLogic": "“一般”讲常态或孤立过去事实，“进行”讲某刻持续，“完成”讲站在某时间锚点回看的累积影响。",
+        "formula": "现在完成 have/has done  |  过去完成 had done  |  现在完成进行 have/has been doing",
+        "details": [
+          "一般过去（did）vs 现在完成（have done）：带具体过去年份/时间点（in 1998, yesterday, ago）必用一般过去时；强调延续至今或当下影响（over the past decade, since, so far）用现在完成时。",
+          "过去完成时（had done）：“过去的过去”——句中必须先存在一个过去时间参照点，先于它发生的动作才用 had done。",
+          "将来完成时（will have done）：常与 by + 将来时间（by 2035）连用，表示届时已达成。"
+        ],
+        "examples": [
+          {
+            "en": "Over the past decade, machine-learning models have outpaced human teams in screening hypotheses.",
+            "zh": "过去十年间，机器学习模型在筛选假说上的速度已超越人类团队。"
+          }
+        ],
+        "examTip": "雅思小作文时态铁律：过去年份全用一般过去时；未来预测用 is projected to / will；无年份工序流程图用一般现在时。"
+      },
+      {
+        "id": "g_2_2",
+        "code": "2.2",
+        "title": "被动语态与学术英语客观表达",
+        "coreLogic": "当动作执行者无需点明或需突出客观结论时，用被动语态把受事主体推向主语焦点位。",
+        "formula": "be（随时态人称变化）+ done  |  进行被动：be being done  |  完成被动：have/has been done",
+        "details": [
+          "客观论证句壳：It is widely argued / estimated / acknowledged that...（替代主观口语化的 I think）。",
+          "主动表被动特例：sell, wash, write, read 等描述事物内在属性且带副词时主动表被动（The guide reads clearly）；need/require doing = need to be done。",
+          "状态系表结构：be located in, be devoted to, be exposed to 中过去分词已形容词化，表状态而非动作。"
+        ],
+        "examples": [
+          {
+            "en": "Nutrient-rich mist is sprayed directly onto the suspended roots through a closed-loop system.",
+            "zh": "富含养分的水雾通过闭环系统直接喷洒在悬空根系上。"
+          }
+        ],
+        "examTip": "语法填空遇到动词提示词，若为谓语，严格按“一判主动被动、二锁时间时态、三核主语单复数”三步走。"
+      },
+      {
+        "id": "g_2_3",
+        "code": "2.3",
+        "title": "情态动词表推测与对过去的虚拟责备",
+        "coreLogic": "“情态动词 + do”针对现在或将来，“情态动词 + have done”一律针对已发生的过去。",
+        "formula": "过去推测：must / can't / may(might) + have done  |  过去遗憾责备：should / needn't / could + have done",
+        "details": [
+          "must have done：过去肯定做过（否定推测用 can't / couldn't have done，不可用 mustn't have done）。",
+          "may / might have done：过去可能做过（学术议论文常用作模糊限制语 Hedging，防止论断过于绝对）。",
+          "should have done：本该做却没做；needn't have done：本不必做却做了。"
+        ],
+        "examples": [
+          {
+            "en": "Without transparent failure logs, early researchers could easily have overlooked survivorship bias.",
+            "zh": "若缺少透明失败日志，早期研究者很可能轻易忽略了幸存者偏差。"
+          }
+        ],
+        "examTip": "雅思大作文善用 may / might / tend to 可显著提高论证严密性（Task Response）。"
+      }
+    ]
+  },
+  {
+    "id": "cat_3_nonfinite",
+    "order": 3,
+    "title": "三、非谓语动词：不定式、动名词与分词",
+    "icon": "arrow.triangle.branch",
+    "summary": "将次要分句压缩为 to do / doing / done，在不损失信息量的前提下提升句式紧凑度。",
+    "topics": [
+      {
+        "id": "g_3_1",
+        "code": "3.1",
+        "title": "不定式（to do）与动名词（doing）功能分工",
+        "coreLogic": "不定式偏向“指向未来、目的与具体一次性动作”；动名词偏向“既成经验、抽象概念与名词化事件”。",
+        "formula": "目的状语：(In order) to do  |  出乎意料结果：only to do  |  一切介词之后：prep. + doing",
+        "details": [
+          "只接 doing 作宾语的高频动词：admit, avoid, appreciate, consider, delay, deny, enjoy, mind, practise, risk, suggest。",
+          "接 to do / doing 含义不同的动词：remember/forget/regret to do（未做）vs doing（已做）；stop to do（停下做另一件事）vs stop doing（停止当前事）。",
+          "高频“介词 to”陷阱（后必接名词或 doing）：look forward to, be devoted/committed to, contribute to, object to, adapt to。"
+        ],
+        "examples": [
+          {
+            "en": "Coastal wetlands contribute significantly to buffering storm surges and preserving biodiversity.",
+            "zh": "滨海湿地对缓冲风暴潮与保护生物多样性贡献显著。（contribute to 后接 buffering）"
+          }
+        ],
+        "examTip": "看到 lead to / be used to（习惯于）/ devote oneself to，务必警惕 to 是介词而非不定式符号！"
+      },
+      {
+        "id": "g_3_2",
+        "code": "3.2",
+        "title": "现在分词（doing）与过去分词（done）作定语和状语",
+        "coreLogic": "找准逻辑主语（作定语看被修饰名词，作状语看主句主语）：主动进行用 doing，被动完成用 done。",
+        "formula": "后置定语：Noun + doing / done...  |  分词状语：Doing / Having done / Done..., 主句 S + V",
+        "details": [
+          "分词后置定语等价于精简版定语从句：rays emitted by uranium salts = rays [which were] emitted by uranium salts。",
+          "防“垂悬分词”铁律：句首分词短语的逻辑主语必须与主句主语完全一致（Seen from the tower, the city looks vast）。",
+          "having done / having been done：当非谓语动作明显发生在主句谓语动作之前时使用。"
+        ],
+        "examples": [
+          {
+            "en": "Staple crops yield modest returns per square metre, making pricey city rooftops uneconomical.",
+            "zh": "主粮每平米回报有限，从而使得昂贵的城市屋顶缺乏经济可行性。"
+          }
+        ],
+        "examTip": "阅读中名词后紧跟的过去分词（如 bias embedded in papers）绝大多数是后置定语而非主句谓语！"
+      },
+      {
+        "id": "g_3_3",
+        "code": "3.3",
+        "title": "独立主格与“with + 宾语 + 宾补”复合结构",
+        "coreLogic": "当状语的逻辑主语与主句主语不同时，给非谓语自带一个逻辑主语即可合法并存。",
+        "formula": "with + 宾语 O + doing（主动）/ done（被动）/ to do（待办）/ 介词短语 / 形容词",
+        "details": [
+          "with + O + doing：宾语与动词为主动关系（with battery stations expanding rapidly）。",
+          "with + O + done：宾语与动词为被动完成关系（with all variables controlled）。",
+          "固定独立主格习语：Weather permitting（天气允许的话）, All things considered（通盘考虑）。"
+        ],
+        "examples": [
+          {
+            "en": "With battery-swapping stations expanding along freight corridors, fleets face shorter turnaround times.",
+            "zh": "随着换电站沿货运走廊不断铺开，车队面临的周转时间明显缩短。"
+          }
+        ],
+        "examTip": "雅思图表小作文高分模板：主句概括总趋势 + `, with + 具体分项 + rising to / accounting for X%`。"
+      }
+    ]
+  },
+  {
+    "id": "cat_4_clauses",
+    "order": 4,
+    "title": "四、三大从句体系：名词性从句、定语从句与状语从句",
+    "icon": "link",
+    "summary": "定从当“形容词”限缩名词，名从当“大名词”充当主宾表同位，状从当“副词”铺设逻辑路标。",
+    "topics": [
+      {
+        "id": "g_4_1",
+        "code": "4.1",
+        "title": "名词性从句四合一与 that / what 黄金判定法",
+        "coreLogic": "把完整分句打包成名词块，放入主语、宾语、表语或抽象名词后（同位语）。",
+        "formula": "从句不缺主宾表且为陈述句 → that  |  从句缺主宾表指物 → what  |  表“是否” → whether / if",
+        "details": [
+          "形式主语 It：It remains open to debate whether... 将沉重的主语从句后置。",
+          "同位语从句（考研与雅思高频长难句源头）：紧跟 fact, hypothesis, evidence, notion, consensus 等抽象名词后，用 that 展开其具体内容（that 不作成分但不可省）。",
+          "whether 专属位：主语从句句首、表语从句、同位语从句、介词后及直接连 or not 时只能用 whether。"
+        ],
+        "examples": [
+          {
+            "en": "Curie formulated the bold hypothesis that the ore contained trace amounts of an unknown element.",
+            "zh": "居里提出大胆假说：该矿石含有微量未知元素。（hypothesis 后接同位语从句）"
+          }
+        ],
+        "examTip": "区分定从与同位语从句：that 在从句里充当主语或宾语是定语从句；不充当任何成分纯解释名词内容是同位语从句。"
+      },
+      {
+        "id": "g_4_2",
+        "code": "4.2",
+        "title": "定语从句：关系代词、关系副词与“介词 + which”",
+        "coreLogic": "不看先行词是不是时间地点，只看先行词代入从句后充当“主宾表”还是“状语”！",
+        "formula": "从句缺主宾表 → who/whom/which/that  |  从句主干完整缺状语 → where/when/why (= 介词 + which)",
+        "details": [
+          "经典陷阱：The museum [which] we visited（作 visited 宾语用 which）vs The museum [where / in which] the painting hangs（作地点状语用 where）。",
+          "抽象地点先行词（case, stage, point, situation, environment）：从句完整表“在……情境下”常用 where。",
+          "介词前置铁律：介词后指物只用 which（禁用 that），指人只用 whom。"
+        ],
+        "examples": [
+          {
+            "en": "Autonomous labs create closed-loop environments where robotic synthesis accelerates material testing.",
+            "zh": "自主实验室营造出闭环环境，在其中机器人合成技术加速了材料测试。"
+          }
+        ],
+        "examTip": "阅读遇到 `名词 + 介词 + which`，直接把前面的名词代入 which 连同介词顺译即可。"
+      },
+      {
+        "id": "g_4_3",
+        "code": "4.3",
+        "title": "非限制性定语从句与“, which”指代整句",
+        "coreLogic": "逗号隔开的非限制性定从用于补充说明先行词或评价前面整个主句事件，不可用 that。",
+        "formula": "主句 S + V + O, which + 单数谓语动词...  |  many / 80% / neither + of whom(人) / which(物)",
+        "details": [
+          "which 指代整句：逗号后 which 代表主句整件事时，从句谓语动词必用第三人称单数。",
+          "as 与 which 区别：as 引导非限制性定从可放句首（As is illustrated in the table, ...），which 只能后置。",
+          "有无连词生死线：无 and 选 `, half of whom`（定语从句）；有 and 选 `, and half of them`（并列句）。"
+        ],
+        "examples": [
+          {
+            "en": "The trial recruited 400 volunteers, nearly half of whom reported measurable gains in stamina.",
+            "zh": "试验招募了 400 名志愿者，其中近一半报告耐力有了可量化的提升。"
+          }
+        ],
+        "examTip": "雅思大作文拓展因果链神器：主句陈述措施 + `, which in turn alleviates traffic congestion.`"
+      },
+      {
+        "id": "g_4_4",
+        "code": "4.4",
+        "title": "九大状语从句与高阶学术逻辑连词",
+        "coreLogic": "状语从句标定了分句间的让步、转折、条件与因果权重，直接揭示作者真正重心。",
+        "formula": "让步：while / whereas / albeit  |  条件：provided that / unless  |  原因：in that / given that",
+        "details": [
+          "while 三大考场义：① 当……时；② 然而（句中并列对比）；③ 尽管（句首让步 = although，考研与六级第一高频词）。",
+          "条件与预防连词：provided/providing (that)（只要，假如）；unless（除非）；lest / for fear that（以免）。",
+          "原因连词：in that（原因在于）、now that（既然）、given that（鉴于）。"
+        ],
+        "examples": [
+          {
+            "en": "While algorithmic models generate hypotheses rapidly, physical verification remains indispensable.",
+            "zh": "尽管算法模型能迅速生成假说，但物理验证依然不可或缺。"
+          }
+        ],
+        "examTip": "阅读主旨定位铁律：句首出现 While / Although / Despite 让步块，作者真正强调的核心论点永远在逗号后的主句！"
+      }
+    ]
+  },
+  {
+    "id": "cat_5_special",
+    "order": 5,
+    "title": "五、特殊句式：虚拟语气、倒装、强调与主谓一致",
+    "icon": "sparkles",
+    "summary": "通过时态后退或语序前置传达反事实假设、强烈语气焦点并严守主谓单复数对齐。",
+    "topics": [
+      {
+        "id": "g_5_1",
+        "code": "5.1",
+        "title": "虚拟语气：if 三态退格与建议命令类 (should) do",
+        "coreLogic": "把动词时态“往过去退一格”，以此标记违背现实的假设或强烈主观主张。",
+        "formula": "与现在相反：if did/were → would do  |  与过去相反：if had done → would have done",
+        "details": [
+          "省略 if 的虚拟倒装：当从句含 were / had / should 时可提至句首省去 if（Had they logged failures, bias would have dropped）。",
+          "含蓄条件虚拟：Without / But for + 名词，主句搭配 would/could (have done)。",
+          "建议要求类虚拟（suggest, insist, demand, recommend, imperative, essential）：从句一律用 `(should) + 动词原形`（注意 suggest 表“表明”或 insist 表“坚称某事实”时不用虚拟）。"
+        ],
+        "examples": [
+          {
+            "en": "Had urban planners preserved coastal marshes earlier, storm damage would have been far milder.",
+            "zh": "倘若城市规划者早些保护滨海沼泽，风暴损失本会轻微得多。"
+          }
+        ],
+        "examTip": "大作文对策段高分句：`It is imperative that authorities (should) enforce stricter emission standards.`"
+      },
+      {
+        "id": "g_5_2",
+        "code": "5.2",
+        "title": "部分倒装与完全倒装触发条件全集",
+        "coreLogic": "部分倒装只把“助动词/be/情态动词”提到主语前；完全倒装把整个谓语动词放到主语前。",
+        "formula": "部分倒装：否定词 / Only+状语 + 助动词/be/情态动词 + S + V  |  完全倒装：方位状语 + V + 名词主语",
+        "details": [
+          "否定词句首部分倒装：Never, Seldom, Rarely, Little, Hardly...when, No sooner...than, Not only...(前倒后不倒)。",
+          "Only + 状语置句首部分倒装：Only by deliberate practice can readers restore deep comprehension。",
+          "完全倒装：地点方位介词短语置句首且主语为名词（On top of the hall stands an urban farm）。"
+        ],
+        "examples": [
+          {
+            "en": "Not only does high-resilience infrastructure cut turnaround time, but it also lowers supply costs.",
+            "zh": "高韧性基础设施不仅缩短了周转时间，还降低了供应成本。"
+          }
+        ],
+        "examTip": "阅读碰到倒装句别慌，把提前的 does / can / had 放回主语后面即可瞬间还原正常语序。"
+      },
+      {
+        "id": "g_5_3",
+        "code": "5.3",
+        "title": "强调句型与主谓一致三大黄金原则",
+        "coreLogic": "强调句用 `It is/was ... that` 聚焦任意非谓语成分；主谓一致必须剥离长修饰找到核心主语词。",
+        "formula": "强调句剥壳检验：删去 It is/was 与 that/who 后剩余词汇仍能组成语法完整的句子",
+        "details": [
+          "强调句 vs 形式主语从句：删掉 It was...that 后完整即为强调句，不完整即为形式主语从句。",
+          "随远原则：主语后跟 `as well as / together with / along with / rather than` 时，谓语单复数只取决于最前面的主语。",
+          "就近原则：`either...or / neither...nor / not only...but also / there be`，谓语单复数紧跟最近的名词。"
+        ],
+        "examples": [
+          {
+            "en": "It was through four years of gruelling refinement that Curie isolated pure radium chloride.",
+            "zh": "正是通过四年的艰苦提纯，居里夫人才分离出纯净的氯化镭。"
+          }
+        ],
+        "examTip": "长主语写作自检：`The proliferation of digital devices among children` 核心词是单数 `proliferation`，谓语必用单数！"
+      }
+    ]
+  },
+  {
+    "id": "cat_6_strategy",
+    "order": 6,
+    "title": "六、考场实战：长难句剥洋葱拆解与跨句指代线索",
+    "icon": "scope",
+    "summary": "将语法规则转化为考场 10 秒拆解 50 词长难句与秒解段落配对/七选五的实战武器。",
+    "topics": [
+      {
+        "id": "g_6_1",
+        "code": "6.1",
+        "title": "长难句“三步剥洋葱”标准化切分法",
+        "coreLogic": "再复杂的学术长句也只是“1 套主干 + N 个后置定语/状语/从句块”的积木拼接。",
+        "formula": "① 圈连词与引导词断块 → ② 括出介词短语、非谓语与插入语 → ③ 提取裸主干 S + V + O",
+        "details": [
+          "第一步（标路标）：圈出 and/but/yet、从句引导词（that/which/where/while）以及冒号、破折号。",
+          "第二步（去枝叶）：把 `介词 + 名词` 短语、双逗号插入语以及名词后的 `doing / done` 短语用括号括起。",
+          "第三步（锁主干）：先读懂主干“谁做了什么”，再把括号修饰块按逻辑贴回对应名词或动词。"
+        ],
+        "examples": [
+          {
+            "en": "Critics (of autonomous labs) caution [that (without transparent failure logs), automated pipelines risk amplifying survivorship bias (embedded in published papers)].",
+            "zh": "主干：批评者警告 → 宾从主干：自动化管线恐放大幸存者偏差 → 补条件与后置定语。"
+          }
+        ],
+        "examTip": "考研与雅思细节题正确选项 90% 对应原句“主干谓语 + 核心宾语”的同义替换，把括号修饰细节篡改为主干的多为干扰项。"
+      },
+      {
+        "id": "g_6_2",
+        "code": "6.2",
+        "title": "冠词特指与代词指代（七选五与配对题破题锁扣）",
+        "coreLogic": "英语严禁无源指代：凡出现 `the / this / these / such + 名词`，前文必有其首次引入的先行实体。",
+        "formula": "首次登场：a / an + 单数名词（或零冠词复数） → 跨句复指：the / this / such + 原词或上位抽象词",
+        "details": [
+          "such / this + 上位概括词（this bottleneck, such an anomaly）：前一句必然具体描述了该瓶颈或反常现象。",
+          "单复数死锁：it / this / that 只能回指单数或整件事；they / these / those 只能回指复数名词。",
+          "零冠词泛指 vs the 特指：复数名词不加 the 表全类通称；加 the 必特指已被限定的那一批对象。"
+        ],
+        "examples": [
+          {
+            "en": "Pitchblende emitted far stronger radiation than expected. To explain this anomaly, Curie proposed a new element.",
+            "zh": "沥青铀矿辐射远超预期。为解释“这一反常现象（this anomaly）”，居里提出了新元素。"
+          }
+        ],
+        "examTip": "做考研七选五或四级段落匹配时，先圈出句首 `This / Such / Yet / Those`，按单复数和上下位词做跨句连线效率最高。"
+      }
+    ]
+  }
+]

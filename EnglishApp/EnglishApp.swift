@@ -7,12 +7,13 @@ struct EnglishApp: App {
 
     var body: some Scene {
         WindowGroup("English") {
-            WorkspaceRootView()
+            MainTabRootView()
                 .environment(libraryStore)
                 .environment(dataStore)
+                .preferredColorScheme(dataStore.preferredScheme)
         }
         #if os(macOS)
-        .defaultSize(width: 1340, height: 860)
+        .defaultSize(width: 1320, height: 860)
         #endif
     }
 }

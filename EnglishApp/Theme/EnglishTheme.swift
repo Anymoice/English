@@ -6,13 +6,9 @@ import UIKit
 #endif
 
 enum EnglishPalette {
-    /// Warm Ivory (#FAF7F2) in Light Mode, Deep Obsidian (#141518) in Dark Mode
     static let canvas = dynamicColor(light: 0xFAF7F2, dark: 0x141518)
-    /// Pure Paper (#FFFFFF) in Light Mode, Elevated Graphite (#23262B) in Dark Mode
     static let surface = dynamicColor(light: 0xFFFFFF, dark: 0x23262B)
-    /// Charcoal Ink (#1E2024) in Light Mode, Warm Off-White (#F2EFE9) in Dark Mode
     static let ink = dynamicColor(light: 0x1E2024, dark: 0xF2EFE9)
-    /// Terracotta Amber (#D97757) in Light Mode, Luminous Coral (#EB8263) in Dark Mode
     static let accent = dynamicColor(light: 0xD97757, dark: 0xEB8263)
 
     static func border(for scheme: ColorScheme) -> Color {
@@ -77,5 +73,19 @@ struct EnglishFlatCardModifier: ViewModifier {
 extension View {
     func englishFlatCard(cornerRadius: CGFloat = 12, isHighlighted: Bool = false) -> some View {
         modifier(EnglishFlatCardModifier(cornerRadius: cornerRadius, isHighlighted: isHighlighted))
+    }
+}
+
+struct EnglishRowIconBadge: View {
+    let systemName: String
+    var tint: Color = EnglishPalette.accent
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.system(size: 13.5, weight: .semibold))
+            .foregroundStyle(tint)
+            .frame(width: 28, height: 28)
+            .background(tint.opacity(0.14))
+            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }

@@ -11,7 +11,7 @@ PLUGIN_DIR="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$RES_DIR/SampleBundles"
 
-echo "[1/3] Compiling native macOS arm64 binary with Swift 6..."
+echo "[1/3] Compiling native macOS arm64 binary (English v0.2.0)..."
 SDK_PATH="$(xcrun --show-sdk-path)"
 SWIFT_FILES=()
 while IFS= read -r -d '' file; do
@@ -42,13 +42,13 @@ echo "[2/3] Packaging SampleBundles & generating macOS AppIcon.icns..."
 cp "$ROOT_DIR"/EnglishApp/Resources/SampleBundles/*.json "$RES_DIR/SampleBundles/"
 
 if [ -f "$ICON_SRC" ]; then
-  python3 - "$ICON_SRC" "$RES_DIR/AppIcon.icns" << 'PYEOF'
+  python3 - "$ICON_SRC" "$RES_DIR/AppIcon.icns" << 'ICNSEOF'
 import struct, sys
 png = open(sys.argv[1], "rb").read()
 chunk = b"ic10" + struct.pack(">I", 8 + len(png)) + png
 icns = b"icns" + struct.pack(">I", 8 + len(chunk)) + chunk
 open(sys.argv[2], "wb").write(icns)
-PYEOF
+ICNSEOF
 fi
 
 cat << 'EOF' > "$APP_BUNDLE/Contents/Info.plist"
@@ -73,9 +73,9 @@ cat << 'EOF' > "$APP_BUNDLE/Contents/Info.plist"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.1.0</string>
+    <string>0.2.0</string>
     <key>CFBundleVersion</key>
-    <string>1</string>
+    <string>2</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.education</string>
     <key>LSMinimumSystemVersion</key>

@@ -15,14 +15,22 @@ enum TranslationVisibility: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum CompactExamPane: String, CaseIterable, Identifiable {
+    case passage = "阅读原文"
+    case questions = "题目作答"
+
+    var id: String { rawValue }
+}
+
 @MainActor
 @Observable
 final class ExamSessionController {
     var stage: WorkspaceStage = .exam
     var translationMode: TranslationVisibility = .hidden
-    var useSerifTypography: Bool = true
+    var useSerifTypography: Bool
     var leftSplitRatio: CGFloat = 0.53
     var dragStartRatio: CGFloat?
+    var compactPane: CompactExamPane = .passage
 
     var userAnswers: [Int: String] = [:]
     var flaggedQuestions: Set<Int> = []
@@ -42,9 +50,10 @@ final class ExamSessionController {
 
     private let recommendedMinutes: Int
 
-    init(document: ArticleDocument) {
+    init(document: ArticleDocument, useSerif: Bool = true) {
         self.recommendedMinutes = document.recommendedMinutes
         self.remainingSeconds = document.recommendedMinutes * 60
+        self.useSerifTypography = useSerif
         self.focusedQuestionNumber = document.allQuestions.first?.number
     }
 
@@ -73,6 +82,7 @@ final class ExamSessionController {
 struct ExamSplitWorkspaceView: View {
     let document: ArticleDocument
     var session: ExamSessionController
+    var onExit: () -> Void
 
     @Environment(EnglishDataStore.self) private var dataStore
     @Environment(\.colorScheme) private var colorScheme
@@ -82,25 +92,36 @@ struct ExamSplitWorkspaceView: View {
     var body: some View {
         @Bindable var bindableSession = session
 
-        VStack(spacing: 0) {
-            topControlBar(bindableSession: bindableSession)
+        GeometryReader { geo in
+            let isWideLayout = geo.size.width >= 720
 
-            GeometryReader { geo in
-                let totalWidth = max(geo.size.width, 700)
-                let leftWidth = max(320, min(totalWidth - 320, totalWidth * session.leftSplitRatio))
+            VStack(spacing: 0) {
+                topControlBar(bindableSession: bindableSession, isWide: isWideLayout)
 
-                HStack(spacing: 0) {
-                    passagePane
-                        .frame(width: leftWidth)
-
-                    splitDivider(totalWidth: totalWidth)
-
-                    questionPane
-                        .frame(maxWidth: .infinity)
+                if !isWideLayout {
+                    compactModeSwitcher(bindableSession: bindableSession)
                 }
-            }
 
-            bottomNavigatorStrip
+                if isWideLayout {
+                    let totalWidth = geo.size.width
+                    let leftWidth = max(320, min(totalWidth - 320, totalWidth * session.leftSplitRatio))
+                    HStack(spacing: 0) {
+                        passagePane
+                            .frame(width: leftWidth)
+                        splitDivider(totalWidth: totalWidth)
+                        questionPane(isWide: true)
+                            .frame(maxWidth: .infinity)
+                    }
+                } else {
+                    if session.compactPane == .passage {
+                        passagePane
+                    } else {
+                        questionPane(isWide: false)
+                    }
+                }
+
+                bottomNavigatorStrip(isWide: isWideLayout)
+            }
         }
         .background(EnglishPalette.canvas)
         .onReceive(ticker) { _ in
@@ -113,32 +134,34 @@ struct ExamSplitWorkspaceView: View {
         .overlay(alignment: .top) {
             if let toast = session.savedWordToast {
                 Text(toast)
-                    .font(.subheadline.weight(.medium))
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 9)
+                    .font(.caption.weight(.semibold))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
                     .background(EnglishPalette.accent)
                     .foregroundStyle(.white)
                     .clipShape(Capsule())
-                    .padding(.top, 58)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .padding(.top, 56)
             }
         }
     }
 
-    // MARK: - Top Control Bar
-    private func topControlBar(@Bindable bindableSession: ExamSessionController) -> some View {
-        HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(document.collectionTitle) · \(document.title)")
-                    .font(.headline)
+    private func topControlBar(@Bindable bindableSession: ExamSessionController, isWide: Bool) -> some View {
+        HStack(spacing: 10) {
+            Button(action: onExit) {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                    Text("题库")
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(EnglishPalette.accent)
+            }
+            .buttonStyle(.plain)
+
+            if isWide {
+                Text(document.title)
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(EnglishPalette.ink)
                     .lineLimit(1)
-                if let subtitle = document.subtitle {
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                        .lineLimit(1)
-                }
             }
 
             Spacer()
@@ -147,24 +170,23 @@ struct ExamSplitWorkspaceView: View {
                 Button {
                     session.timerActive.toggle()
                 } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: session.timerActive ? "timer" : "pause.circle.fill")
                         Text(formatSeconds(session.remainingSeconds))
-                            .font(.system(.subheadline, design: .monospaced).weight(.semibold))
+                            .font(.system(.caption, design: .monospaced).weight(.bold))
                     }
-                    .padding(.horizontal, 11)
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(session.remainingSeconds < 180 ? EnglishPalette.accent.opacity(0.18) : EnglishPalette.canvas)
                     .foregroundStyle(session.remainingSeconds < 180 ? EnglishPalette.accent : EnglishPalette.ink)
                     .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
-                .help("点击暂停或继续倒计时")
             } else {
                 let score = gradedScore
-                Text("得分 \(score.correct) / \(score.total)")
-                    .font(.subheadline.weight(.bold))
-                    .padding(.horizontal, 12)
+                Text("\(score.correct)/\(score.total)")
+                    .font(.caption.monospacedDigit().weight(.bold))
+                    .padding(.horizontal, 10)
                     .padding(.vertical, 5)
                     .background(EnglishPalette.accent.opacity(0.16))
                     .foregroundStyle(EnglishPalette.accent)
@@ -176,28 +198,17 @@ struct ExamSplitWorkspaceView: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(width: 230)
+                .frame(maxWidth: isWide ? 220 : 185)
             }
-
-            Button {
-                session.useSerifTypography.toggle()
-            } label: {
-                Text(session.useSerifTypography ? "衬线 Aa" : "无衬线 Aa")
-                    .font(.caption.weight(.semibold))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .englishFlatCard(cornerRadius: 8)
-            }
-            .buttonStyle(.plain)
 
             if session.stage == .exam {
                 Button {
                     submitExam()
                 } label: {
-                    Text("交卷进入复盘")
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
+                    Text("交卷")
+                        .font(.caption.weight(.bold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
                         .background(EnglishPalette.accent)
                         .foregroundStyle(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -207,24 +218,33 @@ struct ExamSplitWorkspaceView: View {
                 Button {
                     session.resetToExamMode(firstQuestionNumber: document.allQuestions.first?.number)
                 } label: {
-                    Text("重刷本篇")
-                        .font(.subheadline.weight(.medium))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
+                    Text("重刷")
+                        .font(.caption.weight(.semibold))
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
                         .englishFlatCard(cornerRadius: 8)
                 }
                 .buttonStyle(.plain)
             }
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 9)
         .background(EnglishPalette.surface)
-        .overlay(alignment: .bottom) {
-            Divider()
-        }
+        .overlay(alignment: .bottom) { Divider() }
     }
 
-    // MARK: - Smooth 120fps Split Divider
+    private func compactModeSwitcher(@Bindable bindableSession: ExamSessionController) -> some View {
+        Picker("视图切换", selection: $bindableSession.compactPane) {
+            ForEach(CompactExamPane.allCases) { pane in
+                Text(pane.rawValue).tag(pane)
+            }
+        }
+        .pickerStyle(.segmented)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(EnglishPalette.surface)
+    }
+
     private func splitDivider(totalWidth: CGFloat) -> some View {
         Rectangle()
             .fill(EnglishPalette.border(for: colorScheme))
@@ -249,16 +269,25 @@ struct ExamSplitWorkspaceView: View {
             )
     }
 
-    // MARK: - Left Passage Reader Pane
     private var passagePane: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
+                VStack(alignment: .leading, spacing: 14) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(document.collectionTitle)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(EnglishPalette.accent)
+                        Text(document.title)
+                            .font(.title3.weight(.bold))
+                            .foregroundStyle(EnglishPalette.ink)
+                    }
+                    .padding(.horizontal, 4)
+
                     if session.stage == .review {
                         HStack(spacing: 8) {
                             Image(systemName: "hand.tap")
                                 .foregroundStyle(EnglishPalette.accent)
-                            Text("复盘精读已开启：点击右侧“定位原文”自动高亮证据句；点击原文任意英文单词即可查词并连同真题原句收入闪卡。")
+                            Text("复盘精读：点击任意英文单词即可查词并收入“单词 -> 真题生词本”。")
                                 .font(.caption)
                                 .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         }
@@ -273,11 +302,11 @@ struct ExamSplitWorkspaceView: View {
                                     Text(label)
                                         .font(.subheadline.weight(.bold))
                                         .foregroundStyle(EnglishPalette.accent)
-                                        .frame(width: 20, alignment: .leading)
+                                        .frame(width: 18, alignment: .leading)
                                         .padding(.top, 2)
                                 }
 
-                                VStack(alignment: .leading, spacing: 9) {
+                                VStack(alignment: .leading, spacing: 8) {
                                     ForEach(paragraph.sentences) { sentence in
                                         sentenceView(sentence, paragraphTranslation: paragraph.translation)
                                             .id(sentence.id)
@@ -298,11 +327,11 @@ struct ExamSplitWorkspaceView: View {
                                 }
                             }
                         }
-                        .padding(15)
+                        .padding(14)
                         .englishFlatCard(cornerRadius: 12)
                     }
                 }
-                .padding(18)
+                .padding(14)
             }
             .onChange(of: session.scrollTargetSentenceId) { _, targetId in
                 guard let targetId else { return }
@@ -317,6 +346,7 @@ struct ExamSplitWorkspaceView: View {
         )) {
             if let entry = session.selectedWordEntry, let sentence = session.selectedWordSentence {
                 wordLookupPopover(entry: entry, sentence: sentence)
+                    .presentationCompactAdaptation(.popover)
             }
         }
     }
@@ -379,14 +409,11 @@ struct ExamSplitWorkspaceView: View {
                 }
                 Spacer()
             }
-
             Text(entry.definition)
                 .font(.subheadline)
                 .foregroundStyle(EnglishPalette.ink)
                 .fixedSize(horizontal: false, vertical: true)
-
             Divider()
-
             Text(sentence.text)
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -395,7 +422,7 @@ struct ExamSplitWorkspaceView: View {
             Button {
                 saveWord(entry: entry, sentence: sentence)
             } label: {
-                Label("收入生词闪卡（附本句真题语境）", systemImage: "bookmark.fill")
+                Label("收入真题生词本", systemImage: "bookmark.fill")
                     .font(.subheadline.weight(.semibold))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
@@ -406,14 +433,13 @@ struct ExamSplitWorkspaceView: View {
             .buttonStyle(.plain)
         }
         .padding(16)
-        .frame(width: 320)
+        .frame(width: 300)
     }
 
-    // MARK: - Right Question Pane
-    private var questionPane: some View {
+    private func questionPane(isWide: Bool) -> some View {
         ScrollViewReader { proxy in
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     ForEach(document.questionGroups) { group in
                         VStack(alignment: .leading, spacing: 12) {
                             VStack(alignment: .leading, spacing: 4) {
@@ -461,8 +487,11 @@ struct ExamSplitWorkspaceView: View {
                                     onLocateEvidence: {
                                         session.focusedQuestionNumber = question.number
                                         session.activeEvidenceSentenceIds = Set(question.evidenceSentenceIds)
+                                        if !isWide {
+                                            session.compactPane = .passage
+                                        }
                                         session.scrollTargetSentenceId = nil
-                                        DispatchQueue.main.async {
+                                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
                                             session.scrollTargetSentenceId = question.evidenceSentenceIds.first
                                         }
                                     }
@@ -470,11 +499,11 @@ struct ExamSplitWorkspaceView: View {
                                 .id("q_\(question.number)")
                             }
                         }
-                        .padding(16)
+                        .padding(14)
                         .englishFlatCard(cornerRadius: 12)
                     }
                 }
-                .padding(18)
+                .padding(14)
             }
             .onChange(of: session.focusedQuestionNumber) { _, qNum in
                 guard let qNum else { return }
@@ -485,14 +514,12 @@ struct ExamSplitWorkspaceView: View {
         }
     }
 
-    // MARK: - Bottom Question Navigator
-    private var bottomNavigatorStrip: some View {
+    private func bottomNavigatorStrip(isWide: Bool) -> some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                Text("题号导航")
+                Text("题号")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                    .padding(.trailing, 4)
 
                 ForEach(document.allQuestions) { q in
                     let ans = session.userAnswers[q.number] ?? ""
@@ -502,6 +529,9 @@ struct ExamSplitWorkspaceView: View {
 
                     Button {
                         session.focusedQuestionNumber = q.number
+                        if !isWide && session.stage == .exam {
+                            session.compactPane = .questions
+                        }
                         if session.stage == .review {
                             session.activeEvidenceSentenceIds = Set(q.evidenceSentenceIds)
                             session.scrollTargetSentenceId = q.evidenceSentenceIds.first
@@ -529,13 +559,11 @@ struct ExamSplitWorkspaceView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 18)
-            .padding(.vertical, 9)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
         }
         .background(EnglishPalette.surface)
-        .overlay(alignment: .top) {
-            Divider()
-        }
+        .overlay(alignment: .top) { Divider() }
     }
 
     private func pillBackground(answered: Bool, correct: Bool) -> Color {
@@ -595,9 +623,9 @@ struct ExamSplitWorkspaceView: View {
         session.selectedWordEntry = nil
 
         withAnimation {
-            session.savedWordToast = "已加入闪卡：\(saved.lemma)（累计 \(saved.occurrences.count) 处真题/外刊语境）"
+            session.savedWordToast = "已收入真题生词本：\(saved.lemma)（共 \(saved.occurrences.count) 处考场语境）"
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
             withAnimation { session.savedWordToast = nil }
         }
     }
@@ -632,9 +660,7 @@ struct ParagraphTranslationBlock: View {
                 }
             }
             .onTapGesture {
-                if isMasked {
-                    onTapToggle()
-                }
+                if isMasked { onTapToggle() }
             }
     }
 }
@@ -709,7 +735,7 @@ struct QuestionCardView: View {
                 }
             }
         case .gapFill:
-            TextField("输入答案（已禁用自动拼写纠错）...", text: $answer)
+            TextField("输入答案（免自动纠错）...", text: $answer)
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()
                 #if os(iOS)
@@ -719,7 +745,7 @@ struct QuestionCardView: View {
         case .matching:
             let opts = sharedOptions ?? question.options ?? []
             HStack(spacing: 8) {
-                Text("匹配段落 / 选项：")
+                Text("选择段落：")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 ForEach(opts) { opt in
@@ -760,7 +786,7 @@ struct QuestionCardView: View {
             Divider()
             HStack {
                 Label(
-                    isCorrect ? "回答正确" : "标准答案：\(question.acceptedAnswers.joined(separator: " / "))",
+                    isCorrect ? "回答正确" : "答案：\(question.acceptedAnswers.joined(separator: " / "))",
                     systemImage: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill"
                 )
                 .font(.caption.weight(.bold))
@@ -769,7 +795,7 @@ struct QuestionCardView: View {
                 Spacer()
 
                 Button(action: onLocateEvidence) {
-                    Label("定位原文证据句", systemImage: "scope")
+                    Label("定位原文", systemImage: "scope")
                         .font(.caption.weight(.semibold))
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
@@ -783,14 +809,14 @@ struct QuestionCardView: View {
             if !question.paraphrases.isEmpty {
                 ForEach(question.paraphrases, id: \.questionPhrase) { pair in
                     HStack(spacing: 6) {
-                        Text("同义替换")
+                        Text("替换")
                             .font(.caption2.weight(.bold))
                             .padding(.horizontal, 5)
                             .padding(.vertical, 2)
                             .background(EnglishPalette.accent.opacity(0.14))
                             .foregroundStyle(EnglishPalette.accent)
                             .clipShape(RoundedRectangle(cornerRadius: 4))
-                        Text("\(pair.questionPhrase)  ↔  \(pair.passagePhrase)")
+                        Text("\(pair.questionPhrase) ↔ \(pair.passagePhrase)")
                             .font(.caption.weight(.medium))
                             .foregroundStyle(EnglishPalette.ink)
                     }

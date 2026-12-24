@@ -1,28 +1,28 @@
 import Foundation
 
 enum DocumentSourceType: String, Codable, CaseIterable, Identifiable, Sendable {
-    case ielts = "IELTS"
     case cet = "CET-4/6"
     case kaoyan = "考研英语"
+    case ielts = "IELTS"
     case cgtn = "CGTN 外刊"
 
     var id: String { rawValue }
 
     var badgeTitle: String {
         switch self {
-        case .ielts: return "雅思真题"
         case .cet: return "四六级"
         case .kaoyan: return "考研真题"
-        case .cgtn: return "CGTN 精读"
+        case .ielts: return "雅思真题"
+        case .cgtn: return "外刊拓展"
         }
     }
 
     var systemIcon: String {
         switch self {
-        case .ielts: return "graduationcap"
-        case .cet: return "doc.text"
-        case .kaoyan: return "books.vertical"
-        case .cgtn: return "newspaper"
+        case .cet: return "doc.text.fill"
+        case .kaoyan: return "books.vertical.fill"
+        case .ielts: return "graduationcap.fill"
+        case .cgtn: return "newspaper.fill"
         }
     }
 }
@@ -38,9 +38,7 @@ struct ArticleDocument: Codable, Identifiable, Hashable, Sendable {
     let paragraphs: [ArticleParagraph]
     let questionGroups: [QuestionGroup]
 
-    var isExamPaper: Bool {
-        !questionGroups.isEmpty
-    }
+    var isExamPaper: Bool { !questionGroups.isEmpty }
 
     var allQuestions: [QuestionItem] {
         questionGroups.flatMap(\.questions).sorted { $0.number < $1.number }
@@ -99,6 +97,77 @@ struct QuestionItem: Codable, Identifiable, Hashable, Sendable {
     let explanation: String
 
     var id: Int { number }
+}
+
+struct GrammarCategory: Codable, Identifiable, Hashable, Sendable {
+    let id: String
+    let order: Int
+    let title: String
+    let icon: String
+    let summary: String
+    let topics: [GrammarTopic]
+}
+
+struct GrammarExample: Codable, Hashable, Sendable {
+    let en: String
+    let zh: String
+}
+
+struct GrammarTopic: Codable, Identifiable, Hashable, Sendable {
+    let id: String
+    let code: String
+    let title: String
+    let coreLogic: String
+    let formula: String
+    let details: [String]
+    let examples: [GrammarExample]
+    let examTip: String
+}
+
+enum VocabDeckCategory: String, Codable, CaseIterable, Identifiable, Sendable {
+    case gaokao = "gaokao"
+    case cetKaoyan = "cet_kaoyan"
+    case toeflIelts = "toefl_ielts"
+    case collected = "collected"
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .gaokao: return "高考词汇"
+        case .cetKaoyan: return "四六级 · 考研"
+        case .toeflIelts: return "托福 · 雅思"
+        case .collected: return "真题生词本"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .gaokao: return "高考考纲 3500 高频核心词与书面表达搭配"
+        case .cetKaoyan: return "四六级与考研 5500 熟词僻义、学术动词与长难句词"
+        case .toeflIelts: return "托福与雅思学术场景高频词及考场同义替换库"
+        case .collected: return "刷题复盘中随手点选收集的一词多源真实考场例句"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .gaokao: return "sparkles.rectangle.stack"
+        case .cetKaoyan: return "books.vertical.fill"
+        case .toeflIelts: return "globe.americas.fill"
+        case .collected: return "bookmark.square.fill"
+        }
+    }
+}
+
+struct SeedVocabItem: Codable, Hashable, Sendable {
+    let lemma: String
+    let phonetic: String
+    let briefDefinition: String
+    let category: VocabDeckCategory
+    let examNote: String
+    let exampleEn: String
+    let exampleZh: String
 }
 
 enum AnswerEvaluator {

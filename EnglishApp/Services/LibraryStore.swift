@@ -1,86 +1,143 @@
 import Foundation
 import Observation
 
+enum MainTabItem: Int, CaseIterable, Identifiable {
+    case vocab = 0
+    case questionBank = 1
+    case grammar = 2
+    case profile = 3
+
+    var id: Int { rawValue }
+
+    var title: String {
+        switch self {
+        case .vocab: return "单词"
+        case .questionBank: return "题库"
+        case .grammar: return "语法"
+        case .profile: return "我的"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .vocab: return "character.book.closed.fill"
+        case .questionBank: return "doc.text.magnifyingglass"
+        case .grammar: return "text.book.closed.fill"
+        case .profile: return "person.crop.circle.fill"
+        }
+    }
+}
+
+enum VocabStudyMode: String, CaseIterable, Identifiable {
+    case flashcard = "闪卡背诵"
+    case list = "词表速刷"
+
+    var id: String { rawValue }
+}
+
+enum QuestionBankFilter: String, CaseIterable, Identifiable {
+    case all = "全部真题"
+    case cet = "四六级"
+    case kaoyan = "考研"
+    case ielts = "雅思"
+
+    var id: String { rawValue }
+}
+
 @MainActor
 @Observable
 final class LibraryStore {
+    var selectedTab: MainTabItem = .vocab
+
+    var selectedVocabCategory: VocabDeckCategory = .toeflIelts
+    var vocabStudyMode: VocabStudyMode = .flashcard
+    var vocabSearchText: String = ""
+    var flashcardRevealed: Bool = false
+    var maskDefinitionsInList: Bool = false
+    var revealedListWordIds: Set<String> = []
+
     var documents: [ArticleDocument] = []
-    var selectedFilter: SidebarSection = .all
-    var selectedDocumentId: String?
+    var bankFilter: QuestionBankFilter = .all
+    var activeExamDocument: ArticleDocument?
     var showingImporter: Bool = false
     var importErrorMessage: String?
-    var flashcardRevealed: Bool = false
+
+    var grammarCategories: [GrammarCategory] = []
+    var selectedGrammarCategoryId: String = "all"
+    var grammarSearchText: String = ""
+    var showBookmarkedGrammarOnly: Bool = false
+
+    var showingResetConfirmation: Bool = false
 
     private var examSessions: [String: ExamSessionController] = [:]
-    private var readerSessions: [String: ReaderSessionController] = [:]
-
-    enum SidebarSection: String, CaseIterable, Identifiable {
-        case all = "全部文库"
-        case ielts = "雅思真题"
-        case cet = "四六级真题"
-        case kaoyan = "考研英语"
-        case cgtn = "CGTN 外刊"
-        case flashcards = "单词闪卡舱"
-        case history = "刷题档案"
-
-        var id: String { rawValue }
-
-        var icon: String {
-            switch self {
-            case .all: return "tray.full"
-            case .ielts: return "graduationcap"
-            case .cet: return "doc.text"
-            case .kaoyan: return "books.vertical"
-            case .cgtn: return "newspaper"
-            case .flashcards: return "rectangle.stack.fill"
-            case .history: return "chart.bar.doc.horizontal"
-            }
-        }
-    }
 
     init() {
         loadAllDocuments()
+        loadGrammarCompendium()
     }
 
-    var filteredDocuments: [ArticleDocument] {
-        switch selectedFilter {
-        case .all, .flashcards, .history:
-            return documents
-        case .ielts:
-            return documents.filter { $0.sourceType == .ielts }
+    var examBankDocuments: [ArticleDocument] {
+        let exams = documents.filter(\.isExamPaper)
+        switch bankFilter {
+        case .all:
+            return exams
         case .cet:
-            return documents.filter { $0.sourceType == .cet }
+            return exams.filter { $0.sourceType == .cet }
         case .kaoyan:
-            return documents.filter { $0.sourceType == .kaoyan }
-        case .cgtn:
-            return documents.filter { $0.sourceType == .cgtn }
+            return exams.filter { $0.sourceType == .kaoyan }
+        case .ielts:
+            return exams.filter { $0.sourceType == .ielts }
         }
     }
 
-    var activeDocument: ArticleDocument? {
-        if let selectedDocumentId,
-           let matched = filteredDocuments.first(where: { $0.id == selectedDocumentId }) {
-            return matched
-        }
-        return filteredDocuments.first
+    var allGrammarTopicsCount: Int {
+        grammarCategories.reduce(0) { $0 + $1.topics.count }
     }
 
-    func examSession(for document: ArticleDocument) -> ExamSessionController {
+    func filteredGrammarCategories(bookmarkedIds: Set<String>) -> [GrammarCategory] {
+        let query = grammarSearchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return grammarCategories.compactMap { cat in
+            if selectedGrammarCategoryId != "all" && cat.id != selectedGrammarCategoryId {
+                return nil
+            }
+            let matchingTopics = cat.topics.filter { topic in
+                if showBookmarkedGrammarOnly && !bookmarkedIds.contains(topic.id) {
+                    return false
+                }
+                guard !query.isEmpty else { return true }
+                return topic.title.lowercased().contains(query)
+                    || topic.coreLogic.lowercased().contains(query)
+                    || topic.formula.lowercased().contains(query)
+                    || topic.examTip.lowercased().contains(query)
+                    || topic.details.contains(where: { $0.lowercased().contains(query) })
+            }
+            guard !matchingTopics.isEmpty else { return nil }
+            return GrammarCategory(
+                id: cat.id,
+                order: cat.order,
+                title: cat.title,
+                icon: cat.icon,
+                summary: cat.summary,
+                topics: matchingTopics
+            )
+        }
+    }
+
+    func examSession(for document: ArticleDocument, defaultSerif: Bool) -> ExamSessionController {
         if let existing = examSessions[document.id] {
             return existing
         }
-        let created = ExamSessionController(document: document)
+        let created = ExamSessionController(document: document, useSerif: defaultSerif)
         examSessions[document.id] = created
         return created
     }
 
-    func readerSession(for document: ArticleDocument) -> ReaderSessionController {
-        if let existing = readerSessions[document.id] {
-            return existing
+    func toggleWordRowReveal(_ id: String) {
+        if revealedListWordIds.contains(id) {
+            revealedListWordIds.remove(id)
+        } else {
+            revealedListWordIds.insert(id)
         }
-        let created = ReaderSessionController()
-        readerSessions[document.id] = created
-        return created
     }
 
     private var userPacksDirectory: URL? {
@@ -104,6 +161,10 @@ final class LibraryStore {
 
         let decoder = JSONDecoder()
         for url in (externalURLs + rootURLs + subURLs) {
+            let fname = url.lastPathComponent
+            if fname == "vocab_packs.json" || fname == "grammar_compendium.json" {
+                continue
+            }
             if let data = try? Data(contentsOf: url),
                let doc = try? decoder.decode(ArticleDocument.self, from: data),
                !loaded.contains(where: { $0.id == doc.id }) {
@@ -111,9 +172,20 @@ final class LibraryStore {
             }
         }
         documents = loaded.sorted { $0.id < $1.id }
-        if selectedDocumentId == nil {
-            selectedDocumentId = documents.first?.id
+    }
+
+    func loadGrammarCompendium() {
+        let urls = [
+            Bundle.main.url(forResource: "grammar_compendium", withExtension: "json", subdirectory: "SampleBundles"),
+            Bundle.main.url(forResource: "grammar_compendium", withExtension: "json"),
+        ].compactMap { $0 }
+
+        guard let url = urls.first,
+              let data = try? Data(contentsOf: url),
+              let decoded = try? JSONDecoder().decode([GrammarCategory].self, from: data) else {
+            return
         }
+        grammarCategories = decoded.sorted { $0.order < $1.order }
     }
 
     func importDocument(from securityScopedURL: URL) throws -> ArticleDocument {
@@ -128,7 +200,6 @@ final class LibraryStore {
             try data.write(to: destination, options: .atomic)
         }
         loadAllDocuments()
-        selectedDocumentId = doc.id
         return doc
     }
 }
