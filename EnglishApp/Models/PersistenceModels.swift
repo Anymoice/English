@@ -50,6 +50,28 @@ enum WordBookListFilter: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
 }
 
+struct InProgressExamDraft: Codable, Hashable, Sendable {
+    var userAnswers: [Int: String]
+    var subjectiveDrafts: [Int: String]
+    var flaggedQuestions: Set<Int>
+    var elapsedSeconds: Int
+    var updatedAt: Date
+
+    init(
+        userAnswers: [Int: String] = [:],
+        subjectiveDrafts: [Int: String] = [:],
+        flaggedQuestions: Set<Int> = [],
+        elapsedSeconds: Int = 0,
+        updatedAt: Date = .now
+    ) {
+        self.userAnswers = userAnswers
+        self.subjectiveDrafts = subjectiveDrafts
+        self.flaggedQuestions = flaggedQuestions
+        self.elapsedSeconds = elapsedSeconds
+        self.updatedAt = updatedAt
+    }
+}
+
 struct WordProgressRecord: Codable, Hashable, Sendable {
     var isStarred: Bool
     var createdAt: Date
@@ -57,6 +79,7 @@ struct WordProgressRecord: Codable, Hashable, Sendable {
     var stability: Double
     var difficulty: Double
     var reviewCount: Int
+    var updatedAt: Date
 
     init(
         isStarred: Bool = false,
@@ -64,7 +87,8 @@ struct WordProgressRecord: Codable, Hashable, Sendable {
         nextReviewAt: Date = .now,
         stability: Double = 1.0,
         difficulty: Double = 5.0,
-        reviewCount: Int = 0
+        reviewCount: Int = 0,
+        updatedAt: Date = .now
     ) {
         self.isStarred = isStarred
         self.createdAt = createdAt
@@ -72,6 +96,23 @@ struct WordProgressRecord: Codable, Hashable, Sendable {
         self.stability = stability
         self.difficulty = difficulty
         self.reviewCount = reviewCount
+        self.updatedAt = updatedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case isStarred, createdAt, nextReviewAt, stability, difficulty, reviewCount, updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        isStarred = try c.decodeIfPresent(Bool.self, forKey: .isStarred) ?? false
+        let created = try c.decodeIfPresent(Date.self, forKey: .createdAt) ?? .now
+        createdAt = created
+        nextReviewAt = try c.decodeIfPresent(Date.self, forKey: .nextReviewAt) ?? .now
+        stability = try c.decodeIfPresent(Double.self, forKey: .stability) ?? 1.0
+        difficulty = try c.decodeIfPresent(Double.self, forKey: .difficulty) ?? 5.0
+        reviewCount = try c.decodeIfPresent(Int.self, forKey: .reviewCount) ?? 0
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? created
     }
 
     var isMastered: Bool {
@@ -88,21 +129,22 @@ struct WordProgressRecord: Codable, Hashable, Sendable {
 
     mutating func applyReview(grade: Int, now: Date = .now) {
         reviewCount += 1
+        updatedAt = now
         let multiplier: Double
         switch grade {
-        case 1:
+        case 1: // 忘记
             stability = max(0.5, stability * 0.5)
             difficulty = min(10.0, difficulty + 0.8)
             multiplier = 0.02
-        case 2:
+        case 2: // 模糊
             stability = max(1.0, stability * 1.25)
             difficulty = min(10.0, difficulty + 0.3)
             multiplier = 1.0
         case 3:
-            stability = max(1.8, stability * 2.2)
-            difficulty = max(1.0, difficulty - 0.15)
+            stability = max(2.2, stability * 2.4)
+            difficulty = max(1.0, difficulty - 0.25)
             multiplier = stability
-        default:
+        default: // 认识
             stability = max(3.5, stability * 3.2)
             difficulty = max(1.0, difficulty - 0.45)
             multiplier = stability * 1.35
@@ -114,6 +156,7 @@ struct WordProgressRecord: Codable, Hashable, Sendable {
         reviewCount = max(2, reviewCount + 1)
         stability = max(7.0, stability * 3.0)
         nextReviewAt = now.addingTimeInterval(14 * 86_400)
+        updatedAt = now
     }
 }
 
@@ -348,7 +391,7 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
 
         if bookId == VocabBookMeta.collectedBook.id {
             for occ in occurrences where !occ.sentenceId.hasPrefix("seed_") {
-                push(VocabExampleItem(en: occ.sentenceText, zh: occ.sentenceTranslation, source: "真题精读自收 · \(occ.sourceTitle)"))
+                push(VocabExampleItem(en: occ.sentenceText, zh: occ.sentenceTranslation, source: "真题自收 · \(occ.sourceTitle)"))
             }
         }
         for ex in examples {
@@ -427,14 +470,17 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
 }
 
 struct EnglishPersistedSnapshot: Codable, Sendable {
-    var schemaVersion: Int = 6
+    var schemaVersion: Int = 7
+    var preferencesUpdatedAt: Date = .now
     var activeWordBookId: String = "ky_core"
     var smartWordOrderEnabled: Bool = true
     var attempts: [AttemptRecord] = []
+    var inProgressExams: [String: InProgressExamDraft] = [:]
     var wordProgress: [String: WordProgressRecord] = [:]
     var collectedWords: [VocabWord] = []
     var masteredGrammarTopicIds: Set<String> = []
     var bookmarkedGrammarTopicIds: Set<String> = []
+    var grammarQuizRecords: [String: Int] = [:]
     var dailyActivityCounts: [String: Int] = [:]
     var dailyNewWordsCounts: [String: Int] = [:]
     var dailyReviewWordsCounts: [String: Int] = [:]
@@ -444,22 +490,25 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
     var targetGoal: StudyGoalTarget = .kaoyan
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, activeWordBookId, smartWordOrderEnabled, attempts
-        case wordProgress, collectedWords, vocabWords
-        case masteredGrammarTopicIds, bookmarkedGrammarTopicIds, dailyActivityCounts
-        case dailyNewWordsCounts, dailyReviewWordsCounts
+        case schemaVersion, preferencesUpdatedAt, activeWordBookId, smartWordOrderEnabled
+        case attempts, inProgressExams, wordProgress, collectedWords, vocabWords
+        case masteredGrammarTopicIds, bookmarkedGrammarTopicIds, grammarQuizRecords
+        case dailyActivityCounts, dailyNewWordsCounts, dailyReviewWordsCounts
         case dailyWordGoal, appearance, preferSerifPassageFont, targetGoal
     }
 
     init(
-        schemaVersion: Int = 6,
+        schemaVersion: Int = 7,
+        preferencesUpdatedAt: Date = .now,
         activeWordBookId: String = "ky_core",
         smartWordOrderEnabled: Bool = true,
         attempts: [AttemptRecord] = [],
+        inProgressExams: [String: InProgressExamDraft] = [:],
         wordProgress: [String: WordProgressRecord] = [:],
         collectedWords: [VocabWord] = [],
         masteredGrammarTopicIds: Set<String> = [],
         bookmarkedGrammarTopicIds: Set<String> = [],
+        grammarQuizRecords: [String: Int] = [:],
         dailyActivityCounts: [String: Int] = [:],
         dailyNewWordsCounts: [String: Int] = [:],
         dailyReviewWordsCounts: [String: Int] = [:],
@@ -469,13 +518,16 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         targetGoal: StudyGoalTarget = .kaoyan
     ) {
         self.schemaVersion = schemaVersion
+        self.preferencesUpdatedAt = preferencesUpdatedAt
         self.activeWordBookId = activeWordBookId
         self.smartWordOrderEnabled = smartWordOrderEnabled
         self.attempts = attempts
+        self.inProgressExams = inProgressExams
         self.wordProgress = wordProgress
         self.collectedWords = collectedWords
         self.masteredGrammarTopicIds = masteredGrammarTopicIds
         self.bookmarkedGrammarTopicIds = bookmarkedGrammarTopicIds
+        self.grammarQuizRecords = grammarQuizRecords
         self.dailyActivityCounts = dailyActivityCounts
         self.dailyNewWordsCounts = dailyNewWordsCounts
         self.dailyReviewWordsCounts = dailyReviewWordsCounts
@@ -487,15 +539,16 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 5
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 6
+        preferencesUpdatedAt = try c.decodeIfPresent(Date.self, forKey: .preferencesUpdatedAt) ?? Date(timeIntervalSince1970: 0)
         activeWordBookId = try c.decodeIfPresent(String.self, forKey: .activeWordBookId) ?? "ky_core"
         smartWordOrderEnabled = try c.decodeIfPresent(Bool.self, forKey: .smartWordOrderEnabled) ?? true
         attempts = try c.decodeIfPresent([AttemptRecord].self, forKey: .attempts) ?? []
+        inProgressExams = try c.decodeIfPresent([String: InProgressExamDraft].self, forKey: .inProgressExams) ?? [:]
 
         var decodedProgress = try c.decodeIfPresent([String: WordProgressRecord].self, forKey: .wordProgress) ?? [:]
         var decodedCollected = try c.decodeIfPresent([VocabWord].self, forKey: .collectedWords) ?? []
 
-        // Seamless migration from v0.7.0 and earlier full vocabWords array -> delta wordProgress + collectedWords
         if let legacyWords = try c.decodeIfPresent([VocabWord].self, forKey: .vocabWords), !legacyWords.isEmpty {
             let collectedId = VocabBookMeta.collectedBook.id
             var collectedByLemma = Dictionary(uniqueKeysWithValues: decodedCollected.map { ($0.lemma, $0) })
@@ -533,6 +586,7 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         collectedWords = decodedCollected
         masteredGrammarTopicIds = try c.decodeIfPresent(Set<String>.self, forKey: .masteredGrammarTopicIds) ?? []
         bookmarkedGrammarTopicIds = try c.decodeIfPresent(Set<String>.self, forKey: .bookmarkedGrammarTopicIds) ?? []
+        grammarQuizRecords = try c.decodeIfPresent([String: Int].self, forKey: .grammarQuizRecords) ?? [:]
         dailyActivityCounts = try c.decodeIfPresent([String: Int].self, forKey: .dailyActivityCounts) ?? [:]
         dailyNewWordsCounts = try c.decodeIfPresent([String: Int].self, forKey: .dailyNewWordsCounts) ?? [:]
         dailyReviewWordsCounts = try c.decodeIfPresent([String: Int].self, forKey: .dailyReviewWordsCounts) ?? [:]
@@ -544,14 +598,17 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(6, forKey: .schemaVersion)
+        try c.encode(7, forKey: .schemaVersion)
+        try c.encode(preferencesUpdatedAt, forKey: .preferencesUpdatedAt)
         try c.encode(activeWordBookId, forKey: .activeWordBookId)
         try c.encode(smartWordOrderEnabled, forKey: .smartWordOrderEnabled)
         try c.encode(attempts, forKey: .attempts)
+        try c.encode(inProgressExams, forKey: .inProgressExams)
         try c.encode(wordProgress, forKey: .wordProgress)
         try c.encode(collectedWords, forKey: .collectedWords)
         try c.encode(masteredGrammarTopicIds, forKey: .masteredGrammarTopicIds)
         try c.encode(bookmarkedGrammarTopicIds, forKey: .bookmarkedGrammarTopicIds)
+        try c.encode(grammarQuizRecords, forKey: .grammarQuizRecords)
         try c.encode(dailyActivityCounts, forKey: .dailyActivityCounts)
         try c.encode(dailyNewWordsCounts, forKey: .dailyNewWordsCounts)
         try c.encode(dailyReviewWordsCounts, forKey: .dailyReviewWordsCounts)
@@ -584,14 +641,17 @@ struct BookDetailedStats: Sendable {
 @MainActor
 @Observable
 final class EnglishDataStore {
+    var preferencesUpdatedAt: Date = .now
     var activeWordBookId: String = "ky_core"
     var smartWordOrderEnabled: Bool = true
     var catalogBooks: [VocabBookMeta] = []
     var attempts: [AttemptRecord] = []
+    var inProgressExams: [String: InProgressExamDraft] = [:]
     var wordProgress: [String: WordProgressRecord] = [:]
     var collectedWords: [VocabWord] = []
     var masteredGrammarTopicIds: Set<String> = []
     var bookmarkedGrammarTopicIds: Set<String> = []
+    var grammarQuizRecords: [String: Int] = [:]
     var dailyActivityCounts: [String: Int] = [:]
     var dailyNewWordsCounts: [String: Int] = [:]
     var dailyReviewWordsCounts: [String: Int] = [:]
@@ -599,6 +659,9 @@ final class EnglishDataStore {
     var appearance: AppearancePreference = .system
     var preferSerifPassageFont: Bool = true
     var targetGoal: StudyGoalTarget = .kaoyan
+
+    /// Attached iCloud Drive Folder Sync Service (pushes automatically on study mutations)
+    weak var cloudSyncService: ICloudFolderSyncService?
 
     private let storageURL: URL
     private let lexicon = SyllabusLexiconService.shared
@@ -656,6 +719,52 @@ final class EnglishDataStore {
         return nil
     }
 
+    /// Fast lookup set of all collected or starred headwords/surface forms for passage inline marking
+    var collectedOrStarredLemmas: Set<String> {
+        var set = Set<String>()
+        for cw in collectedWords {
+            set.insert(cw.lemma.lowercased())
+            for occ in cw.occurrences {
+                let surf = occ.surfaceForm.trimmingCharacters(in: .punctuationCharacters).lowercased()
+                if !surf.isEmpty { set.insert(surf) }
+            }
+        }
+        for (wid, rec) in wordProgress where rec.isStarred {
+            if let (_, lemma) = parseWordId(wid) {
+                set.insert(lemma)
+            }
+        }
+        return set
+    }
+
+    func isLemmaInNotebook(_ rawLemma: String) -> Bool {
+        let key = rawLemma.trimmingCharacters(in: .punctuationCharacters).lowercased()
+        if collectedWords.contains(where: { $0.lemma == key }) { return true }
+        for (wid, rec) in wordProgress where rec.isStarred {
+            if wid.hasSuffix("_" + key), let (_, lem) = parseWordId(wid), lem == key {
+                return true
+            }
+        }
+        return false
+    }
+
+    func removeWordFromNotebook(lemma rawLemma: String) {
+        let key = rawLemma.trimmingCharacters(in: .punctuationCharacters).lowercased()
+        collectedWords.removeAll { $0.lemma == key }
+        for wid in Array(wordProgress.keys) where wid.hasSuffix("_" + key) {
+            if let (_, lem) = parseWordId(wid), lem == key, var rec = wordProgress[wid], rec.isStarred {
+                rec.isStarred = false
+                rec.updatedAt = .now
+                if rec.isDefaultUntouched {
+                    wordProgress.removeValue(forKey: wid)
+                } else {
+                    wordProgress[wid] = rec
+                }
+            }
+        }
+        saveToDisk()
+    }
+
     var wordBooksOnly: [VocabBookMeta] {
         catalogBooks.filter { $0.kind == .word }
     }
@@ -682,8 +791,20 @@ final class EnglishDataStore {
         return wordBooksOnly.filter { $0.stage == stage }
     }
 
+    func books(forDeskTab tab: VocabDeskFilterTab) -> [VocabBookMeta] {
+        switch tab {
+        case .gaokao: return wordBooks(for: .gaokao)
+        case .cet: return wordBooks(for: .cet)
+        case .kaoyan: return wordBooks(for: .kaoyan)
+        case .toeflIelts: return wordBooks(for: .toeflIelts)
+        case .phrases: return phraseBooksOnly
+        case .collected: return [VocabBookMeta.collectedBook]
+        }
+    }
+
     func setActiveBook(_ bookId: String) {
         activeWordBookId = bookId
+        preferencesUpdatedAt = .now
         saveToDisk()
     }
 
@@ -691,7 +812,6 @@ final class EnglishDataStore {
         !collectedWords.isEmpty || wordProgress.values.contains(where: \.isStarred)
     }
 
-    /// Hydrates a complete 7-dimension VocabWord by ID on demand (<0.15ms)
     func fullWord(forId wordId: String) -> VocabWord? {
         if let cWord = collectedWords.first(where: { $0.id == wordId }) {
             if cWord.etymology.isEmpty || cWord.derivatives.isEmpty,
@@ -717,6 +837,15 @@ final class EnglishDataStore {
             progress: wordProgress[wordId],
             extraOccurrences: extraOccs
         )
+    }
+
+    func fullWordForLemma(_ rawLemma: String) -> VocabWord? {
+        let key = rawLemma.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let cw = collectedWords.first(where: { $0.lemma == key }) {
+            return fullWord(forId: cw.id)
+        }
+        let bid = preferredBookId(forLemma: key)
+        return fullWord(forId: "\(bid)_\(key)")
     }
 
     func sampleWord(inBook bookId: String) -> VocabWord? {
@@ -762,7 +891,6 @@ final class EnglishDataStore {
         return hits
     }
 
-    /// Lightweight row items for 120fps scrolling across 3,600–6,474 word syllabus books
     func rowItems(
         inBook bookId: String,
         searchText: String = "",
@@ -796,7 +924,6 @@ final class EnglishDataStore {
                 }
             }
 
-            // Also surface starred official syllabus words inside the collected/starred notebook
             let starredKeys = wordProgress.compactMap { $0.value.isStarred ? $0.key : nil }.sorted()
             for wordId in starredKeys {
                 guard let (bid, lemma) = parseWordId(wordId),
@@ -893,12 +1020,9 @@ final class EnglishDataStore {
                 if row.reviewCount == 0 {
                     unlearned.append(row.id)
                 } else {
-                    let nextAt: Date
-                    if let cw = collectedWords.first(where: { $0.id == row.id }) {
-                        nextAt = cw.nextReviewAt
-                    } else {
-                        nextAt = wordProgress[row.id]?.nextReviewAt ?? now
-                    }
+                    let nextAt = collectedWords.first(where: { $0.id == row.id })?.nextReviewAt
+                        ?? wordProgress[row.id]?.nextReviewAt
+                        ?? now
                     if nextAt <= now {
                         due.append(row.id)
                     }
@@ -906,7 +1030,7 @@ final class EnglishDataStore {
             }
             let combined = due + Array(unlearned.prefix(dailyWordGoal))
             if !combined.isEmpty { return combined }
-            return Array(rows.map(\.id).prefix(max(12, min(dailyWordGoal, rows.count))))
+            return Array(rows.map(\.id).prefix(max(10, min(dailyWordGoal, rows.count))))
         }
 
         let orderedLemmas = smartWordOrderEnabled
@@ -939,7 +1063,7 @@ final class EnglishDataStore {
         if !combined.isEmpty {
             return combined
         }
-        return Array(orderedLemmas.prefix(max(12, min(dailyWordGoal, orderedLemmas.count))).map { prefix + $0 })
+        return Array(orderedLemmas.prefix(max(10, min(dailyWordGoal, orderedLemmas.count))).map { prefix + $0 })
     }
 
     func detailedStats(forBook bookId: String) -> BookDetailedStats {
@@ -1025,6 +1149,7 @@ final class EnglishDataStore {
                         rec.stability = 1.0
                         rec.difficulty = 5.0
                         rec.nextReviewAt = .now
+                        rec.updatedAt = .now
                         wordProgress[key] = rec
                     } else {
                         wordProgress.removeValue(forKey: key)
@@ -1037,6 +1162,18 @@ final class EnglishDataStore {
 
     func clearAttempts(forDocumentIds ids: Set<String>) {
         attempts.removeAll { ids.contains($0.documentId) }
+        for id in ids {
+            inProgressExams.removeValue(forKey: id)
+        }
+        saveToDisk()
+    }
+
+    func saveInProgressExam(documentId: String, draft: InProgressExamDraft?) {
+        if let draft, (!draft.userAnswers.isEmpty || !draft.subjectiveDrafts.isEmpty || !draft.flaggedQuestions.isEmpty) {
+            inProgressExams[documentId] = draft
+        } else {
+            inProgressExams.removeValue(forKey: documentId)
+        }
         saveToDisk()
     }
 
@@ -1070,6 +1207,7 @@ final class EnglishDataStore {
 
     func recordAttempt(_ record: AttemptRecord) {
         attempts.insert(record, at: 0)
+        inProgressExams.removeValue(forKey: record.documentId)
         bumpTodayActivity(by: max(1, record.totalCount))
         saveToDisk()
     }
@@ -1179,11 +1317,28 @@ final class EnglishDataStore {
         } else {
             var rec = wordProgress[wordId] ?? WordProgressRecord()
             rec.isStarred.toggle()
+            rec.updatedAt = .now
             if rec.isDefaultUntouched {
                 wordProgress.removeValue(forKey: wordId)
             } else {
                 wordProgress[wordId] = rec
             }
+        }
+        saveToDisk()
+    }
+
+    func recordGrammarQuizSelection(quizId: String, optionIndex: Int) {
+        let wasFirstAnswer = grammarQuizRecords[quizId] == nil
+        grammarQuizRecords[quizId] = optionIndex
+        if wasFirstAnswer {
+            bumpTodayActivity(by: 1)
+        }
+        saveToDisk()
+    }
+
+    func clearGrammarQuizSelections(quizIds: [String]) {
+        for qid in quizIds {
+            grammarQuizRecords.removeValue(forKey: qid)
         }
         saveToDisk()
     }
@@ -1219,19 +1374,122 @@ final class EnglishDataStore {
         if let preferSerif { self.preferSerifPassageFont = preferSerif }
         if let targetGoal { self.targetGoal = targetGoal }
         if let smartOrder { self.smartWordOrderEnabled = smartOrder }
+        preferencesUpdatedAt = .now
         saveToDisk()
     }
 
     func resetLearningProgress() {
         attempts = []
+        inProgressExams = [:]
         masteredGrammarTopicIds = []
         bookmarkedGrammarTopicIds = []
+        grammarQuizRecords = [:]
         dailyActivityCounts = [:]
         dailyNewWordsCounts = [:]
         dailyReviewWordsCounts = [:]
         wordProgress = [:]
         collectedWords = []
+        preferencesUpdatedAt = .now
         saveToDisk()
+    }
+
+    // MARK: - Non-Destructive Bidirectional iCloud Snapshot Merge
+
+    func mergeRemoteSnapshot(_ remote: EnglishPersistedSnapshot, applyLocallyWithoutCloudLoop: Bool = false) {
+        // 1. Preferences: adopt newer preferencesUpdatedAt
+        if remote.preferencesUpdatedAt > self.preferencesUpdatedAt {
+            self.preferencesUpdatedAt = remote.preferencesUpdatedAt
+            self.activeWordBookId = remote.activeWordBookId
+            self.smartWordOrderEnabled = remote.smartWordOrderEnabled
+            self.dailyWordGoal = remote.dailyWordGoal
+            self.appearance = remote.appearance
+            self.preferSerifPassageFont = remote.preferSerifPassageFont
+            self.targetGoal = remote.targetGoal
+        }
+
+        // 2. Word Progress: take fresher/higher review record + union star
+        for (wid, rRec) in remote.wordProgress {
+            if let lRec = wordProgress[wid] {
+                if rRec.updatedAt > lRec.updatedAt || rRec.reviewCount > lRec.reviewCount {
+                    var merged = rRec
+                    merged.isStarred = rRec.isStarred || lRec.isStarred
+                    wordProgress[wid] = merged
+                } else if rRec.isStarred && !lRec.isStarred {
+                    var merged = lRec
+                    merged.isStarred = true
+                    wordProgress[wid] = merged
+                }
+            } else {
+                wordProgress[wid] = rRec
+            }
+        }
+
+        // 3. Collected Words: merge by lemma, combining occurrences & taking higher review history
+        var collectedByLemma = Dictionary(uniqueKeysWithValues: collectedWords.map { ($0.lemma, $0) })
+        for rWord in remote.collectedWords {
+            if var existing = collectedByLemma[rWord.lemma] {
+                var seenOccKeys = Set(existing.occurrences.map { "\($0.sourceTitle)|\($0.sentenceId)" })
+                for occ in rWord.occurrences {
+                    let k = "\(occ.sourceTitle)|\(occ.sentenceId)"
+                    if !seenOccKeys.contains(k) {
+                        seenOccKeys.insert(k)
+                        existing.occurrences.append(occ)
+                    }
+                }
+                if rWord.reviewCount > existing.reviewCount {
+                    existing.reviewCount = rWord.reviewCount
+                    existing.stability = rWord.stability
+                    existing.difficulty = rWord.difficulty
+                    existing.nextReviewAt = rWord.nextReviewAt
+                }
+                existing.isStarred = existing.isStarred || rWord.isStarred
+                collectedByLemma[rWord.lemma] = existing
+            } else {
+                collectedByLemma[rWord.lemma] = rWord
+            }
+        }
+        collectedWords = Array(collectedByLemma.values).sorted { $0.createdAt > $1.createdAt }
+
+        // 4. Exam Attempts: union by UUID, sorted newest first
+        var attemptsById = Dictionary(uniqueKeysWithValues: attempts.map { ($0.id, $0) })
+        for rAtt in remote.attempts {
+            if attemptsById[rAtt.id] == nil {
+                attemptsById[rAtt.id] = rAtt
+            }
+        }
+        attempts = Array(attemptsById.values).sorted { $0.completedAt > $1.completedAt }
+
+        // 5. In-Progress Exam Drafts: take newer draft unless already completed
+        let completedDocIds = Set(attempts.map(\.documentId))
+        for (docId, rDraft) in remote.inProgressExams where !completedDocIds.contains(docId) {
+            if let lDraft = inProgressExams[docId] {
+                if rDraft.updatedAt > lDraft.updatedAt {
+                    inProgressExams[docId] = rDraft
+                }
+            } else {
+                inProgressExams[docId] = rDraft
+            }
+        }
+
+        // 6. Grammar Mastery, Bookmarks & 180-Drill Answers
+        masteredGrammarTopicIds.formUnion(remote.masteredGrammarTopicIds)
+        bookmarkedGrammarTopicIds.formUnion(remote.bookmarkedGrammarTopicIds)
+        for (qid, ans) in remote.grammarQuizRecords where grammarQuizRecords[qid] == nil {
+            grammarQuizRecords[qid] = ans
+        }
+
+        // 7. Daily Check-in & Heatmap Counts: take max per day
+        for (day, val) in remote.dailyActivityCounts {
+            dailyActivityCounts[day] = max(dailyActivityCounts[day] ?? 0, val)
+        }
+        for (day, val) in remote.dailyNewWordsCounts {
+            dailyNewWordsCounts[day] = max(dailyNewWordsCounts[day] ?? 0, val)
+        }
+        for (day, val) in remote.dailyReviewWordsCounts {
+            dailyReviewWordsCounts[day] = max(dailyReviewWordsCounts[day] ?? 0, val)
+        }
+
+        saveToDisk(pushToCloud: !applyLocallyWithoutCloudLoop)
     }
 
     private func bumpTodayActivity(by delta: Int) {
@@ -1266,18 +1524,44 @@ final class EnglishDataStore {
         }
     }
 
+    func currentPersistedSnapshot() -> EnglishPersistedSnapshot {
+        EnglishPersistedSnapshot(
+            schemaVersion: 7,
+            preferencesUpdatedAt: preferencesUpdatedAt,
+            activeWordBookId: activeWordBookId,
+            smartWordOrderEnabled: smartWordOrderEnabled,
+            attempts: attempts,
+            inProgressExams: inProgressExams,
+            wordProgress: wordProgress,
+            collectedWords: collectedWords,
+            masteredGrammarTopicIds: masteredGrammarTopicIds,
+            bookmarkedGrammarTopicIds: bookmarkedGrammarTopicIds,
+            grammarQuizRecords: grammarQuizRecords,
+            dailyActivityCounts: dailyActivityCounts,
+            dailyNewWordsCounts: dailyNewWordsCounts,
+            dailyReviewWordsCounts: dailyReviewWordsCounts,
+            dailyWordGoal: dailyWordGoal,
+            appearance: appearance,
+            preferSerifPassageFont: preferSerifPassageFont,
+            targetGoal: targetGoal
+        )
+    }
+
     private func loadFromDisk() {
         guard let data = try? Data(contentsOf: storageURL) else { return }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         if let snapshot = try? decoder.decode(EnglishPersistedSnapshot.self, from: data) {
+            self.preferencesUpdatedAt = snapshot.preferencesUpdatedAt
             self.activeWordBookId = snapshot.activeWordBookId
             self.smartWordOrderEnabled = snapshot.smartWordOrderEnabled
             self.attempts = snapshot.attempts.sorted { $0.completedAt > $1.completedAt }
+            self.inProgressExams = snapshot.inProgressExams
             self.wordProgress = snapshot.wordProgress
             self.collectedWords = snapshot.collectedWords
             self.masteredGrammarTopicIds = snapshot.masteredGrammarTopicIds
             self.bookmarkedGrammarTopicIds = snapshot.bookmarkedGrammarTopicIds
+            self.grammarQuizRecords = snapshot.grammarQuizRecords
             self.dailyActivityCounts = snapshot.dailyActivityCounts
             self.dailyNewWordsCounts = snapshot.dailyNewWordsCounts
             self.dailyReviewWordsCounts = snapshot.dailyReviewWordsCounts
@@ -1288,29 +1572,16 @@ final class EnglishDataStore {
         }
     }
 
-    func saveToDisk() {
-        let snapshot = EnglishPersistedSnapshot(
-            schemaVersion: 6,
-            activeWordBookId: activeWordBookId,
-            smartWordOrderEnabled: smartWordOrderEnabled,
-            attempts: attempts,
-            wordProgress: wordProgress,
-            collectedWords: collectedWords,
-            masteredGrammarTopicIds: masteredGrammarTopicIds,
-            bookmarkedGrammarTopicIds: bookmarkedGrammarTopicIds,
-            dailyActivityCounts: dailyActivityCounts,
-            dailyNewWordsCounts: dailyNewWordsCounts,
-            dailyReviewWordsCounts: dailyReviewWordsCounts,
-            dailyWordGoal: dailyWordGoal,
-            appearance: appearance,
-            preferSerifPassageFont: preferSerifPassageFont,
-            targetGoal: targetGoal
-        )
+    func saveToDisk(pushToCloud: Bool = true) {
+        let snapshot = currentPersistedSnapshot()
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         if let data = try? encoder.encode(snapshot) {
             try? data.write(to: storageURL, options: .atomic)
+        }
+        if pushToCloud {
+            cloudSyncService?.pushLocalChangesIfConnected(dataStore: self)
         }
     }
 }

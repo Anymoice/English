@@ -1,18 +1,23 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ProfileTabView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(EnglishDataStore.self) private var dataStore
     @Environment(GitHubUpdateChecker.self) private var updateChecker
+    @Environment(ICloudFolderSyncService.self) private var cloudSync
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         @Bindable var bindableLibrary = library
+        @Bindable var bindableSync = cloudSync
 
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 16) {
                     studyPassCard
+
+                    icloudFolderSyncCard
 
                     githubAutoUpdateCard
 
@@ -26,22 +31,152 @@ struct ProfileTabView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 10)
-                .padding(.bottom, 28)
+                .padding(.bottom, 92)
             }
             .background(EnglishPalette.canvas)
             .navigationTitle("我的")
             .onAppear {
                 updateChecker.autoCheckOnAppearIfNeeded()
             }
+            .fileImporter(
+                isPresented: $bindableSync.showingFolderPicker,
+                allowedContentTypes: [.folder],
+                allowsMultipleSelection: false
+            ) { result in
+                if case .success(let urls) = result, let picked = urls.first {
+                    cloudSync.bindSelectedFolder(picked, dataStore: dataStore, libraryStore: library)
+                }
+            }
             .alert("确定重置全部学习记录？", isPresented: $bindableLibrary.showingResetConfirmation) {
                 Button("取消", role: .cancel) {}
                 Button("确认重置", role: .destructive) {
                     dataStore.resetLearningProgress()
+                    library.resetSessions(forDocumentIds: Set(library.documents.map(\.id)))
                 }
             } message: {
-                Text("将清空刷题档案、语法掌握记录与自收生词，内置 12 本词书/短语书与 2007–2025 全套考研等共 \(library.documents.count) 篇历年真题保持完好。")
+                Text("将清空本地刷题档案、语法记录与自收生词，内置 12 本考纲词书与 \(library.documents.count) 篇历年真题保持完好。")
             }
         }
+    }
+
+    // MARK: - iCloud Drive Folder-Based Full-Data Sync Card (Item 12)
+    private var icloudFolderSyncCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(alignment: .center, spacing: 10) {
+                EnglishSettingIconBadge(symbol: "icloud.fill", useLogoBrown: cloudSync.isConnected)
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text("iCloud 云盘文件夹同步")
+                            .font(.system(size: 15.5, weight: .bold))
+                            .foregroundStyle(EnglishPalette.ink)
+                        Text(cloudSync.isConnected ? "已开启" : "未绑定")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .padding(.horizontal, 6.5)
+                            .padding(.vertical, 1.5)
+                            .background(cloudSync.isConnected ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(cloudSync.isConnected ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                            .clipShape(Capsule())
+                    }
+                    Text(cloudSync.boundFolderDisplayPath ?? "在「iCloud 云盘」新建或选择文件夹即可跨端同步全量数据")
+                        .font(.system(size: 12))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        .lineLimit(1)
+                }
+
+                Spacer()
+
+                if cloudSync.isConnected {
+                    Menu {
+                        Button("更换同步文件夹...") {
+                            cloudSync.showingFolderPicker = true
+                        }
+                        Button("断开文件夹同步", role: .destructive) {
+                            cloudSync.disconnectFolder()
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            Text(cloudSync.statusSummaryText)
+                .font(.system(size: 12))
+                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+            if cloudSync.isConnected {
+                HStack(spacing: 8) {
+                    Button {
+                        EnglishHaptics.lightImpact()
+                        cloudSync.syncNow(dataStore: dataStore, libraryStore: library)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.triangle.2.circlepath")
+                            Text("立即双向同步全部数据")
+                        }
+                        .font(.system(size: 13, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(EnglishPressButtonStyle())
+
+                    Button {
+                        cloudSync.showingFolderPicker = true
+                    } label: {
+                        Text("切换目录")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 10)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            } else {
+                HStack(spacing: 8) {
+                    Button {
+                        EnglishHaptics.lightImpact()
+                        cloudSync.showingFolderPicker = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "folder.badge.plus")
+                            Text("选择 / 新建 iCloud 云盘同步文件夹")
+                        }
+                        .font(.system(size: 13, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 10.5)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(EnglishPressButtonStyle())
+
+                    #if os(macOS)
+                    Button {
+                        cloudSync.autoCreateDefaultICloudFolder(dataStore: dataStore, libraryStore: library)
+                    } label: {
+                        Text("一键创建")
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .padding(.horizontal, 13)
+                            .padding(.vertical, 10.5)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    #endif
+                }
+            }
+        }
+        .padding(16)
+        .englishFlatCard(cornerRadius: 16, highlightBorder: cloudSync.isConnected)
     }
 
     // MARK: - Live GitHub Release Update Checker & 1-Tap IPA Download Card
@@ -331,6 +466,7 @@ struct ProfileTabView: View {
         let accuracyText = totalQuestions > 0
             ? "\(Int((Double(totalCorrect) / Double(totalQuestions) * 100).rounded()))%"
             : "--"
+        let drillStats = library.grammarDrillStats(records: dataStore.grammarQuizRecords)
 
         return LazyVGrid(
             columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)],
@@ -339,7 +475,7 @@ struct ProfileTabView: View {
             kpiTile(title: "累计打卡天数", value: "\(dataStore.activeStudyDaysCount) 天", icon: "calendar")
             kpiTile(title: "已牢记词汇短语", value: "\(dataStore.masteredWordsCount) 项", icon: "character.book.closed")
             kpiTile(title: "真题累计正确率", value: accuracyText, icon: "scope")
-            kpiTile(title: "语法全解已掌握", value: "\(dataStore.masteredGrammarTopicIds.count)/\(library.allGrammarTopicsCount)", icon: "text.book.closed")
+            kpiTile(title: "语法模拟题已练", value: "\(drillStats.answered)/\(drillStats.total)", icon: "text.book.closed")
         }
     }
 
@@ -420,7 +556,7 @@ struct ProfileTabView: View {
             }
 
             if dataStore.attempts.isEmpty {
-                Text("尚未提交过真题。前往“题库”选择 2007–2025 年任意单篇即可开启同屏阅读刷题。")
+                Text("尚未提交过真题。前往“题库”选择任意单篇即可开启同屏阅读刷题。")
                     .font(.caption)
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                     .padding(.vertical, 6)
@@ -488,7 +624,7 @@ struct ProfileTabView: View {
                         get: { dataStore.dailyWordGoal },
                         set: { dataStore.updatePreferences(dailyGoal: $0) }
                     ),
-                    in: 10...150,
+                    in: 10...200,
                     step: 10
                 )
                 .font(.subheadline.monospacedDigit().weight(.semibold))

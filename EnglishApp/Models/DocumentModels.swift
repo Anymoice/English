@@ -100,6 +100,15 @@ struct ArticleDocument: Codable, Identifiable, Hashable, Sendable {
         }
         return nil
     }
+
+    func paragraphId(containingSentenceId sentenceId: String) -> String? {
+        for para in paragraphs {
+            if para.sentences.contains(where: { $0.id == sentenceId }) {
+                return para.id
+            }
+        }
+        return nil
+    }
 }
 
 struct ArticleParagraph: Codable, Identifiable, Hashable, Sendable {
@@ -107,6 +116,27 @@ struct ArticleParagraph: Codable, Identifiable, Hashable, Sendable {
     let label: String?
     let translation: String
     let sentences: [ArticleSentence]
+    let isFramedBox: Bool?
+    let boxSignOff: String?
+    let imageFilename: String?
+
+    init(
+        id: String,
+        label: String? = nil,
+        translation: String,
+        sentences: [ArticleSentence],
+        isFramedBox: Bool? = nil,
+        boxSignOff: String? = nil,
+        imageFilename: String? = nil
+    ) {
+        self.id = id
+        self.label = label
+        self.translation = translation
+        self.sentences = sentences
+        self.isFramedBox = isFramedBox
+        self.boxSignOff = boxSignOff
+        self.imageFilename = imageFilename
+    }
 }
 
 struct ArticleSentence: Codable, Identifiable, Hashable, Sendable {
@@ -168,7 +198,7 @@ struct QuestionItem: Codable, Identifiable, Hashable, Sendable {
     var id: Int { number }
 }
 
-// MARK: - Rich 36-Chapter Grammar Encyclopedia Models
+// MARK: - Rich 36-Chapter Grammar Encyclopedia & 180-Question Mock Drill Models
 
 struct GrammarComparisonTable: Codable, Hashable, Sendable {
     let headers: [String]
@@ -188,10 +218,17 @@ struct GrammarExample: Codable, Hashable, Sendable {
 }
 
 struct GrammarQuizItem: Codable, Hashable, Sendable {
+    let id: String?
+    let difficultyTag: String?
     let question: String
     let options: [String]
     let answerIndex: Int
     let explanation: String
+
+    func resolvedId(topicId: String, index: Int) -> String {
+        if let id, !id.isEmpty { return id }
+        return "\(topicId)_q\(index + 1)"
+    }
 }
 
 struct GrammarCategory: Codable, Identifiable, Hashable, Sendable {
@@ -211,6 +248,7 @@ struct GrammarTopic: Codable, Identifiable, Hashable, Sendable {
     let levelTag: String
     let coreLogic: String
     let deepDive: String?
+    let longSentenceStrategy: String?
     let formula: String
     let comparisonTable: GrammarComparisonTable?
     let details: [String]
@@ -218,6 +256,17 @@ struct GrammarTopic: Codable, Identifiable, Hashable, Sendable {
     let examples: [GrammarExample]
     let examTip: String
     let quiz: GrammarQuizItem?
+    let quizzes: [GrammarQuizItem]?
+
+    var allQuizzes: [GrammarQuizItem] {
+        if let quizzes, !quizzes.isEmpty {
+            return quizzes
+        }
+        if let quiz {
+            return [quiz]
+        }
+        return []
+    }
 }
 
 // MARK: - 7-Dimension WordBook & PhraseBook Desk Models
@@ -259,6 +308,29 @@ enum VocabStage: String, Codable, CaseIterable, Identifiable, Sendable {
         case .kaoyan: return "KY"
         case .toeflIelts: return "INTL"
         case .collected: return "NOTE"
+        }
+    }
+}
+
+enum VocabDeskFilterTab: String, CaseIterable, Identifiable, Sendable {
+    case gaokao = "高考"
+    case cet = "四六级"
+    case kaoyan = "考研"
+    case toeflIelts = "托福雅思"
+    case phrases = "短语"
+    case collected = "生词本"
+
+    var id: String { rawValue }
+
+    static func matching(book: VocabBookMeta) -> VocabDeskFilterTab {
+        if book.id == VocabBookMeta.collectedBook.id { return .collected }
+        if book.kind == .phrase { return .phrases }
+        switch book.stage {
+        case .gaokao: return .gaokao
+        case .cet: return .cet
+        case .kaoyan: return .kaoyan
+        case .toeflIelts: return .toeflIelts
+        case .collected: return .collected
         }
     }
 }
@@ -314,7 +386,7 @@ struct VocabBookMeta: Codable, Identifiable, Hashable, Sendable {
         stage: .collected,
         kind: .word,
         title: "真题精读自收生词本",
-        subtitle: "刷真题复盘时轻触任意单词即可连同考场原句与全维构词解析自动归档至此",
+        subtitle: "刷真题时轻触任意单词或点亮书签即可连同原句归档至此",
         tag: "真题原句",
         level: "自定义积累"
     )

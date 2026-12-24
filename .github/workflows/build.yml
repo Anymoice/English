@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v0.8.0 Full Official Syllabus 37,389 Vocab/Phrases & 330-Paper Exam Bank)
+    name: Build Unsigned English.ipa (v0.9.0 Spelling, iCloud Folder Sync, 35 Writing Figures & 180 Grammar Drills)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,13 +49,14 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles (37,389 Official Syllabus Entries / 12,142 7-Dimension Headwords, 330 Exam Sections & 36 Grammar Chapters)
+      - name: Verify Core Bundles (37,389 Syllabus Entries, 330 Exam Sections / 35 Figures, 180 Grammar Drills & Schema v7 Sync)
         run: |
           swiftc \
             EnglishApp/Theme/EnglishTheme.swift \
             EnglishApp/Models/DocumentModels.swift \
             EnglishApp/Models/PersistenceModels.swift \
             EnglishApp/Services/SyllabusLexiconService.swift \
+            EnglishApp/Services/ICloudFolderSyncService.swift \
             EnglishApp/Services/DictionaryLookupService.swift \
             EnglishApp/Services/GitHubUpdateChecker.swift \
             Tools/verify_core.swift \
@@ -133,18 +134,18 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v0.8.0) to GitHub Releases
+      - name: Publish English.ipa (v0.9.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v0.8.0"
+            TAG_NAME="v0.9.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
             gh release create "$TAG_NAME" English.ipa \
-              --title "English ${TAG_NAME} — Full Official Exam Syllabus Lexicon (37,389 Entries / 12,142 7-Dim Headwords) + 330 Exam Papers" \
-              --notes "English v0.8.0 全阶段官方考纲全量词库重磅集成：1) 内置离线 SQLite 考纲词典引擎（syllabus_lexicon.sqlite），完整覆盖高考大纲 3500 全量（3,637词）+ 高考读写进阶（1,212词）、大学英语四级大纲全量（4,754词）、六级大纲全量（6,014词）、考研英语大纲 5500 全量（6,296词）+ 熟词僻义与超高频核心词（1,367词）、雅思核心大纲全量（6,474词）、托福学术大纲全量（6,175词）以及四大阶段大纲高频短语书（共 1,460 条短语），总计 12 本官方词书 37,389 条考纲词条（去重后 12,142 个独立词头与短语）；2) 全部 12,142 个词头 100% 完整具备七维助记数据：①该词意思（含考纲层级与真题轨迹/考频提示）、②词根词缀、③派生词、④长得相似词（SymSpell 形近易混防看错）、⑤意义相近词/可替换词、⑥固定搭配、⑦双语例句；3) 升级 Schema v6 增量进度持久化与按需毫秒级加载架构，支持数千词大纲词书零卡顿筛选（全部/未学/学习中/已牢记/已收藏）、考频优先与 A-Z 顺序切换及全库 12,142 词真题离线秒查。"
+              --title "English ${TAG_NAME} — Group Spelling, Pure 7-Block Cards, iCloud Folder Sync, 35 Authentic Writing Figures & 180 Grammar Drills" \
+              --notes "English v0.9.0 全方位打磨与核心功能大版本升级：1) 背词与书桌极简升级：七维模块极简命名为「词义/词根/派生/形近/近义/搭配/例句」，统一黑白主色并彻底移除卡片内嵌套底框，底部精简为「认识/模糊/忘记」三档，标熟改为带触感回弹动效的纯图标按钮，新增「背完一组自动进入拼写巩固」环节，书桌重构为三段式清爽布局；2) 真题阅读与考研写作原卷还原：题库模块整体紧凑化并修复年份千分位逗号，阅读段落内各句连贯成自然段，点击单词带醒目选中高亮、已收生词在正文中自动带赤陶棕下划线标记、查词弹窗去重义项并补充词根/派生/近义/搭配；考研小作文还原原卷书信框线排版并彻底清理题干混入范文，大作文完整嵌入历年英一（2007–2025）与英二（2010–2025）全部 35 张原卷漫画与图表高清插图；3) 语法模块深化与 180 题模拟特训：36 讲全部新增考场长难句破题实战，每讲扩充至 5 道分层仿真题（共 180 题），支持随机 15 题特训与错题专项复盘；4) 新增基于 iCloud 云盘专属文件夹的全量数据双向无损同步（Schema v7）。"
           fi

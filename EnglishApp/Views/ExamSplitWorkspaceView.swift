@@ -1,6 +1,11 @@
 import SwiftUI
 import Observation
 import Combine
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
 
 enum ExamPracticeMode: String, CaseIterable, Identifiable {
     case instantStudy = "边做边析"
@@ -33,6 +38,17 @@ enum TranslationVisibility: String, CaseIterable, Identifiable {
     }
 }
 
+struct PassageFlowToken: Identifiable {
+    let id: String
+    let token: String
+    let sentence: ArticleSentence
+}
+
+struct ZoomableFigureItem: Identifiable {
+    let filename: String
+    var id: String { filename }
+}
+
 @MainActor
 @Observable
 final class ExamSessionController {
@@ -41,7 +57,6 @@ final class ExamSessionController {
     var translationMode: TranslationVisibility = .tapToReveal
     var useSerifTypography: Bool
 
-    // Wide (iPad / Mac) horizontal split & Mobile vertical single-screen split
     var leftSplitRatio: CGFloat = 0.53
     var dragStartRatio: CGFloat?
     var mobileDockRatio: CGFloat = 0.50
@@ -53,25 +68,35 @@ final class ExamSessionController {
     var flaggedQuestions: Set<Int> = []
     var currentQuestionNumber: Int
     var activeEvidenceSentenceIds: Set<String> = []
-    var scrollTargetSentenceId: String?
+    var scrollTargetParagraphId: String?
     var revealedParagraphIds: Set<String> = []
-    var showSharedOptionsDrawer: Bool = false
 
     var remainingSeconds: Int
     var elapsedSeconds: Int = 0
     var timerActive: Bool = true
 
+    // Active word selection highlight + lookup popover + full 7-dim detail inspector + figure zoom
+    var selectedWordTokenKey: String?
     var selectedWordEntry: WordLookupEntry?
     var selectedWordSentence: ArticleSentence?
     var selectedWordParagraphTranslation: String = ""
+    var inspectingFullWordDetail: VocabWord?
+    var zoomedFigure: ZoomableFigureItem?
     var savedWordToast: String?
 
     private let recommendedMinutes: Int
 
-    init(document: ArticleDocument, useSerif: Bool = true) {
+    init(document: ArticleDocument, useSerif: Bool = true, restoredDraft: InProgressExamDraft? = nil) {
         self.recommendedMinutes = document.recommendedMinutes
-        self.remainingSeconds = document.recommendedMinutes * 60
+        let restoredElapsed = restoredDraft?.elapsedSeconds ?? 0
+        self.elapsedSeconds = restoredElapsed
+        self.remainingSeconds = max(0, document.recommendedMinutes * 60 - restoredElapsed)
         self.useSerifTypography = useSerif
+        if let restoredDraft {
+            self.userAnswers = restoredDraft.userAnswers
+            self.subjectiveDrafts = restoredDraft.subjectiveDrafts
+            self.flaggedQuestions = restoredDraft.flaggedQuestions
+        }
         let firstQ = document.allQuestions.first?.number ?? 1
         self.currentQuestionNumber = firstQ
         if document.sectionBadge == "完" || document.sectionBadge == "B" || document.sectionBadge == "译" {
@@ -79,6 +104,20 @@ final class ExamSessionController {
                 self.activeEvidenceSentenceIds = Set(q.evidenceSentenceIds)
             }
         }
+    }
+
+    func currentDraftSnapshot() -> InProgressExamDraft? {
+        guard !isSubmitted else { return nil }
+        if userAnswers.isEmpty && subjectiveDrafts.isEmpty && flaggedQuestions.isEmpty {
+            return nil
+        }
+        return InProgressExamDraft(
+            userAnswers: userAnswers,
+            subjectiveDrafts: subjectiveDrafts,
+            flaggedQuestions: flaggedQuestions,
+            elapsedSeconds: elapsedSeconds,
+            updatedAt: .now
+        )
     }
 
     func resetSession(document: ArticleDocument) {
@@ -96,10 +135,10 @@ final class ExamSessionController {
         if document.sectionBadge == "完" || document.sectionBadge == "B" || document.sectionBadge == "译",
            let q = document.allQuestions.first {
             activeEvidenceSentenceIds = Set(q.evidenceSentenceIds)
-            scrollTargetSentenceId = q.evidenceSentenceIds.first
+            scrollTargetParagraphId = q.evidenceSentenceIds.first.flatMap { document.paragraphId(containingSentenceId: $0) }
         } else {
             activeEvidenceSentenceIds = []
-            scrollTargetSentenceId = nil
+            scrollTargetParagraphId = nil
         }
     }
 
@@ -121,21 +160,21 @@ final class ExamSessionController {
         }
     }
 
-    func toggleQuestionAnalysis(_ question: QuestionItem) {
+    func toggleQuestionAnalysis(_ question: QuestionItem, in document: ArticleDocument) {
         if revealedQuestionNumbers.contains(question.number) {
             revealedQuestionNumbers.remove(question.number)
         } else {
             revealedQuestionNumbers.insert(question.number)
-            locateEvidence(for: question)
+            locateEvidence(for: question, in: document)
         }
     }
 
-    func locateEvidence(for question: QuestionItem) {
+    func locateEvidence(for question: QuestionItem, in document: ArticleDocument) {
         activeEvidenceSentenceIds = Set(question.evidenceSentenceIds)
-        scrollTargetSentenceId = nil
-        let target = question.evidenceSentenceIds.first
+        scrollTargetParagraphId = nil
+        let targetParaId = question.evidenceSentenceIds.first.flatMap { document.paragraphId(containingSentenceId: $0) }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            self.scrollTargetSentenceId = target
+            self.scrollTargetParagraphId = targetParaId
         }
     }
 
@@ -144,8 +183,46 @@ final class ExamSessionController {
         guard let q = document.allQuestions.first(where: { $0.number == qNum }) else { return }
         let autoAnchorSection = (document.sectionBadge == "完" || document.sectionBadge == "B" || document.sectionBadge == "译")
         if forceScroll || autoAnchorSection || isAnalysisVisible(for: qNum) {
-            locateEvidence(for: q)
+            locateEvidence(for: q, in: document)
         }
+    }
+
+    func clearWordSelection() {
+        selectedWordEntry = nil
+        selectedWordTokenKey = nil
+    }
+}
+
+enum BundledExamFigureLoader {
+    static func locateImageURL(filename: String) -> URL? {
+        let fm = FileManager.default
+        let ns = filename as NSString
+        let base = ns.deletingPathExtension
+        let ext = ns.pathExtension.isEmpty ? "jpg" : ns.pathExtension
+
+        let candidates: [URL?] = [
+            Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "SampleBundles/ExamFigures"),
+            Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "ExamFigures"),
+            Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "SampleBundles"),
+            Bundle.main.url(forResource: base, withExtension: ext),
+            URL(fileURLWithPath: fm.currentDirectoryPath)
+                .appendingPathComponent("EnglishApp/Resources/SampleBundles/ExamFigures/\(filename)")
+        ]
+        return candidates.compactMap { $0 }.first(where: { fm.fileExists(atPath: $0.path) })
+    }
+
+    static func swiftUIImage(filename: String) -> Image? {
+        guard let url = locateImageURL(filename: filename) else { return nil }
+        #if os(iOS)
+        if let uiImg = UIImage(contentsOfFile: url.path) {
+            return Image(uiImage: uiImg)
+        }
+        #else
+        if let nsImg = NSImage(contentsOf: url) {
+            return Image(nsImage: nsImg)
+        }
+        #endif
+        return nil
     }
 }
 
@@ -216,6 +293,17 @@ struct ExamSplitWorkspaceView: View {
         .onChange(of: session.currentQuestionNumber) { _, newNum in
             session.selectQuestion(newNum, in: document)
         }
+        .onDisappear {
+            if !session.isSubmitted {
+                dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+            }
+        }
+        .sheet(item: $bindableSession.inspectingFullWordDetail) { word in
+            WordEntryDetailSheet(wordId: word.id, fallbackWord: word)
+        }
+        .sheet(item: $bindableSession.zoomedFigure) { item in
+            ExamFigureZoomSheet(filename: item.filename, title: "\(String(document.year)) · \(document.sectionName)")
+        }
         .overlay(alignment: .top) {
             if let toast = session.savedWordToast {
                 Text(toast)
@@ -230,14 +318,19 @@ struct ExamSplitWorkspaceView: View {
         }
     }
 
-    // MARK: - 1. Compact Top Unified Control Bar
+    // MARK: - 1. Compact Top Unified Control Bar (Fixed String(year) Formatting)
     private func topUnifiedBar(@Bindable bindableSession: ExamSessionController, isWide: Bool) -> some View {
         HStack(spacing: 8) {
-            Button(action: onExit) {
+            Button {
+                if !session.isSubmitted {
+                    dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                }
+                onExit()
+            } label: {
                 HStack(spacing: 3) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 14, weight: .bold))
-                    Text("\(document.year)·\(document.sectionName)")
+                    Text("\(String(document.year))·\(document.sectionName)")
                         .font(.system(size: 14, weight: .bold))
                         .lineLimit(1)
                 }
@@ -247,7 +340,6 @@ struct ExamSplitWorkspaceView: View {
 
             Spacer(minLength: 4)
 
-            // 1-Tap Bilingual Paragraph Translation Cycle Pill (按段点译 -> 每段译文 -> 隐藏译文)
             Button {
                 withAnimation(.easeOut(duration: 0.16)) {
                     session.translationMode = session.translationMode.nextMode
@@ -275,7 +367,6 @@ struct ExamSplitWorkspaceView: View {
             }
             .buttonStyle(.plain)
 
-            // Practice Mode Switcher (边做边析 vs 模考计时) or Timer / Score
             if !session.isSubmitted {
                 Menu {
                     ForEach(ExamPracticeMode.allCases) { mode in
@@ -356,9 +447,11 @@ struct ExamSplitWorkspaceView: View {
         .overlay(alignment: .bottom) { Divider() }
     }
 
-    // MARK: - 2. Upper / Left Scrollable Bilingual Passage Reader (每段一翻译 + 点词查词 + 证据句联动)
+    // MARK: - 2. Continuous Paragraph Reader + Framed Letter Boxes + Authentic Exam Figures + Inline Word Marks
     private var bilingualPassagePane: some View {
-        ScrollViewReader { proxy in
+        let collectedSet = dataStore.collectedOrStarredLemmas
+
+        return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 11) {
                     VStack(alignment: .leading, spacing: 4) {
@@ -373,70 +466,35 @@ struct ExamSplitWorkspaceView: View {
                                 .font(.system(size: 11.5, weight: .medium))
                                 .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                             Spacer()
-                            Text("点词可查词收词")
+                            Text("下划线为已收生词 · 点词查词")
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         }
 
                         Text(document.title)
-                            .font(.system(size: 18, weight: .bold, design: .serif))
+                            .font(.system(size: 17.5, weight: .bold, design: .serif))
                             .foregroundStyle(EnglishPalette.ink)
                     }
                     .padding(.horizontal, 4)
 
                     ForEach(document.paragraphs) { paragraph in
-                        VStack(alignment: .leading, spacing: 9) {
-                            HStack(alignment: .top, spacing: 8) {
-                                if let label = paragraph.label, !label.isEmpty {
-                                    Text(label)
-                                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                                        .frame(minWidth: 20, alignment: .leading)
-                                        .padding(.top, 3)
-                                }
-
-                                VStack(alignment: .leading, spacing: 7) {
-                                    ForEach(paragraph.sentences) { sentence in
-                                        interactiveSentenceView(
-                                            sentence,
-                                            paragraphTranslation: paragraph.translation
-                                        )
-                                        .id(sentence.id)
-                                    }
-                                }
-                            }
-
-                            if session.translationMode != .hidden && !paragraph.translation.isEmpty {
-                                ParagraphTranslationCard(
-                                    paragraphLabel: paragraph.label,
-                                    translation: paragraph.translation,
-                                    requireTap: session.translationMode == .tapToReveal,
-                                    isRevealed: session.revealedParagraphIds.contains(paragraph.id),
-                                    onToggle: {
-                                        withAnimation(.easeOut(duration: 0.16)) {
-                                            session.toggleParagraphReveal(paragraph.id)
-                                        }
-                                    }
-                                )
-                            }
-                        }
-                        .padding(12)
-                        .englishFlatCard(cornerRadius: 13)
+                        paragraphCardView(paragraph: paragraph, collectedSet: collectedSet)
+                            .id(paragraph.id)
                     }
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 10)
             }
-            .onChange(of: session.scrollTargetSentenceId) { _, targetId in
+            .onChange(of: session.scrollTargetParagraphId) { _, targetId in
                 guard let targetId else { return }
-                withAnimation(.easeInOut(duration: 0.3)) {
+                withAnimation(.easeInOut(duration: 0.28)) {
                     proxy.scrollTo(targetId, anchor: .center)
                 }
             }
         }
         .popover(isPresented: Binding(
             get: { session.selectedWordEntry != nil },
-            set: { if !$0 { session.selectedWordEntry = nil } }
+            set: { if !$0 { session.clearWordSelection() } }
         )) {
             if let entry = session.selectedWordEntry, let sentence = session.selectedWordSentence {
                 wordLookupPopover(entry: entry, sentence: sentence)
@@ -445,31 +503,180 @@ struct ExamSplitWorkspaceView: View {
         }
     }
 
-    private func extractQuestionMarkerNumber(from token: String) -> Int? {
-        let trimmed = token.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"'“”‘’"))
-        if trimmed.hasPrefix("[") && trimmed.hasSuffix("]") {
-            let digits = trimmed.dropFirst().dropLast()
-            if let num = Int(digits), validQuestionNumbers.contains(num) {
-                return num
+    @ViewBuilder
+    private func paragraphCardView(paragraph: ArticleParagraph, collectedSet: Set<String>) -> some View {
+        let isFramed = paragraph.isFramedBox == true
+
+        VStack(alignment: .leading, spacing: 10) {
+            if isFramed {
+                // Authentic Exam-Paper Bordered Rectangular Letter / Email Frame Box
+                framedLetterPromptBox(paragraph: paragraph, collectedSet: collectedSet)
+            } else {
+                HStack(alignment: .top, spacing: 8) {
+                    if let label = paragraph.label, !label.isEmpty {
+                        Text(label)
+                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                            .frame(minWidth: 18, alignment: .leading)
+                            .padding(.top, 3)
+                    }
+
+                    continuousParagraphFlowView(paragraph: paragraph, collectedSet: collectedSet)
+                }
+            }
+
+            // Embedded Authentic Exam Cartoon / Chart / Table Figure (Writing Part B)
+            if let figName = paragraph.imageFilename, !figName.isEmpty,
+               let swiftImg = BundledExamFigureLoader.swiftUIImage(filename: figName) {
+                Button {
+                    session.zoomedFigure = ZoomableFigureItem(filename: figName)
+                } label: {
+                    VStack(spacing: 6) {
+                        swiftImg
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxWidth: .infinity)
+                            .frame(maxHeight: 310)
+                            .padding(8)
+                            .background(Color.white)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.8)
+                            )
+
+                        HStack(spacing: 4) {
+                            Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text("原卷真题插图 · 轻触高清放大")
+                                .font(.system(size: 11, weight: .medium))
+                        }
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.top, 2)
+            }
+
+            if session.translationMode != .hidden && !paragraph.translation.isEmpty {
+                ParagraphTranslationCard(
+                    paragraphLabel: paragraph.label,
+                    translation: paragraph.translation,
+                    requireTap: session.translationMode == .tapToReveal,
+                    isRevealed: session.revealedParagraphIds.contains(paragraph.id),
+                    onToggle: {
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            session.toggleParagraphReveal(paragraph.id)
+                        }
+                    }
+                )
             }
         }
-        if trimmed.hasPrefix("(") && trimmed.hasSuffix(")") {
-            let digits = trimmed.dropFirst().dropLast()
-            if let num = Int(digits), validQuestionNumbers.contains(num) {
-                return num
-            }
-        }
-        return nil
+        .padding(12)
+        .englishFlatCard(cornerRadius: 13)
     }
 
-    @ViewBuilder
-    private func interactiveSentenceView(_ sentence: ArticleSentence, paragraphTranslation: String) -> some View {
-        let isEvidence = session.activeEvidenceSentenceIds.contains(sentence.id)
-        let fontDesign: Font.Design = session.useSerifTypography ? .serif : .default
-        let tokens = sentence.text.split(separator: " ").map(String.init)
+    /// Renders an authentic Kaoyan Part A incoming letter/email inside a crisp rectangular exam-paper box
+    private func framedLetterPromptBox(paragraph: ArticleParagraph, collectedSet: Set<String>) -> some View {
+        let rawLines: [(sentence: ArticleSentence, lineText: String)] = paragraph.sentences.flatMap { sent in
+            sent.text
+                .components(separatedBy: "\n")
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+                .map { (sent, $0) }
+        }
 
-        WordFlowLayout(horizontalSpacing: 4.5, verticalSpacing: 4) {
-            ForEach(Array(tokens.enumerated()), id: \.offset) { _, token in
+        return VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(rawLines.enumerated()), id: \.offset) { lineIdx, pair in
+                let tokens = pair.lineText.split(separator: " ").enumerated().map { tIdx, sub in
+                    PassageFlowToken(
+                        id: "\(paragraph.id)_box_\(lineIdx)_\(tIdx)",
+                        token: String(sub),
+                        sentence: pair.sentence
+                    )
+                }
+                tokenFlowBlock(
+                    tokens: tokens,
+                    paragraphTranslation: paragraph.translation,
+                    collectedSet: collectedSet
+                )
+                .padding(.leading, lineIdx > 0 ? 18 : 0)
+            }
+
+            if let signOff = paragraph.boxSignOff, !signOff.isEmpty {
+                HStack {
+                    Spacer()
+                    Text(signOff)
+                        .font(.system(size: 15.5, weight: .regular, design: session.useSerifTypography ? .serif : .default))
+                        .multilineTextAlignment(.trailing)
+                        .lineSpacing(3)
+                        .foregroundStyle(EnglishPalette.ink)
+                }
+                .padding(.top, 4)
+            }
+        }
+        .padding(.horizontal, 15)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(EnglishPalette.canvas.opacity(0.45))
+        .overlay(
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .strokeBorder(EnglishPalette.ink.opacity(0.72), lineWidth: 1.15)
+        )
+    }
+
+    /// Renders all sentences in a paragraph continuously inline (no line break between sentences unless an explicit `\n` exists)
+    @ViewBuilder
+    private func continuousParagraphFlowView(paragraph: ArticleParagraph, collectedSet: Set<String>) -> some View {
+        // Group consecutive tokens across sentences into continuous blocks, splitting only on explicit '\n'
+        let blocks = Self.buildContinuousFlowBlocks(for: paragraph)
+        VStack(alignment: .leading, spacing: 7) {
+            ForEach(Array(blocks.enumerated()), id: \.offset) { _, blockTokens in
+                tokenFlowBlock(
+                    tokens: blockTokens,
+                    paragraphTranslation: paragraph.translation,
+                    collectedSet: collectedSet
+                )
+            }
+        }
+    }
+
+    private static func buildContinuousFlowBlocks(for paragraph: ArticleParagraph) -> [[PassageFlowToken]] {
+        var blocks: [[PassageFlowToken]] = [[]]
+        var globalIdx = 0
+
+        for sentence in paragraph.sentences {
+            let lines = sentence.text.components(separatedBy: "\n")
+            for (lIdx, line) in lines.enumerated() {
+                if lIdx > 0 && !blocks[blocks.count - 1].isEmpty {
+                    blocks.append([])
+                }
+                for wordSub in line.split(separator: " ") {
+                    let tok = String(wordSub)
+                    blocks[blocks.count - 1].append(
+                        PassageFlowToken(
+                            id: "\(paragraph.id)_\(sentence.id)_\(globalIdx)",
+                            token: tok,
+                            sentence: sentence
+                        )
+                    )
+                    globalIdx += 1
+                }
+            }
+        }
+        return blocks.filter { !$0.isEmpty }
+    }
+
+    private func tokenFlowBlock(
+        tokens: [PassageFlowToken],
+        paragraphTranslation: String,
+        collectedSet: Set<String>
+    ) -> some View {
+        let fontDesign: Font.Design = session.useSerifTypography ? .serif : .default
+
+        return WordFlowLayout(horizontalSpacing: 4.5, verticalSpacing: 5) {
+            ForEach(tokens) { item in
+                let token = item.token
                 if token == "____" || token == "_____" {
                     EmptyView()
                 } else if let markerNum = extractQuestionMarkerNumber(from: token) {
@@ -495,37 +702,96 @@ struct ExamSplitWorkspaceView: View {
                     }
                     .buttonStyle(.plain)
                 } else {
+                    let isSelectedWord = session.selectedWordTokenKey == item.id
+                    let isEvidence = session.activeEvidenceSentenceIds.contains(item.sentence.id)
+                    let inNotebook = Self.matchesCollectedSet(token: token, collectedSet: collectedSet)
+
                     Button {
-                        let result = DictionaryLookupService.lookup(token: token, inSentence: sentence.text)
-                        session.selectedWordSentence = sentence
+                        EnglishHaptics.lightImpact()
+                        let result = DictionaryLookupService.lookup(token: token, inSentence: item.sentence.text)
+                        session.selectedWordTokenKey = item.id
+                        session.selectedWordSentence = item.sentence
                         session.selectedWordParagraphTranslation = paragraphTranslation
                         session.selectedWordEntry = result
                     } label: {
                         Text(token)
-                            .font(.system(size: 16, weight: isEvidence ? .medium : .regular, design: fontDesign))
-                            .foregroundStyle(EnglishPalette.ink)
-                            .padding(.vertical, 0.5)
+                            .font(.system(size: 16, weight: (isSelectedWord || isEvidence) ? .semibold : .regular, design: fontDesign))
+                            .foregroundStyle(
+                                isSelectedWord
+                                    ? EnglishPalette.invertedInk(for: colorScheme)
+                                    : EnglishPalette.ink
+                            )
+                            .padding(.horizontal, isSelectedWord ? 4.5 : (isEvidence ? 2 : 0))
+                            .padding(.vertical, 1)
+                            .background(
+                                RoundedRectangle(cornerRadius: 4.5, style: .continuous)
+                                    .fill(
+                                        isSelectedWord
+                                            ? EnglishPalette.ink
+                                            : (isEvidence ? EnglishPalette.logoBrownSoft(for: colorScheme) : Color.clear)
+                                    )
+                            )
+                            .overlay(alignment: .bottom) {
+                                if inNotebook && !isSelectedWord {
+                                    Rectangle()
+                                        .fill(EnglishPalette.logoBrown(for: colorScheme))
+                                        .frame(height: 1.8)
+                                        .offset(y: 1)
+                                }
+                            }
                     }
                     .buttonStyle(.plain)
                 }
             }
         }
-        .padding(.horizontal, isEvidence ? 9 : 0)
-        .padding(.vertical, isEvidence ? 6 : 0)
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(isEvidence ? EnglishPalette.logoBrownSoft(for: colorScheme) : Color.clear)
-        )
-        .overlay(alignment: .leading) {
-            if isEvidence {
-                RoundedRectangle(cornerRadius: 2)
-                    .fill(EnglishPalette.logoBrown(for: colorScheme))
-                    .frame(width: 3)
-            }
-        }
     }
 
-    // MARK: - 3. Split Divider Handles (Mobile Vertical & Wide Horizontal)
+    private static func matchesCollectedSet(token: String, collectedSet: Set<String>) -> Bool {
+        guard !collectedSet.isEmpty else { return false }
+        let cleaned = token.trimmingCharacters(in: .punctuationCharacters).lowercased()
+        guard cleaned.count >= 2 else { return false }
+        if collectedSet.contains(cleaned) { return true }
+        if cleaned.hasSuffix("ies") && cleaned.count > 4 {
+            if collectedSet.contains(String(cleaned.dropLast(3)) + "y") { return true }
+        }
+        if cleaned.hasSuffix("s") && !cleaned.hasSuffix("ss") && cleaned.count > 3 {
+            if collectedSet.contains(String(cleaned.dropLast(1))) { return true }
+        }
+        if cleaned.hasSuffix("es") && cleaned.count > 4 {
+            if collectedSet.contains(String(cleaned.dropLast(2))) { return true }
+        }
+        if cleaned.hasSuffix("ed") && cleaned.count > 4 {
+            if collectedSet.contains(String(cleaned.dropLast(2))) || collectedSet.contains(String(cleaned.dropLast(1))) {
+                return true
+            }
+        }
+        if cleaned.hasSuffix("ing") && cleaned.count > 5 {
+            let stem = String(cleaned.dropLast(3))
+            if collectedSet.contains(stem) || collectedSet.contains(stem + "e") {
+                return true
+            }
+        }
+        return false
+    }
+
+    private func extractQuestionMarkerNumber(from token: String) -> Int? {
+        let trimmed = token.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"'“”‘’"))
+        if trimmed.hasPrefix("[") && trimmed.hasSuffix("]") {
+            let digits = trimmed.dropFirst().dropLast()
+            if let num = Int(digits), validQuestionNumbers.contains(num) {
+                return num
+            }
+        }
+        if trimmed.hasPrefix("(") && trimmed.hasSuffix(")") {
+            let digits = trimmed.dropFirst().dropLast()
+            if let num = Int(digits), validQuestionNumbers.contains(num) {
+                return num
+            }
+        }
+        return nil
+    }
+
+    // MARK: - 3. Split Divider Handles
     private func verticalMobileSplitHandle(availableHeight: CGFloat) -> some View {
         HStack(spacing: 8) {
             HStack(spacing: 4) {
@@ -618,7 +884,6 @@ struct ExamSplitWorkspaceView: View {
         let hasNext = currentIdx + 1 < questions.count
 
         return VStack(spacing: 0) {
-            // Top Question Pager Strip: [ ‹ 上一题 | Scrollable Question Pills 1..N | 下一题 › ]
             HStack(spacing: 6) {
                 Button {
                     guard hasPrev else { return }
@@ -684,7 +949,6 @@ struct ExamSplitWorkspaceView: View {
             .background(EnglishPalette.surface)
             .overlay(alignment: .bottom) { Divider() }
 
-            // Paged Question + In-Place Analysis Content
             #if os(iOS)
             TabView(selection: $bindableSession.currentQuestionNumber) {
                 ForEach(questions) { question in
@@ -758,7 +1022,6 @@ struct ExamSplitWorkspaceView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - Single Question + Options + In-Place Detailed Analysis Page
     private func singleQuestionAndAnalysisPage(
         question: QuestionItem,
         questionIndex: Int,
@@ -773,7 +1036,6 @@ struct ExamSplitWorkspaceView: View {
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                // Card 1: Question Stem + Interactive Options
                 VStack(alignment: .leading, spacing: 11) {
                     HStack(alignment: .center, spacing: 8) {
                         Text("第 \(question.number) 题")
@@ -797,7 +1059,7 @@ struct ExamSplitWorkspaceView: View {
                         Spacer()
 
                         Button {
-                            session.locateEvidence(for: question)
+                            session.locateEvidence(for: question, in: document)
                         } label: {
                             HStack(spacing: 3) {
                                 Image(systemName: "scope")
@@ -819,6 +1081,7 @@ struct ExamSplitWorkspaceView: View {
                             } else {
                                 session.flaggedQuestions.insert(question.number)
                             }
+                            dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
                         } label: {
                             Image(systemName: session.flaggedQuestions.contains(question.number) ? "bookmark.fill" : "bookmark")
                                 .font(.system(size: 13.5, weight: .semibold))
@@ -849,7 +1112,7 @@ struct ExamSplitWorkspaceView: View {
                         HStack {
                             Button {
                                 withAnimation(.easeOut(duration: 0.18)) {
-                                    session.toggleQuestionAnalysis(question)
+                                    session.toggleQuestionAnalysis(question, in: document)
                                 }
                             } label: {
                                 HStack(spacing: 4) {
@@ -874,7 +1137,6 @@ struct ExamSplitWorkspaceView: View {
                 .padding(13)
                 .englishFlatCard(cornerRadius: 14)
 
-                // Card 2: In-Place Answer & Detailed Analysis (Same Page!)
                 if showAnalysis {
                     inPlaceAnalysisCard(
                         question: question,
@@ -949,7 +1211,10 @@ struct ExamSplitWorkspaceView: View {
                 "输入答案（免自动纠错）...",
                 text: Binding(
                     get: { session.userAnswers[question.number] ?? "" },
-                    set: { session.userAnswers[question.number] = $0 }
+                    set: {
+                        session.userAnswers[question.number] = $0
+                        dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                    }
                 )
             )
             .textFieldStyle(.roundedBorder)
@@ -962,14 +1227,17 @@ struct ExamSplitWorkspaceView: View {
         case .subjective:
             VStack(alignment: .leading, spacing: 9) {
                 TextField(
-                    "可在此输入你的试译或写作提纲草稿（选填），随后点击下方自评立即展开参考译文/范文与采分点...",
+                    "可在此输入试译或写作草稿（选填，支持 iCloud 自动同步），随后点击下方自评展开参考译文/范文...",
                     text: Binding(
                         get: { session.subjectiveDrafts[question.number] ?? "" },
-                        set: { session.subjectiveDrafts[question.number] = $0 }
+                        set: {
+                            session.subjectiveDrafts[question.number] = $0
+                            dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                        }
                     ),
                     axis: .vertical
                 )
-                .lineLimit(2...5)
+                .lineLimit(2...6)
                 .font(.system(size: 13.5))
                 .padding(10)
                 .background(EnglishPalette.subtleFill(for: colorScheme))
@@ -1025,8 +1293,9 @@ struct ExamSplitWorkspaceView: View {
             guard !session.isSubmitted else { return }
             withAnimation(.easeOut(duration: 0.16)) {
                 session.userAnswers[question.number] = key
+                dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
                 if session.practiceMode == .instantStudy {
-                    session.locateEvidence(for: question)
+                    session.locateEvidence(for: question, in: document)
                 }
             }
         } label: {
@@ -1102,7 +1371,8 @@ struct ExamSplitWorkspaceView: View {
                 if storedValue == "[review]" {
                     session.flaggedQuestions.insert(question.number)
                 }
-                session.locateEvidence(for: question)
+                dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                session.locateEvidence(for: question, in: document)
             }
         } label: {
             Text(title)
@@ -1124,7 +1394,6 @@ struct ExamSplitWorkspaceView: View {
         .buttonStyle(.plain)
     }
 
-    // MARK: - In-Place Answer & Detailed Analysis Card
     private func inPlaceAnalysisCard(
         question: QuestionItem,
         groupType: QuestionGroupType,
@@ -1159,7 +1428,7 @@ struct ExamSplitWorkspaceView: View {
                 Spacer()
 
                 Button {
-                    session.locateEvidence(for: question)
+                    session.locateEvidence(for: question, in: document)
                 } label: {
                     Text("高亮原文证据")
                         .font(.system(size: 11.5, weight: .semibold))
@@ -1201,7 +1470,6 @@ struct ExamSplitWorkspaceView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
 
-            // Quick Bottom Next Question / Finish Button inside Analysis Card
             HStack(spacing: 10) {
                 if hasNext {
                     Button {
@@ -1245,45 +1513,144 @@ struct ExamSplitWorkspaceView: View {
         .englishFlatCard(cornerRadius: 14, highlightBorder: true)
     }
 
-    // MARK: - Word Dictionary Popover
+    // MARK: - Enriched Multi-Dimension Word Lookup Popover (Item 11)
     private func wordLookupPopover(entry: WordLookupEntry, sentence: ArticleSentence) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(entry.lemma)
-                    .font(.system(size: 20, weight: .bold, design: .serif))
-                    .foregroundStyle(EnglishPalette.ink)
-                if !entry.phonetic.isEmpty {
-                    Text(entry.phonetic)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-            }
-            Text(entry.definition)
-                .font(.subheadline)
-                .foregroundStyle(EnglishPalette.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Divider()
-            Text(sentence.text)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(3)
+        let fullSyl = SyllabusLexiconService.shared.fullEntry(forLemma: entry.lemma)
+        let alreadyCollected = dataStore.isLemmaInNotebook(entry.lemma)
 
-            Button {
-                saveWord(entry: entry, sentence: sentence)
-            } label: {
-                Label("收入真题生词本", systemImage: "bookmark.fill")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 9)
-                    .background(EnglishPalette.ink)
-                    .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
-                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        return ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(entry.lemma)
+                        .font(.system(size: 21, weight: .bold, design: .serif))
+                        .foregroundStyle(EnglishPalette.ink)
+                    if !entry.phonetic.isEmpty {
+                        Text(entry.phonetic)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer()
+
+                    if let hydrated = dataStore.fullWordForLemma(entry.lemma) {
+                        Button {
+                            session.clearWordSelection()
+                            session.inspectingFullWordDetail = hydrated
+                        } label: {
+                            Text("完整详解 ›")
+                                .font(.system(size: 12, weight: .semibold))
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                // Core Deduplicated Meaning
+                Text(fullSyl?.briefDefinition ?? entry.definition)
+                    .font(.system(size: 15, weight: .semibold))
+                    .lineSpacing(2.5)
+                    .foregroundStyle(EnglishPalette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if let note = fullSyl?.examNote, !note.isEmpty {
+                    Text(note)
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                // Rich Syllabus Multi-Dimension Breakdown right inside the Popover!
+                if let full = fullSyl {
+                    Divider()
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        if !full.etymology.isEmpty {
+                            popoverMiniRow(label: "词根", content: full.etymology)
+                        }
+                        if !full.derivatives.isEmpty {
+                            let derivText = full.derivatives.prefix(3).map { "\($0.word) (\($0.meaning))" }.joined(separator: "；")
+                            popoverMiniRow(label: "派生", content: derivText)
+                        }
+                        if !full.synonyms.isEmpty {
+                            let synText = full.synonyms.prefix(3).map(\.word).joined(separator: " / ")
+                            popoverMiniRow(label: "近义", content: synText)
+                        }
+                        if !full.collocations.isEmpty {
+                            let colText = full.collocations.prefix(2).map { "\($0.word) \($0.meaning)" }.joined(separator: " · ")
+                            popoverMiniRow(label: "搭配", content: colText)
+                        }
+                    }
+                }
+
+                Divider()
+
+                Text(sentence.text)
+                    .font(.system(size: 12, design: .serif))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+
+                HStack(spacing: 8) {
+                    if alreadyCollected {
+                        Button {
+                            EnglishHaptics.lightImpact()
+                            dataStore.removeWordFromNotebook(lemma: entry.lemma)
+                            session.clearWordSelection()
+                        } label: {
+                            Label("移出生词本", systemImage: "bookmark.slash")
+                                .font(.system(size: 13, weight: .semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 9)
+                                .background(EnglishPalette.subtleFill(for: colorScheme))
+                                .foregroundStyle(EnglishPalette.ink)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(EnglishPressButtonStyle())
+
+                        Button {
+                            saveWord(entry: entry, sentence: sentence)
+                        } label: {
+                            Text("追加本句")
+                                .font(.system(size: 13, weight: .bold))
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 9)
+                                .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(EnglishPressButtonStyle())
+                    } else {
+                        Button {
+                            saveWord(entry: entry, sentence: sentence)
+                        } label: {
+                            Label("收入真题生词本", systemImage: "bookmark.fill")
+                                .font(.subheadline.weight(.semibold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 9.5)
+                                .background(EnglishPalette.ink)
+                                .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(EnglishPressButtonStyle())
+                    }
+                }
             }
-            .buttonStyle(EnglishPressButtonStyle())
+            .padding(15)
         }
-        .padding(16)
-        .frame(width: 300)
+        .frame(width: 326)
+        .frame(maxHeight: 390)
+    }
+
+    private func popoverMiniRow(label: String, content: String) -> some View {
+        HStack(alignment: .top, spacing: 7) {
+            Text(label)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                .frame(width: 26, alignment: .leading)
+            Text(content)
+                .font(.system(size: 12))
+                .lineSpacing(2)
+                .foregroundStyle(EnglishPalette.ink.opacity(0.9))
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 
     // MARK: - Submission & Scoring
@@ -1302,7 +1669,7 @@ struct ExamSplitWorkspaceView: View {
         let score = gradedScore
         let record = AttemptRecord(
             documentId: document.id,
-            documentTitle: "\(document.year) · \(document.sectionName) (\(document.title))",
+            documentTitle: "\(String(document.year)) · \(document.sectionName) (\(document.title))",
             sourceRaw: document.sourceType.badgeTitle,
             elapsedSeconds: max(1, session.elapsedSeconds),
             correctCount: score.correct,
@@ -1312,23 +1679,24 @@ struct ExamSplitWorkspaceView: View {
         dataStore.recordAttempt(record)
 
         if let currentQ = orderedQuestions.first(where: { $0.number == session.currentQuestionNumber }) {
-            session.locateEvidence(for: currentQ)
+            session.locateEvidence(for: currentQ, in: document)
         }
     }
 
     private func saveWord(entry: WordLookupEntry, sentence: ArticleSentence) {
+        EnglishHaptics.successNotification()
         let saved = dataStore.captureWord(
             entry: entry,
             sourceTitle: "\(document.sessionLabel) · \(document.sectionName)",
             sentence: sentence,
             paragraphTranslation: session.selectedWordParagraphTranslation
         )
-        session.selectedWordEntry = nil
+        session.clearWordSelection()
 
         withAnimation {
-            session.savedWordToast = "已收入真题生词本：\(saved.lemma)（累计 \(saved.occurrences.count) 处真题语境）"
+            session.savedWordToast = "已标记并收入生词本：\(saved.lemma)"
         }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
             withAnimation { session.savedWordToast = nil }
         }
     }
@@ -1338,7 +1706,38 @@ struct ExamSplitWorkspaceView: View {
     }
 }
 
-// MARK: - Crisp Flat Paragraph-by-Paragraph Translation Block (Zero Blur!)
+struct ExamFigureZoomSheet: View {
+    let filename: String
+    let title: String
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            ScrollView([.horizontal, .vertical], showsIndicators: true) {
+                if let img = BundledExamFigureLoader.swiftUIImage(filename: filename) {
+                    img
+                        .resizable()
+                        .scaledToFit()
+                        .frame(minWidth: 340, maxWidth: 960)
+                        .padding(16)
+                        .background(Color.white)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.white)
+            .navigationTitle(title)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
 struct ParagraphTranslationCard: View {
     let paragraphLabel: String?
     let translation: String
@@ -1361,7 +1760,7 @@ struct ParagraphTranslationCard: View {
                         .clipShape(RoundedRectangle(cornerRadius: 4))
 
                     if let label = paragraphLabel, !label.isEmpty {
-                        Text("第 \(label) 段参考译文")
+                        Text("第 \(label) 段译文")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                     }

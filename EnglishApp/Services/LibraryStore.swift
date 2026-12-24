@@ -28,20 +28,6 @@ enum MainTabItem: Int, CaseIterable, Identifiable {
     }
 }
 
-enum VocabDeskTopTab: String, CaseIterable, Identifiable {
-    case wordBooks = "单词书"
-    case phrases = "短语"
-
-    var id: String { rawValue }
-}
-
-enum VocabDeskShelfScope: String, CaseIterable, Identifiable {
-    case official = "阶段词书库"
-    case custom = "自定义生词本"
-
-    var id: String { rawValue }
-}
-
 enum ExamBrowseDimension: String, CaseIterable, Identifiable {
     case byYear = "按年份"
     case byQuestionType = "按题型"
@@ -55,73 +41,286 @@ struct QuestionTypeSectionGroup: Identifiable {
     var id: String { groupTitle }
 }
 
+enum VocabSessionPhase: Equatable {
+    case memorizing
+    case spelling
+    case finished
+}
+
+enum VocabSpellingFeedback: Equatable {
+    case typing
+    case correct(String)
+    case wrong(expected: String, typed: String)
+}
+
 @MainActor
 @Observable
 final class VocabStudySessionController: Identifiable {
     let id = UUID()
     let book: VocabBookMeta
+    let groupSize: Int = 10
+
     var wordIds: [String]
     var currentIndex: Int = 0
     var isRevealed: Bool = false
     var showContextHintOnFront: Bool = true
     var completedCount: Int = 0
+    var spelledCount: Int = 0
+
+    // Animated "标熟" icon micro-state
+    var isMasterAnimating: Bool = false
+    var masterBounceCount: Int = 0
+
+    // End-of-Group Spelling Consolidation State ("背完一组再拼写")
+    var phase: VocabSessionPhase = .memorizing
+    var groupNumber: Int = 1
+    private var pendingGroupSpellingIds: [String] = []
+    var spellingQueueIds: [String] = []
+    var spellingIndex: Int = 0
+    var spellingInput: String = ""
+    var spellingHintLevel: Int = 0
+    var spellingFeedback: VocabSpellingFeedback = .typing
 
     init(book: VocabBookMeta, wordIds: [String]) {
         self.book = book
         self.wordIds = wordIds
+        if wordIds.isEmpty {
+            self.phase = .finished
+        }
     }
 
     var isFinished: Bool {
-        currentIndex >= wordIds.count
+        phase == .finished
     }
 
     var currentWordId: String? {
-        guard currentIndex < wordIds.count else { return nil }
-        return wordIds[currentIndex]
+        switch phase {
+        case .memorizing:
+            guard currentIndex < wordIds.count else { return nil }
+            return wordIds[currentIndex]
+        case .spelling:
+            guard spellingIndex < spellingQueueIds.count else { return nil }
+            return spellingQueueIds[spellingIndex]
+        case .finished:
+            return nil
+        }
     }
 
     var canGoBack: Bool {
-        currentIndex > 0 && !isFinished
+        phase == .memorizing && currentIndex > 0
     }
 
     var progressFraction: Double {
+        if phase == .spelling {
+            guard !spellingQueueIds.isEmpty else { return 1.0 }
+            return min(1.0, Double(spellingIndex) / Double(spellingQueueIds.count))
+        }
         guard !wordIds.isEmpty else { return 1.0 }
         return min(1.0, Double(currentIndex) / Double(wordIds.count))
     }
 
-    func advance(requeueCurrent: Bool = false) {
-        if requeueCurrent, let cid = currentWordId {
-            wordIds.append(cid)
-        } else {
-            completedCount += 1
+    func recordGradeAndAdvance(grade: Int) {
+        if let cid = currentWordId {
+            if grade == 1 {
+                // "忘记": requeue in flashcard queue AND ensure it gets spelled in its group
+                wordIds.append(cid)
+            } else {
+                completedCount += 1
+                if !pendingGroupSpellingIds.contains(cid) {
+                    pendingGroupSpellingIds.append(cid)
+                }
+            }
         }
         isRevealed = false
         currentIndex += 1
+        checkTransitionAfterMemorizingStep()
+    }
+
+    func skipMasteredAndAdvance() {
+        completedCount += 1
+        isRevealed = false
+        currentIndex += 1
+        checkTransitionAfterMemorizingStep()
+    }
+
+    private func checkTransitionAfterMemorizingStep() {
+        let reachedEndOfFlashcards = currentIndex >= wordIds.count
+        if pendingGroupSpellingIds.count >= groupSize || (reachedEndOfFlashcards && !pendingGroupSpellingIds.isEmpty) {
+            // Transition smoothly into End-of-Group Spelling Phase
+            spellingQueueIds = pendingGroupSpellingIds
+            pendingGroupSpellingIds = []
+            spellingIndex = 0
+            resetSpellingCardState()
+            phase = .spelling
+        } else if reachedEndOfFlashcards {
+            phase = .finished
+        }
     }
 
     func goBack() {
-        guard currentIndex > 0 else { return }
+        guard phase == .memorizing, currentIndex > 0 else { return }
         currentIndex -= 1
         if completedCount > 0 {
             completedCount -= 1
         }
+        if let cid = currentWordId {
+            pendingGroupSpellingIds.removeAll { $0 == cid }
+        }
         isRevealed = true
+    }
+
+    // MARK: - Spelling Consolidation Mechanics
+
+    private func resetSpellingCardState() {
+        spellingInput = ""
+        spellingHintLevel = 0
+        spellingFeedback = .typing
+    }
+
+    static func normalizeSpelling(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: "\u{2019}", with: "'")
+            .components(separatedBy: .whitespacesAndNewlines)
+            .filter { !$0.isEmpty }
+            .joined(separator: " ")
+    }
+
+    func revealMoreSpellingHint() {
+        spellingHintLevel = min(2, spellingHintLevel + 1)
+    }
+
+    func maskedHintPattern(for lemma: String) -> String {
+        let chars = Array(lemma)
+        guard !chars.isEmpty else { return "" }
+        if spellingHintLevel == 0 {
+            return "\(chars.count) 个字符"
+        } else if spellingHintLevel == 1 {
+            // Reveal first character (and spaces/slashes/hyphens)
+            return chars.enumerated().map { idx, ch in
+                if idx == 0 || !ch.isLetter { return String(ch) }
+                return "_"
+            }.joined(separator: " ")
+        } else {
+            // Reveal every even letter + last letter
+            return chars.enumerated().map { idx, ch in
+                if idx.isMultiple(of: 2) || idx == chars.count - 1 || !ch.isLetter {
+                    return String(ch)
+                }
+                return "_"
+            }.joined(separator: " ")
+        }
+    }
+
+    /// Checks spelling; returns true if exact match so caller can trigger light success haptic & auto-advance
+    func checkCurrentSpelling(expectedLemma: String) -> Bool {
+        let typed = Self.normalizeSpelling(spellingInput)
+        let expected = Self.normalizeSpelling(expectedLemma)
+        guard !typed.isEmpty else { return false }
+
+        if typed == expected {
+            spellingFeedback = .correct(expectedLemma)
+            spelledCount += 1
+            return true
+        } else {
+            // Requeue once at end of current group if not already requeued at tail
+            if let cid = currentWordId, spellingQueueIds.last != cid {
+                spellingQueueIds.append(cid)
+            }
+            spellingFeedback = .wrong(expected: expectedLemma, typed: spellingInput.trimmingCharacters(in: .whitespacesAndNewlines))
+            return false
+        }
+    }
+
+    func retryAfterWrongSpelling() {
+        spellingInput = ""
+        spellingFeedback = .typing
+    }
+
+    func advanceSpellingCard() {
+        spellingIndex += 1
+        if spellingIndex >= spellingQueueIds.count {
+            finishCurrentSpellingGroup()
+        } else {
+            resetSpellingCardState()
+        }
+    }
+
+    func skipCurrentGroupSpelling() {
+        finishCurrentSpellingGroup()
+    }
+
+    private func finishCurrentSpellingGroup() {
+        spellingQueueIds = []
+        spellingIndex = 0
+        resetSpellingCardState()
+        if currentIndex >= wordIds.count {
+            phase = .finished
+        } else {
+            groupNumber += 1
+            phase = .memorizing
+        }
+    }
+}
+
+// MARK: - Interactive Multi-Question Grammar Mock Drill Session Controller
+
+struct GrammarDrillEntry: Identifiable, Hashable, Sendable {
+    let quizId: String
+    let topicId: String
+    let topicCode: String
+    let topicTitle: String
+    let quiz: GrammarQuizItem
+
+    var id: String { quizId }
+}
+
+@MainActor
+@Observable
+final class GrammarDrillSessionController: Identifiable {
+    let id = UUID()
+    let sessionTitle: String
+    let entries: [GrammarDrillEntry]
+    var currentIndex: Int = 0
+    var sessionSelections: [String: Int] = [:]
+
+    init(sessionTitle: String, entries: [GrammarDrillEntry]) {
+        self.sessionTitle = sessionTitle
+        self.entries = entries
+    }
+
+    var isFinished: Bool {
+        currentIndex >= entries.count
+    }
+
+    var currentEntry: GrammarDrillEntry? {
+        guard currentIndex < entries.count else { return nil }
+        return entries[currentIndex]
+    }
+
+    var answeredCount: Int {
+        sessionSelections.count
+    }
+
+    var correctCount: Int {
+        entries.filter { entry in
+            guard let sel = sessionSelections[entry.quizId] else { return false }
+            return sel == entry.quiz.answerIndex
+        }.count
     }
 }
 
 @MainActor
 @Observable
-final class LibraryStore {
+final class LibraryStore: ExamPackSyncReloadable {
     private static let subjectDefaultsKey = "English.selectedExamSubject.v1"
 
     var selectedTab: MainTabItem = .vocab
 
-    // Tab 1: Home + Desk + Full Official Syllabus Word List + 7-Dimension Inspector
+    // Tab 1: Home + Minimalist 3-Section Desk + Full Syllabus List + 7-Dim Sheet
     var homeQuickLookupText: String = ""
     var showingVocabDesk: Bool = false
-    var deskTopTab: VocabDeskTopTab = .wordBooks
-    var deskShelfScope: VocabDeskShelfScope = .official
-    var selectedVocabStage: VocabStage = .kaoyan
+    var deskFilterTab: VocabDeskFilterTab = .kaoyan
     var showingMasteryDistribution: Bool = false
     var showingResetBookAlert: Bool = false
 
@@ -143,12 +342,12 @@ final class LibraryStore {
     var showingImporter: Bool = false
     var importErrorMessage: String?
 
-    // Tab 3: Clean Grammar Directory + 36 Masterclass Chapters
+    // Tab 3: 36-Chapter Grammar Directory + 180-Question Mock Drill System
     var grammarCategories: [GrammarCategory] = []
     var selectedGrammarPart: String = "全部"
     var grammarSearchText: String = ""
     var showBookmarkedGrammarOnly: Bool = false
-    var grammarQuizSelections: [String: Int] = [:]
+    var activeGrammarDrillSession: GrammarDrillSessionController?
 
     // Tab 4: Profile
     var showingResetConfirmation: Bool = false
@@ -167,6 +366,11 @@ final class LibraryStore {
     }
 
     // MARK: - Vocab Actions
+    func openVocabDesk(activeBook: VocabBookMeta) {
+        deskFilterTab = VocabDeskFilterTab.matching(book: activeBook)
+        showingVocabDesk = true
+    }
+
     func openBookDetail(_ book: VocabBookMeta, masked: Bool = false) {
         bookDetailSearchText = ""
         bookDetailFilter = .all
@@ -274,9 +478,14 @@ final class LibraryStore {
         }
     }
 
-    func hasInProgressAnswers(for documentId: String) -> Bool {
-        guard let session = examSessions[documentId] else { return false }
-        return !session.isSubmitted && !session.userAnswers.isEmpty
+    func hasInProgressAnswers(for documentId: String, dataStore: EnglishDataStore? = nil) -> Bool {
+        if let session = examSessions[documentId] {
+            return !session.isSubmitted && (!session.userAnswers.isEmpty || !session.subjectiveDrafts.isEmpty)
+        }
+        if let draft = dataStore?.inProgressExams[documentId] {
+            return !draft.userAnswers.isEmpty || !draft.subjectiveDrafts.isEmpty
+        }
+        return false
     }
 
     func resetSessions(forDocumentIds ids: Set<String>) {
@@ -285,22 +494,105 @@ final class LibraryStore {
         }
     }
 
-    func examSession(for document: ArticleDocument, defaultSerif: Bool) -> ExamSessionController {
+    func examSession(for document: ArticleDocument, defaultSerif: Bool, dataStore: EnglishDataStore? = nil) -> ExamSessionController {
         if let existing = examSessions[document.id] {
             return existing
         }
-        let created = ExamSessionController(document: document, useSerif: defaultSerif)
+        let created = ExamSessionController(
+            document: document,
+            useSerif: defaultSerif,
+            restoredDraft: dataStore?.inProgressExams[document.id]
+        )
         examSessions[document.id] = created
         return created
     }
 
-    // MARK: - Grammar Encyclopedia Filtering
+    // MARK: - Grammar Encyclopedia & 180-Question Mock Drill System
     var allGrammarParts: [String] {
         ["全部", "词法篇", "句法核心篇", "特殊句式与实战"]
     }
 
     var allGrammarTopicsCount: Int {
         grammarCategories.reduce(0) { $0 + $1.topics.count }
+    }
+
+    var allGrammarDrillEntries: [GrammarDrillEntry] {
+        var list: [GrammarDrillEntry] = []
+        for cat in grammarCategories {
+            for topic in cat.topics {
+                for (idx, q) in topic.allQuizzes.enumerated() {
+                    list.append(
+                        GrammarDrillEntry(
+                            quizId: q.resolvedId(topicId: topic.id, index: idx),
+                            topicId: topic.id,
+                            topicCode: topic.code,
+                            topicTitle: topic.title,
+                            quiz: q
+                        )
+                    )
+                }
+            }
+        }
+        return list
+    }
+
+    func grammarDrillStats(records: [String: Int]) -> (answered: Int, correct: Int, wrongEntries: [GrammarDrillEntry], total: Int) {
+        let all = allGrammarDrillEntries
+        var answered = 0
+        var correct = 0
+        var wrong: [GrammarDrillEntry] = []
+        for entry in all {
+            if let chosen = records[entry.quizId] {
+                answered += 1
+                if chosen == entry.quiz.answerIndex {
+                    correct += 1
+                } else {
+                    wrong.append(entry)
+                }
+            }
+        }
+        return (answered, correct, wrong, all.count)
+    }
+
+    func startRandomGrammarMockSession(count: Int = 15, records: [String: Int]) {
+        let scopedCats = selectedGrammarPart == "全部"
+            ? grammarCategories
+            : grammarCategories.filter { $0.part == selectedGrammarPart }
+        var pool: [GrammarDrillEntry] = []
+        for cat in scopedCats {
+            for topic in cat.topics {
+                for (idx, q) in topic.allQuizzes.enumerated() {
+                    pool.append(
+                        GrammarDrillEntry(
+                            quizId: q.resolvedId(topicId: topic.id, index: idx),
+                            topicId: topic.id,
+                            topicCode: topic.code,
+                            topicTitle: topic.title,
+                            quiz: q
+                        )
+                    )
+                }
+            }
+        }
+        // Prioritize unanswered or previously wrong questions first, shuffled
+        let unanswered = pool.filter { records[$0.quizId] == nil }.shuffled()
+        let answered = pool.filter { records[$0.quizId] != nil }.shuffled()
+        let picked = Array((unanswered + answered).prefix(count))
+        guard !picked.isEmpty else { return }
+        let titlePrefix = selectedGrammarPart == "全部" ? "全库语法" : (selectedGrammarPart == "特殊句式与实战" ? "从句与长难句" : selectedGrammarPart)
+        activeGrammarDrillSession = GrammarDrillSessionController(
+            sessionTitle: "\(titlePrefix) · \(picked.count) 题模拟特训",
+            entries: picked
+        )
+    }
+
+    func startWrongGrammarReviewSession(records: [String: Int]) {
+        let wrong = grammarDrillStats(records: records).wrongEntries
+        guard !wrong.isEmpty else { return }
+        activeGrammarDrillSession = GrammarDrillSessionController(
+            sessionTitle: "语法错题专项复盘（\(wrong.count) 题）",
+            entries: wrong
+        )
     }
 
     func filteredGrammarCategories(bookmarkedIds: Set<String>) -> [GrammarCategory] {
@@ -319,6 +611,7 @@ final class LibraryStore {
                     || topic.code.lowercased().contains(query)
                     || topic.coreLogic.lowercased().contains(query)
                     || (topic.deepDive?.lowercased().contains(query) ?? false)
+                    || (topic.longSentenceStrategy?.lowercased().contains(query) ?? false)
                     || topic.formula.lowercased().contains(query)
                     || topic.examTip.lowercased().contains(query)
             }
