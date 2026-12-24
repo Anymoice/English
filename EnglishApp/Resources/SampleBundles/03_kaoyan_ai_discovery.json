@@ -1,0 +1,88 @@
+{
+  "id": "03_kaoyan_ai_discovery",
+  "sourceType": "考研英语",
+  "collectionTitle": "考研英语（一）模拟精读 · Text 1",
+  "title": "Autonomous Laboratories and the Empirical Bottleneck",
+  "subtitle": "建议用时：15 分钟 · 四选一深度推理题组",
+  "recommendedMinutes": 15,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "k1",
+      "label": "1",
+      "translation": "近十年来，机器学习在海量科学文献中筛选候选假说的速度已远超人类团队。然而，科学发现的新范式正遭遇一个顽固的物理瓶颈：再精妙的算法预测，最终仍须经受漫长而昂贵的湿实验实证检验。",
+      "sentences": [
+        {
+          "id": "k1_s1",
+          "text": "Over the past decade, machine-learning models have outpaced human teams in generating plausible hypotheses across vast bodies of scientific literature.",
+          "audioStart": null,
+          "audioEnd": null
+        },
+        {
+          "id": "k1_s2",
+          "text": "Yet this emerging paradigm of discovery now confronts a stubborn physical bottleneck: even the most elegant algorithmic prediction must ultimately survive slow, costly empirical scrutiny at the laboratory bench.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "k2",
+      "label": "2",
+      "translation": "所谓“自主实验室”试图用机械臂与闭环反馈打通这一堵点，但批评者提醒，若不公开底层训练语料与失败实验日志，自动化系统反而可能放大既有文献中的幸存者偏差。",
+      "sentences": [
+        {
+          "id": "k2_s1",
+          "text": "Autonomous laboratories attempt to clear this bottleneck by pairing robotic synthesis with closed-loop feedback, yet critics caution that without transparent failure logs, automated pipelines risk amplifying survivorship bias embedded in published papers.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "ky_mcq",
+      "type": "single_choice",
+      "title": "Questions 1–2 · Reading Comprehension",
+      "instruction": "Choose the best answer A, B, C, or D according to the text.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "According to Paragraph 1, what currently restricts the pace of AI-assisted scientific breakthroughs?",
+          "options": [
+            { "key": "A", "text": "A shortage of machine-learning hypotheses in academic literature" },
+            { "key": "B", "text": "The time and expense required for real-world experimental verification" },
+            { "key": "C", "text": "Growing resistance from traditional laboratory researchers" },
+            { "key": "D", "text": "Declining accuracy of algorithmic predictions over the past decade" }
+          ],
+          "acceptedAnswers": ["B"],
+          "evidenceSentenceIds": ["k1_s2"],
+          "paraphrases": [
+            { "questionPhrase": "restricts the pace", "passagePhrase": "stubborn physical bottleneck" },
+            { "questionPhrase": "real-world experimental verification", "passagePhrase": "empirical scrutiny at the laboratory bench" }
+          ],
+          "explanation": "第 1 段第 2 句转折词 Yet 后直指核心瓶颈：算法预测最终必须经历漫长且昂贵的实验室实证检验（slow, costly empirical scrutiny at the laboratory bench），对应 B 项。"
+        },
+        {
+          "number": 2,
+          "prompt": "Critics of autonomous laboratories worry that automated systems might ____.",
+          "options": [
+            { "key": "A", "text": "replace human scientists in drafting academic papers" },
+            { "key": "B", "text": "fail to operate robotic equipment in closed-loop cycles" },
+            { "key": "C", "text": "reinforce existing biases if negative experimental data remain hidden" },
+            { "key": "D", "text": "expose confidential training corpora to competing institutions" }
+          ],
+          "acceptedAnswers": ["C"],
+          "evidenceSentenceIds": ["k2_s1"],
+          "paraphrases": [
+            { "questionPhrase": "reinforce existing biases", "passagePhrase": "amplifying survivorship bias" },
+            { "questionPhrase": "negative experimental data remain hidden", "passagePhrase": "without transparent failure logs" }
+          ],
+          "explanation": "第 2 段末指出，若缺少透明的失败实验记录（without transparent failure logs），自动化管线可能放大已发表论文中的幸存者偏差（amplifying survivorship bias），精准对应 C 项。"
+        }
+      ]
+    }
+  ]
+}

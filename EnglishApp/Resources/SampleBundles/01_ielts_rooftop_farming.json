@@ -1,0 +1,176 @@
+{
+  "id": "01_ielts_rooftop_farming",
+  "sourceType": "IELTS",
+  "collectionTitle": "IELTS Academic Reading · Passage 1",
+  "title": "Urban Farming on High",
+  "subtitle": "Suggested time: 20 minutes · Questions 1–6 (Gap-Fill + TFNG + Matching)",
+  "recommendedMinutes": 20,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "p1",
+      "label": "A",
+      "translation": "在巴黎南部一座废弃展览馆的顶层，世界上最大的都市屋顶农场之一正蓬勃运转。草莓和生菜垂直生长在白色塑料管柱中，完全不使用土壤。",
+      "sentences": [
+        {
+          "id": "p1_s1",
+          "text": "On top of a striking abandoned exhibition hall in southern Paris, one of the world's largest urban rooftop farms has begun to bear fruit.",
+          "audioStart": null,
+          "audioEnd": null
+        },
+        {
+          "id": "p1_s2",
+          "text": "Strawberries and lettuces are grown aeroponically in vertical plastic tubes without any soil at all.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "label": "B",
+      "translation": "富含养分的水雾通过闭合循环系统直接喷洒在悬空的植物根系上。由于空气流通充足且远离地面害虫，整个种植季无需任何化学农药，耗水量也比传统田间农业降低了近 90%。",
+      "sentences": [
+        {
+          "id": "p2_s1",
+          "text": "Nutrient-rich mist is sprayed directly onto the suspended roots through a closed-loop circulation system.",
+          "audioStart": null,
+          "audioEnd": null
+        },
+        {
+          "id": "p2_s2",
+          "text": "Because air circulates freely and ground pests are absent, the crops require zero chemical pesticides and consume nearly ninety percent less water than conventional field farming.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "p3",
+      "label": "C",
+      "translation": "不过，都市气雾农场并非为了取代乡村谷物生产。小麦、水稻等主粮作物每平方米经济回报有限，在昂贵的城市屋顶上缺乏商业可行性；屋顶农场真正的优势在于供应采摘数小时内即端上周边餐桌的娇嫩易腐果蔬，将冷链物流降至最低。",
+      "sentences": [
+        {
+          "id": "p3_s1",
+          "text": "Yet urban aeroponic farms are never intended to replace rural grain cultivation.",
+          "audioStart": null,
+          "audioEnd": null
+        },
+        {
+          "id": "p3_s2",
+          "text": "Staple crops such as wheat and rice yield modest financial returns per square metre, making pricey city rooftops uneconomical for bulk grains.",
+          "audioStart": null,
+          "audioEnd": null
+        },
+        {
+          "id": "p3_s3",
+          "text": "Instead, rooftop growers excel at supplying fragile, perishable greens harvested hours before reaching neighbourhood tables, cutting cold-chain logistics to a minimum.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "g1_gapfill",
+      "type": "gap_fill",
+      "title": "Questions 1–2 · Summary Completion",
+      "instruction": "Complete the sentences below. Choose ONE WORD ONLY from the passage for each answer.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "Plants on the Paris rooftop farm grow inside vertical tubes without requiring any ____.",
+          "options": null,
+          "acceptedAnswers": ["soil"],
+          "evidenceSentenceIds": ["p1_s2"],
+          "paraphrases": [
+            { "questionPhrase": "without requiring any", "passagePhrase": "without any ... at all" }
+          ],
+          "explanation": "定位词 vertical tubes 出现在 A 段第 2 句，原文明确指出 grown aeroponically in vertical plastic tubes without any soil at all，故填 soil。"
+        },
+        {
+          "number": 2,
+          "prompt": "Thanks to the absence of ground insects, crops are cultivated free of chemical ____.",
+          "options": null,
+          "acceptedAnswers": ["pesticides"],
+          "evidenceSentenceIds": ["p2_s2"],
+          "paraphrases": [
+            { "questionPhrase": "ground insects", "passagePhrase": "ground pests" },
+            { "questionPhrase": "free of", "passagePhrase": "require zero" }
+          ],
+          "explanation": "定位到 B 段第 2 句 ground pests are absent 对应题干 ground insects；free of chemical 对应原文 require zero chemical pesticides。"
+        }
+      ]
+    },
+    {
+      "id": "g2_tfng",
+      "type": "tfng",
+      "title": "Questions 3–4 · TRUE / FALSE / NOT GIVEN",
+      "instruction": "Do the following statements agree with the information given in the Reading Passage?",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 3,
+          "prompt": "Aeroponic rooftop farming uses roughly one tenth of the water needed by traditional outdoor agriculture.",
+          "options": null,
+          "acceptedAnswers": ["TRUE"],
+          "evidenceSentenceIds": ["p2_s2"],
+          "paraphrases": [
+            { "questionPhrase": "uses roughly one tenth", "passagePhrase": "consume nearly ninety percent less" },
+            { "questionPhrase": "traditional outdoor agriculture", "passagePhrase": "conventional field farming" }
+          ],
+          "explanation": "B 段第 2 句指出耗水量比传统大田农业少近 90%（即仅需约十分之一），属于典型比例同义替换，判定为 TRUE。"
+        },
+        {
+          "number": 4,
+          "prompt": "City rooftop farms aim to eventually take over wheat production from countryside farms.",
+          "options": null,
+          "acceptedAnswers": ["FALSE"],
+          "evidenceSentenceIds": ["p3_s1", "p3_s2"],
+          "paraphrases": [
+            { "questionPhrase": "take over", "passagePhrase": "replace" },
+            { "questionPhrase": "countryside farms", "passagePhrase": "rural grain cultivation" }
+          ],
+          "explanation": "C 段首句直接否定：urban aeroponic farms are never intended to replace rural grain cultivation，与题干矛盾，判定为 FALSE。"
+        }
+      ]
+    },
+    {
+      "id": "g3_matching",
+      "type": "matching",
+      "title": "Questions 5–6 · Paragraph Information Matching",
+      "instruction": "Which paragraph contains the following information? Choose A, B, or C.",
+      "sharedOptions": [
+        { "key": "A", "text": "Paragraph A" },
+        { "key": "B", "text": "Paragraph B" },
+        { "key": "C", "text": "Paragraph C" }
+      ],
+      "questions": [
+        {
+          "number": 5,
+          "prompt": "An explanation of why staple grains are financially unsuitable for urban rooftops.",
+          "options": null,
+          "acceptedAnswers": ["C"],
+          "evidenceSentenceIds": ["p3_s2"],
+          "paraphrases": [
+            { "questionPhrase": "financially unsuitable", "passagePhrase": "modest financial returns ... uneconomical" }
+          ],
+          "explanation": "C 段第 2 句分析了小麦与水稻每平米经济回报有限，在昂贵城市屋顶上不具备经济可行性。"
+        },
+        {
+          "number": 6,
+          "prompt": "A description of how liquid nutrients reach the plant roots.",
+          "options": null,
+          "acceptedAnswers": ["B"],
+          "evidenceSentenceIds": ["p2_s1"],
+          "paraphrases": [
+            { "questionPhrase": "liquid nutrients", "passagePhrase": "Nutrient-rich mist" }
+          ],
+          "explanation": "B 段首句描述富含营养的水雾通过闭合循环系统直接喷洒在悬空根系上。"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+# Xcode & macOS
+.DS_Store
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+build/
+DerivedData/
+*.xcodeproj/project.xcworkspace/
+*.xcodeproj/xcuserdata/
+
+# Local private dictionaries & temporary extracts
+ecdict.sqlite
+*.extracted.txt

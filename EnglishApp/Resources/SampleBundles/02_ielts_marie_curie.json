@@ -1,0 +1,119 @@
+{
+  "id": "02_ielts_marie_curie",
+  "sourceType": "IELTS",
+  "collectionTitle": "IELTS Official Sample · Passage 2",
+  "title": "Marie Curie and the Discovery of Radium",
+  "subtitle": "Suggested time: 15 minutes · Questions 1–4 (TFNG + Note Completion)",
+  "recommendedMinutes": 15,
+  "audioFilename": null,
+  "paragraphs": [
+    {
+      "id": "p1",
+      "label": "A",
+      "translation": "受亨利·贝克勒尔关于铀盐射线发现的启发，玛丽·居里选定这一全新研究领域作为她的博士论文课题。她利用皮埃尔发明的精密静电计测量发现，铀化合物周围空气导电性的强弱仅取决于其中铀原子的含量，而与化合物的化学形态无关。",
+      "sentences": [
+        {
+          "id": "p1_s1",
+          "text": "Inspired by Henri Becquerel's report on rays emitted by uranium salts, Marie Curie chose this uncharted phenomenon as the subject of her doctoral thesis.",
+          "audioStart": null,
+          "audioEnd": null
+        },
+        {
+          "id": "p1_s2",
+          "text": "Using a sensitive electrometer devised by Pierre, she demonstrated that radiation intensity depended solely on the quantity of uranium present, regardless of its chemical form.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    },
+    {
+      "id": "p2",
+      "label": "B",
+      "translation": "在系统检测天然矿物时，她注意到一个令人困惑的反常现象：沥青铀矿释放出的辐射强度远高于其铀含量所能解释的水平。她在 1898 年提出大胆假说：这种矿石中必定含有一种此前未知、活性远强于铀的微量元素，并将其命名为“放射性（radioactivity）”。经过四年艰苦提纯，她终于从数吨矿渣中分离出一分克氯化镭。",
+      "sentences": [
+        {
+          "id": "p2_s1",
+          "text": "While testing natural minerals, she noticed an unprecedented anomaly: pitchblende emitted far stronger radiation than its uranium content alone could explain.",
+          "audioStart": null,
+          "audioEnd": null
+        },
+        {
+          "id": "p2_s2",
+          "text": "In 1898, she formulated the bold hypothesis that the ore contained trace amounts of an unknown element far more active than uranium, coining the term radioactivity.",
+          "audioStart": null,
+          "audioEnd": null
+        },
+        {
+          "id": "p2_s3",
+          "text": "After four years of gruelling refinement, she finally managed to isolate one decigram of pure radium chloride from several tonnes of ore residue.",
+          "audioStart": null,
+          "audioEnd": null
+        }
+      ]
+    }
+  ],
+  "questionGroups": [
+    {
+      "id": "mc_tfng",
+      "type": "tfng",
+      "title": "Questions 1–2 · TRUE / FALSE / NOT GIVEN",
+      "instruction": "Do the following statements agree with the information given in the Reading Passage?",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 1,
+          "prompt": "The strength of radiation from uranium compounds changed whenever uranium combined with different chemicals.",
+          "options": null,
+          "acceptedAnswers": ["FALSE"],
+          "evidenceSentenceIds": ["p1_s2"],
+          "paraphrases": [
+            { "questionPhrase": "strength of radiation", "passagePhrase": "radiation intensity" },
+            { "questionPhrase": "combined with different chemicals", "passagePhrase": "regardless of its chemical form" }
+          ],
+          "explanation": "A 段第 2 句明确指出辐射强度仅取决于铀含量，与其化学形态无关（regardless of its chemical form），与题干描述相反，故为 FALSE。"
+        },
+        {
+          "number": 2,
+          "prompt": "Henri Becquerel collaborated directly with Marie Curie inside her laboratory during the four-year purification process.",
+          "options": null,
+          "acceptedAnswers": ["NOT GIVEN"],
+          "evidenceSentenceIds": ["p1_s1", "p2_s3"],
+          "paraphrases": [],
+          "explanation": "A 段仅提及玛丽受贝克勒尔报告的启发选定博士课题，全文未提及贝克勒尔是否参与了四年提纯实验，故为 NOT GIVEN。"
+        }
+      ]
+    },
+    {
+      "id": "mc_gap",
+      "type": "gap_fill",
+      "title": "Questions 3–4 · Note Completion",
+      "instruction": "Choose ONE WORD ONLY from the passage for each answer.",
+      "sharedOptions": null,
+      "questions": [
+        {
+          "number": 3,
+          "prompt": "Marie noticed that ____ produced much higher radiation levels than expected from uranium alone.",
+          "options": null,
+          "acceptedAnswers": ["pitchblende"],
+          "evidenceSentenceIds": ["p2_s1"],
+          "paraphrases": [
+            { "questionPhrase": "much higher radiation levels", "passagePhrase": "far stronger radiation" }
+          ],
+          "explanation": "定位到 B 段首句，释放出远超铀含量可解释辐射强度的天然矿物为 pitchblende（沥青铀矿）。"
+        },
+        {
+          "number": 4,
+          "prompt": "It took four years of arduous processing to ____ a tiny amount of radium chloride from tonnes of waste ore.",
+          "options": null,
+          "acceptedAnswers": ["isolate"],
+          "evidenceSentenceIds": ["p2_s3"],
+          "paraphrases": [
+            { "questionPhrase": "arduous processing", "passagePhrase": "gruelling refinement" },
+            { "questionPhrase": "waste ore", "passagePhrase": "ore residue" }
+          ],
+          "explanation": "定位到 B 段末句 managed to isolate one decigram of pure radium chloride，不定式 to 后填原形动词 isolate。"
+        }
+      ]
+    }
+  ]
+}
