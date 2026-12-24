@@ -19,16 +19,21 @@ enum ICloudSyncStatus: Equatable, Sendable {
 final class ICloudFolderSyncService {
     private static let bookmarkDefaultsKey = "English.iCloudSyncFolderBookmark.v1"
     private static let lastSyncTimestampKey = "English.iCloudSyncLastTime.v1"
-    private static let syncFilename = "english_sync_v7.json"
+    private static let syncFilename = "english_sync_v8.json"
+    private static let v7SyncFilename = "english_sync_v7.json"
     private static let legacySyncFilename = "english_store_v2.json"
     private static let packsSubfolderName = "UserPacks"
+    private static let exportsSubfolderName = "StudyExports"
 
     var status: ICloudSyncStatus = .disconnected
     var boundFolderDisplayPath: String?
     var showingFolderPicker: Bool = false
+    var lastExportedMarkdownPath: String?
 
     private var boundFolderURL: URL?
     private var hasActiveSecurityScope: Bool = false
+    private var lastObservedRemoteMTime: TimeInterval = 0
+    private var lastForegroundProbeAt: Date = .distantPast
 
     init() {
         restoreSavedFolderBinding()
@@ -74,7 +79,6 @@ final class ICloudFolderSyncService {
             }
         }
 
-        // Auto-detect native iCloud ubiquity container if entitled
         if let ubiq = FileManager.default.url(forUbiquityContainerIdentifier: nil)?
             .appendingPathComponent("Documents/English", isDirectory: true) {
             try? FileManager.default.createDirectory(at: ubiq, withIntermediateDirectories: true)
@@ -82,7 +86,6 @@ final class ICloudFolderSyncService {
         }
     }
 
-    /// One-tap automatic creation inside macOS iCloud Drive (`~/Library/Mobile Documents/com~apple~CloudDocs/English`) or iOS Ubiquity/Documents
     @discardableResult
     func autoCreateDefaultICloudFolder(dataStore: EnglishDataStore, libraryStore: (any ExamPackSyncReloadable)? = nil) -> Bool {
         let fm = FileManager.default
@@ -115,14 +118,12 @@ final class ICloudFolderSyncService {
             }
         }
 
-        // Open the Files / Finder folder picker so user picks or creates a folder in iCloud Drive
         showingFolderPicker = true
         return false
     }
 
     func bindSelectedFolder(_ pickedURL: URL, dataStore: EnglishDataStore, libraryStore: (any ExamPackSyncReloadable)? = nil) {
         let scoped = pickedURL.startAccessingSecurityScopedResource()
-        // If user selected top-level "iCloud Drive" / "CloudDocs", automatically create/use an "English" subfolder inside it!
         let lastName = pickedURL.lastPathComponent.lowercased()
         let finalFolderURL: URL
         if lastName == "com~apple~clouddocs" || lastName == "icloud drive" || lastName == "icloud 云盘" || lastName == "documents" {
@@ -132,7 +133,6 @@ final class ICloudFolderSyncService {
             finalFolderURL = pickedURL
         }
 
-        // Save bookmark on the picked security-scoped URL (or created subfolder if accessible)
         saveBookmark(for: pickedURL, targetSubfolderName: finalFolderURL == pickedURL ? nil : "English")
         if scoped {
             hasActiveSecurityScope = true
@@ -199,7 +199,34 @@ final class ICloudFolderSyncService {
         return "iCloud 云盘 / \(url.lastPathComponent)"
     }
 
-    // MARK: - Bidirectional Coordinated Full-Data Sync (Snapshot + UserPacks)
+    // MARK: - Foreground Incremental Auto-Pull (Zero-Click Cross-Device Resume)
+
+    func checkAndPullIfRemoteNewer(dataStore: EnglishDataStore, libraryStore: (any ExamPackSyncReloadable)? = nil) {
+        guard let folderURL = boundFolderURL else { return }
+        let now = Date()
+        guard now.timeIntervalSince(lastForegroundProbeAt) >= 2.5 else { return }
+        lastForegroundProbeAt = now
+
+        let fm = FileManager.default
+        let v8URL = folderURL.appendingPathComponent(Self.syncFilename)
+        let v7URL = folderURL.appendingPathComponent(Self.v7SyncFilename)
+        try? fm.startDownloadingUbiquitousItem(at: v8URL)
+        try? fm.startDownloadingUbiquitousItem(at: v7URL)
+
+        let candidate = fm.fileExists(atPath: v8URL.path) ? v8URL : (fm.fileExists(atPath: v7URL.path) ? v7URL : nil)
+        if let candidate,
+           let attrs = try? fm.attributesOfItem(atPath: candidate.path),
+           let modDate = attrs[.modificationDate] as? Date {
+            let mtime = modDate.timeIntervalSince1970
+            if mtime > lastObservedRemoteMTime + 0.5 || lastObservedRemoteMTime == 0 {
+                syncNow(dataStore: dataStore, libraryStore: libraryStore)
+            }
+        } else if lastObservedRemoteMTime == 0 {
+            syncNow(dataStore: dataStore, libraryStore: libraryStore)
+        }
+    }
+
+    // MARK: - Bidirectional Coordinated Full-Data Sync (Snapshot v8 + UserPacks)
 
     func syncNow(dataStore: EnglishDataStore, libraryStore: (any ExamPackSyncReloadable)? = nil) {
         guard let folderURL = boundFolderURL else { return }
@@ -209,10 +236,11 @@ final class ICloudFolderSyncService {
         try? fm.createDirectory(at: folderURL, withIntermediateDirectories: true)
 
         let syncFileURL = folderURL.appendingPathComponent(Self.syncFilename)
+        let v7FileURL = folderURL.appendingPathComponent(Self.v7SyncFilename)
         let legacyFileURL = folderURL.appendingPathComponent(Self.legacySyncFilename)
 
-        // Trigger iCloud Drive download if file is an un-downloaded ubiquitous placeholder (.icloud)
         try? fm.startDownloadingUbiquitousItem(at: syncFileURL)
+        try? fm.startDownloadingUbiquitousItem(at: v7FileURL)
 
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -221,26 +249,19 @@ final class ICloudFolderSyncService {
         var coordinatorError: NSError?
         let coordinator = NSFileCoordinator(filePresenter: nil)
 
-        if fm.fileExists(atPath: syncFileURL.path) {
-            coordinator.coordinate(readingItemAt: syncFileURL, options: [], error: &coordinatorError) { readURL in
-                if let data = try? Data(contentsOf: readURL) {
-                    remoteSnapshot = try? decoder.decode(EnglishPersistedSnapshot.self, from: data)
-                }
-            }
-        } else if fm.fileExists(atPath: legacyFileURL.path) {
-            coordinator.coordinate(readingItemAt: legacyFileURL, options: [], error: &coordinatorError) { readURL in
+        let candidateReadURL: URL? = [syncFileURL, v7FileURL, legacyFileURL].first { fm.fileExists(atPath: $0.path) }
+        if let readTarget = candidateReadURL {
+            coordinator.coordinate(readingItemAt: readTarget, options: [], error: &coordinatorError) { readURL in
                 if let data = try? Data(contentsOf: readURL) {
                     remoteSnapshot = try? decoder.decode(EnglishPersistedSnapshot.self, from: data)
                 }
             }
         }
 
-        // Non-destructively merge remote snapshot into local store (union of progress, words, attempts, grammar & drafts)
         if let remoteSnapshot {
             dataStore.mergeRemoteSnapshot(remoteSnapshot, applyLocallyWithoutCloudLoop: true)
         }
 
-        // Push merged authoritative snapshot back to iCloud folder
         let mergedSnapshot = dataStore.currentPersistedSnapshot()
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -255,9 +276,14 @@ final class ICloudFolderSyncService {
                 status = .error(writeErr.localizedDescription)
                 return
             }
+            if let attrs = try? fm.attributesOfItem(atPath: syncFileURL.path),
+               let modDate = attrs[.modificationDate] as? Date {
+                lastObservedRemoteMTime = modDate.timeIntervalSince1970
+            } else {
+                lastObservedRemoteMTime = Date().timeIntervalSince1970
+            }
         }
 
-        // Bidirectionally sync custom imported JSON exam packs (<iCloudFolder>/UserPacks <-> local EnglishPacks)
         syncCustomExamPacks(in: folderURL, libraryStore: libraryStore)
 
         let now = Date()
@@ -265,7 +291,6 @@ final class ICloudFolderSyncService {
         status = .synced(now)
     }
 
-    /// Lightweight push after local study edits when connected
     func pushLocalChangesIfConnected(dataStore: EnglishDataStore) {
         guard let folderURL = boundFolderURL else { return }
         let syncFileURL = folderURL.appendingPathComponent(Self.syncFilename)
@@ -282,9 +307,47 @@ final class ICloudFolderSyncService {
         }
         if err == nil {
             let now = Date()
+            if let attrs = try? FileManager.default.attributesOfItem(atPath: syncFileURL.path),
+               let modDate = attrs[.modificationDate] as? Date {
+                lastObservedRemoteMTime = modDate.timeIntervalSince1970
+            } else {
+                lastObservedRemoteMTime = now.timeIntervalSince1970
+            }
             UserDefaults.standard.set(now.timeIntervalSince1970, forKey: Self.lastSyncTimestampKey)
             status = .synced(now)
         }
+    }
+
+    // MARK: - 1-Tap Markdown Study Booklet Export to iCloud Drive / Documents
+
+    @discardableResult
+    func exportMarkdownBooklet(filename: String, content: String) -> (url: URL, displayPath: String)? {
+        let fm = FileManager.default
+        let baseDir: URL
+        let displayPrefix: String
+
+        if let folderURL = boundFolderURL {
+            baseDir = folderURL.appendingPathComponent(Self.exportsSubfolderName, isDirectory: true)
+            displayPrefix = "\(boundFolderDisplayPath ?? "iCloud 云盘") / \(Self.exportsSubfolderName)"
+        } else {
+            let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first ?? fm.temporaryDirectory
+            baseDir = docs.appendingPathComponent(Self.exportsSubfolderName, isDirectory: true)
+            displayPrefix = "本地文稿 / \(Self.exportsSubfolderName)"
+        }
+
+        try? fm.createDirectory(at: baseDir, withIntermediateDirectories: true)
+        let targetURL = baseDir.appendingPathComponent(filename)
+        guard let data = content.data(using: .utf8) else { return nil }
+
+        let coordinator = NSFileCoordinator(filePresenter: nil)
+        var writeErr: NSError?
+        coordinator.coordinate(writingItemAt: targetURL, options: .forReplacing, error: &writeErr) { writeURL in
+            try? data.write(to: writeURL, options: .atomic)
+        }
+        guard writeErr == nil else { return nil }
+        let display = "\(displayPrefix) / \(filename)"
+        lastExportedMarkdownPath = display
+        return (targetURL, display)
     }
 
     private func syncCustomExamPacks(in cloudFolder: URL, libraryStore: (any ExamPackSyncReloadable)?) {

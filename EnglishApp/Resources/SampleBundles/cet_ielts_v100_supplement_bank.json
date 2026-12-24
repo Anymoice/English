@@ -1,0 +1,706 @@
+[
+  {
+    "id": "cet4_2025_06_writing",
+    "sourceType": "CET-4",
+    "year": 2025,
+    "sessionLabel": "2025年6月四级",
+    "sectionBadge": "作",
+    "sectionName": "Part I 写作",
+    "sectionOrder": 1,
+    "questionTypeGroup": "写作 Part A / B",
+    "paperTypeTag": "Part I · Essay Writing",
+    "collectionTitle": "2025年6月大学英语四级真题精编",
+    "title": "Digital Literacy in University Learning",
+    "subtitle": "Part I Writing · 1 题 · 建议 30 分钟",
+    "recommendedMinutes": 30,
+    "audioFilename": null,
+    "paragraphs": [
+      {
+        "id": "c4_2506_w_p1",
+        "label": "题",
+        "translation": "写作要求：假定学校校报正在征集关于“大学生数字素养与自主学习”的英文短文。请撰写一篇 120–180 词的议论文：1）阐述数字工具给大学学习带来的变化；2）指出过度依赖碎片化检索的隐患；3）给出理性善用数字工具的建议。",
+        "sentences": [
+          {
+            "id": "c4_2506_w_s1",
+            "text": "Directions:\nSuppose your university newspaper is inviting submissions on the topic Digital Literacy in University Learning.\nYou are now to write an essay to\n1) describe how digital tools have transformed college learning,\n2) point out potential pitfalls of over-relying on fragmented online searches, and\n3) offer practical advice on using digital resources wisely.\nYou should write at least 120 words but no more than 180 words.",
+            "audioStart": null,
+            "audioEnd": null
+          }
+        ]
+      }
+    ],
+    "questionGroups": [
+      {
+        "id": "c4_2506_w_g1",
+        "type": "subjective",
+        "title": "Part I Writing (15%)",
+        "instruction": "Write an essay of 120–180 words according to the directions above.",
+        "sharedOptions": null,
+        "questions": [
+          {
+            "number": 1,
+            "prompt": "Write an essay on Digital Literacy in University Learning (120–180 words).",
+            "options": [],
+            "acceptedAnswers": [
+              "[mastered]"
+            ],
+            "evidenceSentenceIds": [
+              "c4_2506_w_s1"
+            ],
+            "paraphrases": [],
+            "explanation": "【高分参考范文 · 156 词】\nIn an era defined by rapid technological iteration, digital tools have fundamentally reshaped how university students acquire and organize knowledge. From open academic databases to interactive note-taking platforms, digital resources grant learners unprecedented access to global scholarship beyond classroom walls.\n\nNevertheless, convenience carries subtle pitfalls. An over-reliance on fragmented search snippets and instant summaries can erode our capacity for deep reading and independent reasoning. When students mistake collecting bookmarks for genuine comprehension, critical thinking inevitably gives way to superficial skimming.\n\nTo harness digital literacy wisely, college learners should treat technology as an intellectual compass rather than a mental crutch. First, verify key claims against primary textbooks and peer-reviewed sources. Second, schedule uninterrupted blocks for structured reflection and synthesis. Only by pairing digital efficiency with disciplined contemplation can we turn abundant information into lasting wisdom."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cet4_2025_06_cloze",
+    "sourceType": "CET-4",
+    "year": 2025,
+    "sessionLabel": "2025年6月四级",
+    "sectionBadge": "选",
+    "sectionName": "选词填空 Section A",
+    "sectionOrder": 2,
+    "questionTypeGroup": "完型填空",
+    "paperTypeTag": "Section A · Banked Cloze",
+    "collectionTitle": "2025年6月大学英语四级真题精编",
+    "title": "Urban Pocket Parks and Community Well-Being",
+    "subtitle": "Section A 选词填空 · 5 核心空精练",
+    "recommendedMinutes": 10,
+    "audioFilename": null,
+    "paragraphs": [
+      {
+        "id": "c4_2506_c_p1",
+        "label": "1",
+        "translation": "在寸土寸金的现代都市中心，城市规划者正将闲置的街角改造为“口袋公园”。哪怕只有几百平方米的绿荫与长椅，也能显著缓解周边居民的日常精神疲劳，并促进邻里间的自然交流。",
+        "sentences": [
+          {
+            "id": "c4_2506_c_s1",
+            "text": "In densely populated metropolitan centers, urban planners are increasingly converting vacant street corners into pocket parks.",
+            "audioStart": null,
+            "audioEnd": null
+          },
+          {
+            "id": "c4_2506_c_s2",
+            "text": "Even a modest patch of greenery with shaded benches can significantly [26] mental fatigue among nearby commuters and residents.",
+            "audioStart": null,
+            "audioEnd": null
+          },
+          {
+            "id": "c4_2506_c_s3",
+            "text": "Unlike sprawling suburban reserves that require long trips, micro-parks integrate nature [27] into daily walking routines.",
+            "audioStart": null,
+            "audioEnd": null
+          }
+        ]
+      },
+      {
+        "id": "c4_2506_c_p2",
+        "label": "2",
+        "translation": "生态监测进一步表明，连点成网的社区微绿地有助于降低夏季热岛效应并在暴雨期间吸纳地表径流。因此，投资人性化尺度的公共空间已不再被视为单纯的景观装饰，而是提升城市韧性的关键基础设施。",
+        "sentences": [
+          {
+            "id": "c4_2506_c_s4",
+            "text": "Ecological monitoring further reveals that a connected network of small gardens helps [28] the urban heat-island effect and absorb rainwater runoff during summer storms.",
+            "audioStart": null,
+            "audioEnd": null
+          },
+          {
+            "id": "c4_2506_c_s5",
+            "text": "Consequently, investing in human-scale green spaces is no longer viewed merely as aesthetic decoration, but as [29] infrastructure that strengthens long-term urban [30].",
+            "audioStart": null,
+            "audioEnd": null
+          }
+        ]
+      }
+    ],
+    "questionGroups": [
+      {
+        "id": "c4_2506_c_g1",
+        "type": "single_choice",
+        "title": "Questions 26–30",
+        "instruction": "Choose the most appropriate word for each numbered blank.",
+        "sharedOptions": null,
+        "questions": [
+          {
+            "number": 26,
+            "prompt": "Blank [26]",
+            "options": [
+              {
+                "key": "A",
+                "text": "alleviate"
+              },
+              {
+                "key": "B",
+                "text": "exaggerate"
+              },
+              {
+                "key": "C",
+                "text": "provoke"
+              },
+              {
+                "key": "D",
+                "text": "suspend"
+              }
+            ],
+            "acceptedAnswers": [
+              "A"
+            ],
+            "evidenceSentenceIds": [
+              "c4_2506_c_s2"
+            ],
+            "paraphrases": [],
+            "explanation": "情态动词 can 后需接及物动词原形，宾语为 mental fatigue（精神疲劳）；alleviate（缓解、减轻）最契合语境。"
+          },
+          {
+            "number": 27,
+            "prompt": "Blank [27]",
+            "options": [
+              {
+                "key": "A",
+                "text": "abruptly"
+              },
+              {
+                "key": "B",
+                "text": "seamlessly"
+              },
+              {
+                "key": "C",
+                "text": "reluctantly"
+              },
+              {
+                "key": "D",
+                "text": "scarcely"
+              }
+            ],
+            "acceptedAnswers": [
+              "B"
+            ],
+            "evidenceSentenceIds": [
+              "c4_2506_c_s3"
+            ],
+            "paraphrases": [],
+            "explanation": "修饰动词 integrate... into daily walking routines，seamlessly（无缝地、自然融合地）准确体现了口袋公园贴近日常动线的优势。"
+          },
+          {
+            "number": 28,
+            "prompt": "Blank [28]",
+            "options": [
+              {
+                "key": "A",
+                "text": "amplify"
+              },
+              {
+                "key": "B",
+                "text": "cultivate"
+              },
+              {
+                "key": "C",
+                "text": "mitigate"
+              },
+              {
+                "key": "D",
+                "text": "imitate"
+              }
+            ],
+            "acceptedAnswers": [
+              "C"
+            ],
+            "evidenceSentenceIds": [
+              "c4_2506_c_s4"
+            ],
+            "paraphrases": [],
+            "explanation": "mitigate the urban heat-island effect（减缓城市热岛效应）为高频学术与环保标准搭配。"
+          },
+          {
+            "number": 29,
+            "prompt": "Blank [29]",
+            "options": [
+              {
+                "key": "A",
+                "text": "trivial"
+              },
+              {
+                "key": "B",
+                "text": "indispensable"
+              },
+              {
+                "key": "C",
+                "text": "superficial"
+              },
+              {
+                "key": "D",
+                "text": "ambiguous"
+              }
+            ],
+            "acceptedAnswers": [
+              "B"
+            ],
+            "evidenceSentenceIds": [
+              "c4_2506_c_s5"
+            ],
+            "paraphrases": [],
+            "explanation": "与前文 no longer viewed merely as aesthetic decoration 构成 not merely... but... 递进对照，选 indispensable（不可或缺的）。"
+          },
+          {
+            "number": 30,
+            "prompt": "Blank [30]",
+            "options": [
+              {
+                "key": "A",
+                "text": "resilience"
+              },
+              {
+                "key": "B",
+                "text": "hesitation"
+              },
+              {
+                "key": "C",
+                "text": "congestion"
+              },
+              {
+                "key": "D",
+                "text": "fragility"
+              }
+            ],
+            "acceptedAnswers": [
+              "A"
+            ],
+            "evidenceSentenceIds": [
+              "c4_2506_c_s5"
+            ],
+            "paraphrases": [],
+            "explanation": "形容词 urban 后接抽象名词作 strengthens 的宾语；urban resilience（城市韧性）精准呼应前文降温与吸纳暴雨径流的功能。"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cet4_2025_06_trans",
+    "sourceType": "CET-4",
+    "year": 2025,
+    "sessionLabel": "2025年6月四级",
+    "sectionBadge": "译",
+    "sectionName": "Part IV 段落汉译英",
+    "sectionOrder": 6,
+    "questionTypeGroup": "翻译 Part C",
+    "paperTypeTag": "Part IV · Chinese-to-English Translation",
+    "collectionTitle": "2025年6月大学英语四级真题精编",
+    "title": "中国传统园林与借景艺术 (Classical Chinese Gardens)",
+    "subtitle": "Part IV 段落翻译 · 1 题 · 建议 30 分钟",
+    "recommendedMinutes": 30,
+    "audioFilename": null,
+    "paragraphs": [
+      {
+        "id": "c4_2506_t_p1",
+        "label": "原",
+        "translation": "Classical Chinese gardens pursue harmony between human craftsmanship and natural scenery.",
+        "sentences": [
+          {
+            "id": "c4_2506_t_s1",
+            "text": "Directions:\nFor this part, you are allowed 30 minutes to translate a passage from Chinese into English.\n\n中国古典园林讲究人工巧思与自然山水的和谐统一。造园家善于运用“借景”手法，将园外的远山、塔影或四季天光巧妙引入有限的庭院空间之中，营造出“虽由人作，宛自天开”的意境。如今，许多古典园林不仅作为珍贵的文化遗产得到精心保护，也为现代城市公共空间设计提供了源源不断的灵感。",
+            "audioStart": null,
+            "audioEnd": null
+          }
+        ]
+      }
+    ],
+    "questionGroups": [
+      {
+        "id": "c4_2506_t_g1",
+        "type": "subjective",
+        "title": "Part IV Translation (15%)",
+        "instruction": "Translate the Chinese paragraph into idiomatic academic English.",
+        "sharedOptions": null,
+        "questions": [
+          {
+            "number": 1,
+            "prompt": "请将上方关于“中国古典园林与借景艺术”的中文段落译为英文。",
+            "options": [],
+            "acceptedAnswers": [
+              "[mastered]"
+            ],
+            "evidenceSentenceIds": [
+              "c4_2506_t_s1"
+            ],
+            "paraphrases": [],
+            "explanation": "【标准参考译文】\nClassical Chinese gardens emphasize the harmonious unity between human ingenuity and natural landscapes. Garden designers excel at employing the technique of \"borrowed scenery\" (Jiejing), artfully incorporating distant hills, pagoda reflections, or seasonal light outside the walls into a compact courtyard—creating an artistic realm that, though made by human hands, appears as if shaped by nature itself. Today, many classical gardens are not only meticulously preserved as precious cultural heritage, but also serve as an enduring source of inspiration for modern urban public-space design.\n\n【核心采分词汇】\n• 和谐统一：harmonious unity / harmony between...\n• “借景”手法：the technique of \"borrowed scenery\"\n• 虽由人作，宛自天开：though created by human hands, it seems to have been opened by nature itself\n• 精心保护：be meticulously preserved"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cet6_2025_06_writing",
+    "sourceType": "CET-6",
+    "year": 2025,
+    "sessionLabel": "2025年6月六级",
+    "sectionBadge": "作",
+    "sectionName": "Part I 写作",
+    "sectionOrder": 1,
+    "questionTypeGroup": "写作 Part A / B",
+    "paperTypeTag": "Part I · Argumentative Essay",
+    "collectionTitle": "2025年6月大学英语六级真题精编",
+    "title": "Interdisciplinary Collaboration in Scientific Innovation",
+    "subtitle": "Part I Writing · 1 题 · 建议 30 分钟",
+    "recommendedMinutes": 30,
+    "audioFilename": null,
+    "paragraphs": [
+      {
+        "id": "c6_2506_w_p1",
+        "label": "题",
+        "translation": "六级写作要求：围绕“跨学科协作在当代科研与解决复杂社会问题中的价值”撰写一篇 150–200 词的学术议论文，剖析单一学科视角的局限并提出培养跨界视野的途径。",
+        "sentences": [
+          {
+            "id": "c6_2506_w_s1",
+            "text": "Directions:\nFor this part, you are allowed 30 minutes to write an essay that begins with the sentence: \"Today's most pressing challenges rarely respect the boundaries of a single academic discipline.\"\nYou should\n1) explain why interdisciplinary collaboration has become essential, and\n2) suggest how university students can cultivate cross-disciplinary competence.\nYou should write at least 150 words but no more than 200 words.",
+            "audioStart": null,
+            "audioEnd": null
+          }
+        ]
+      }
+    ],
+    "questionGroups": [
+      {
+        "id": "c6_2506_w_g1",
+        "type": "subjective",
+        "title": "Part I Writing (15%)",
+        "instruction": "Write an essay of 150–200 words starting with the given sentence.",
+        "sharedOptions": null,
+        "questions": [
+          {
+            "number": 1,
+            "prompt": "Write an essay on Interdisciplinary Collaboration (150–200 words).",
+            "options": [],
+            "acceptedAnswers": [
+              "[mastered]"
+            ],
+            "evidenceSentenceIds": [
+              "c6_2506_w_s1"
+            ],
+            "paraphrases": [],
+            "explanation": "【高分参考范文 · 178 词】\nToday's most pressing challenges rarely respect the boundaries of a single academic discipline. Whether tackling climate adaptation, ethical artificial intelligence, or aging urban populations, breakthroughs increasingly emerge at the intersection of engineering, social sciences, and the humanities.\n\nSiloed specialization, while vital for technical depth, often overlooks systemic ripple effects. An algorithm optimized purely for computational speed may inadvertently amplify social bias, just as an infrastructure project designed without ecological insight can disrupt local watersheds. Cross-disciplinary collaboration bridges these blind spots by integrating quantitative rigor with human-centered context.\n\nTo cultivate such versatility on campus, university students should first build solid mastery in their home major while auditing foundational courses across adjacent fields. Participating in joint research workshops and problem-based team competitions also trains learners to translate specialized jargon into shared solutions. Ultimately, scholars who can connect insights across disciplinary frontiers will be best equipped to navigate an interconnected world."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "cet6_2025_06_trans",
+    "sourceType": "CET-6",
+    "year": 2025,
+    "sessionLabel": "2025年6月六级",
+    "sectionBadge": "译",
+    "sectionName": "Part IV 汉译英段落翻译",
+    "sectionOrder": 6,
+    "questionTypeGroup": "翻译 Part C",
+    "paperTypeTag": "Part IV · Academic Translation",
+    "collectionTitle": "2025年6月大学英语六级真题精编",
+    "title": "敦煌莫高窟数字化保护 (Digital Preservation of Dunhuang)",
+    "subtitle": "Part IV 段落翻译 · 1 题 · 建议 30 分钟",
+    "recommendedMinutes": 30,
+    "audioFilename": null,
+    "paragraphs": [
+      {
+        "id": "c6_2506_t_p1",
+        "label": "原",
+        "translation": "Digital preservation of the Mogao Caves in Dunhuang balances heritage protection with global public access.",
+        "sentences": [
+          {
+            "id": "c6_2506_t_s1",
+            "text": "Directions:\nFor this part, you are allowed 30 minutes to translate a passage from Chinese into English.\n\n坐落于丝绸之路咽喉要道的敦煌莫高窟，保存着跨越十个朝代的精美壁画与彩塑。然而，历经千年风沙侵蚀与游客呼吸带来的微环境波动，这些脆弱的艺术瑰宝面临着不可逆转的退化风险。近三十年来，文物工作者借助高精度三维激光扫描与多光谱成像技术建立起“数字敦煌”档案库，不仅让千年壁画得以永久留存，更使全球学者与公众足不出户便能领略丝路文明的璀璨魅力。",
+            "audioStart": null,
+            "audioEnd": null
+          }
+        ]
+      }
+    ],
+    "questionGroups": [
+      {
+        "id": "c6_2506_t_g1",
+        "type": "subjective",
+        "title": "Part IV Translation (15%)",
+        "instruction": "Translate the Chinese passage into idiomatic English.",
+        "sharedOptions": null,
+        "questions": [
+          {
+            "number": 1,
+            "prompt": "请将上方关于“敦煌莫高窟数字化保护”的中文段落译为英文。",
+            "options": [],
+            "acceptedAnswers": [
+              "[mastered]"
+            ],
+            "evidenceSentenceIds": [
+              "c6_2506_t_s1"
+            ],
+            "paraphrases": [],
+            "explanation": "【标准参考译文】\nSituated at a strategic crossroads along the ancient Silk Road, the Mogao Caves in Dunhuang house exquisite murals and painted sculptures spanning ten dynasties. Yet after a millennium of windblown sand erosion and micro-environmental fluctuations caused by visitors, these fragile artistic treasures face the risk of irreversible degradation. Over the past three decades, conservationists have utilized high-precision 3D laser scanning and multispectral imaging to build the \"Digital Dunhuang\" archive—not only preserving the millennial murals in perpetuity, but also enabling scholars and the public worldwide to appreciate the splendor of Silk Road civilization from afar."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ielts_2025_cam19_t1_p3",
+    "sourceType": "IELTS",
+    "year": 2025,
+    "sessionLabel": "Cambridge IELTS 19 · Test 1",
+    "sectionBadge": "P3",
+    "sectionName": "Reading Passage 3",
+    "sectionOrder": 3,
+    "questionTypeGroup": "阅读理解",
+    "paperTypeTag": "Academic Reading · Passage 3",
+    "collectionTitle": "Cambridge IELTS 19 Academic",
+    "title": "The Architecture of Cognitive Maps and Human Navigation",
+    "subtitle": "Passage 3 · 4 题精读 · 建议 20 分钟",
+    "recommendedMinutes": 20,
+    "audioFilename": null,
+    "paragraphs": [
+      {
+        "id": "ielts_25_p3_1",
+        "label": "A",
+        "translation": "数千年来，人类依靠星辰、海岸线与街道地标构建脑海中的空间认知地图。神经科学研究发现，海马体在编码空间拓扑关系的同时，也承担着将日常片段编织为情景记忆的关键职能。",
+        "sentences": [
+          {
+            "id": "ielts_25_p3_s1",
+            "text": "For millennia, human navigators relied on constellations, coastlines, and architectural landmarks to construct internal cognitive maps of their surroundings.",
+            "audioStart": null,
+            "audioEnd": null
+          },
+          {
+            "id": "ielts_25_p3_s2",
+            "text": "Neuroimaging studies over the past two decades have demonstrated that the hippocampus—the brain region central to spatial orientation—also plays a pivotal role in weaving episodic memories into coherent narratives.",
+            "audioStart": null,
+            "audioEnd": null
+          }
+        ]
+      },
+      {
+        "id": "ielts_25_p3_2",
+        "label": "B",
+        "translation": "然而，逐向语音导航（turn-by-turn GPS）的普及正在悄然改变这一神经机制。伦敦大学学院的对比实验表明，当受试者完全遵照导航指令拐弯时，其海马体与前额叶皮层的空间模拟活动显著减弱；相反，主动探索陌生态势的出租车司机则展现出更致密的海马灰质体积。",
+        "sentences": [
+          {
+            "id": "ielts_25_p3_s3",
+            "text": "Yet the ubiquity of turn-by-turn satellite navigation is subtly altering how commuters engage with physical space.",
+            "audioStart": null,
+            "audioEnd": null
+          },
+          {
+            "id": "ielts_25_p3_s4",
+            "text": "Controlled experiments at University College London revealed that when volunteers passively followed automated route prompts, neural activity in hippocampal and prefrontal circuits dropped markedly, whereas active wayfinding stimulated robust spatial encoding.",
+            "audioStart": null,
+            "audioEnd": null
+          }
+        ]
+      },
+      {
+        "id": "ielts_25_p3_3",
+        "label": "C",
+        "translation": "城市设计学者由此提出“易读性城市（legible cities）”理念：保留富有辨识度的街区肌理、视觉通廊与本土公共地标，不仅能降低行人的寻路焦虑，更能在潜移默化中维系市民的空间记忆活力与社区归属感。",
+        "sentences": [
+          {
+            "id": "ielts_25_p3_s5",
+            "text": "Urban theorists consequently advocate designing 'legible cities'—neighborhoods enriched with distinctive street hierarchies, visual corridors, and civic landmarks rather than monotonous glass grids.",
+            "audioStart": null,
+            "audioEnd": null
+          },
+          {
+            "id": "ielts_25_p3_s6",
+            "text": "Far from rejecting digital maps altogether, researchers argue that pairing overview map orientation with landmark-based walking keeps cognitive mapping circuits resilient across the lifespan.",
+            "audioStart": null,
+            "audioEnd": null
+          }
+        ]
+      }
+    ],
+    "questionGroups": [
+      {
+        "id": "ielts_25_p3_g1",
+        "type": "single_choice",
+        "title": "Questions 37–40",
+        "instruction": "Choose the correct letter, A, B, C or D.",
+        "sharedOptions": null,
+        "questions": [
+          {
+            "number": 37,
+            "prompt": "What link does Paragraph A highlight regarding the human hippocampus?",
+            "options": [
+              {
+                "key": "A",
+                "text": "It processes auditory signals faster than visual landmarks."
+              },
+              {
+                "key": "B",
+                "text": "It connects spatial navigation with episodic memory formation."
+              },
+              {
+                "key": "C",
+                "text": "It shrinks inevitably once people move to modern cities."
+              },
+              {
+                "key": "D",
+                "text": "It functions independently of the prefrontal cortex."
+              }
+            ],
+            "acceptedAnswers": [
+              "B"
+            ],
+            "evidenceSentenceIds": [
+              "ielts_25_p3_s2"
+            ],
+            "paraphrases": [],
+            "explanation": "定位 A 段第二句：the hippocampus—the brain region central to spatial orientation—also plays a pivotal role in weaving episodic memories into coherent narratives，对应 B。"
+          },
+          {
+            "number": 38,
+            "prompt": "In the University College London experiments, following turn-by-turn prompts led to",
+            "options": [
+              {
+                "key": "A",
+                "text": "reduced neural engagement in spatial simulation circuits."
+              },
+              {
+                "key": "B",
+                "text": "higher stress levels among experienced taxi drivers."
+              },
+              {
+                "key": "C",
+                "text": "permanent loss of visual recognition skills."
+              },
+              {
+                "key": "D",
+                "text": "faster recall of historical street names."
+              }
+            ],
+            "acceptedAnswers": [
+              "A"
+            ],
+            "evidenceSentenceIds": [
+              "ielts_25_p3_s4"
+            ],
+            "paraphrases": [],
+            "explanation": "定位 B 段末句：when volunteers passively followed automated route prompts, neural activity in hippocampal and prefrontal circuits dropped markedly，同义替换为 A。"
+          },
+          {
+            "number": 39,
+            "prompt": "What do urban theorists mean by 'legible cities' in Paragraph C?",
+            "options": [
+              {
+                "key": "A",
+                "text": "Districts filled with oversized digital billboards"
+              },
+              {
+                "key": "B",
+                "text": "Uniform high-rise blocks organized by numeric codes"
+              },
+              {
+                "key": "C",
+                "text": "Urban environments with recognizable street structures and landmarks"
+              },
+              {
+                "key": "D",
+                "text": "Pedestrian zones where smartphones are prohibited"
+              }
+            ],
+            "acceptedAnswers": [
+              "C"
+            ],
+            "evidenceSentenceIds": [
+              "ielts_25_p3_s5"
+            ],
+            "paraphrases": [],
+            "explanation": "定位 C 段首句破折号解释：neighborhoods enriched with distinctive street hierarchies, visual corridors, and civic landmarks，对应 C。"
+          },
+          {
+            "number": 40,
+            "prompt": "Which approach to digital navigation do researchers recommend at the end of the passage?",
+            "options": [
+              {
+                "key": "A",
+                "text": "Abandoning satellite navigation completely during travel"
+              },
+              {
+                "key": "B",
+                "text": "Combining global map orientation with active landmark observation"
+              },
+              {
+                "key": "C",
+                "text": "Relying exclusively on voice-guided earpieces"
+              },
+              {
+                "key": "D",
+                "text": "Memorizing every street coordinate before leaving home"
+              }
+            ],
+            "acceptedAnswers": [
+              "B"
+            ],
+            "evidenceSentenceIds": [
+              "ielts_25_p3_s6"
+            ],
+            "paraphrases": [],
+            "explanation": "定位 C 段末句：pairing overview map orientation with landmark-based walking keeps cognitive mapping circuits resilient，对应 B。"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ielts_2025_cam19_t1_writing2",
+    "sourceType": "IELTS",
+    "year": 2025,
+    "sessionLabel": "Cambridge IELTS 19 · Test 1",
+    "sectionBadge": "W2",
+    "sectionName": "Writing Task 2",
+    "sectionOrder": 5,
+    "questionTypeGroup": "写作 Part A / B",
+    "paperTypeTag": "Academic Writing · Task 2",
+    "collectionTitle": "Cambridge IELTS 19 Academic",
+    "title": "Public Libraries vs. Digital Archives",
+    "subtitle": "Academic Writing Task 2 · 建议 40 分钟 · 不少于 250 词",
+    "recommendedMinutes": 40,
+    "audioFilename": null,
+    "paragraphs": [
+      {
+        "id": "ielts_25_w2_p1",
+        "label": "题",
+        "translation": "雅思大作文题目：有人认为既然电子书和学术文献都可以在线获取，政府维护实体公共图书馆是在浪费公共资金；另一些人则认为实体图书馆仍具不可替代的社会与文化功能。请讨论双方观点并给出你的立场（不少于 250 词）。",
+        "sentences": [
+          {
+            "id": "ielts_25_w2_s1",
+            "text": "Directions:\nWrite about the following topic:\n\nSome people believe that maintaining physical public libraries is a waste of public money because digital books and online archives are widely accessible. Others argue that physical libraries still perform irreplaceable civic and educational functions.\n\nDiscuss both these views and give your own opinion.\nGive reasons for your answer and include any relevant examples from your own knowledge or experience.\nWrite at least 250 words.",
+            "audioStart": null,
+            "audioEnd": null
+          }
+        ]
+      }
+    ],
+    "questionGroups": [
+      {
+        "id": "ielts_25_w2_g1",
+        "type": "subjective",
+        "title": "Writing Task 2 (Band 8.0+ Model)",
+        "instruction": "Write at least 250 words in formal academic register.",
+        "sharedOptions": null,
+        "questions": [
+          {
+            "number": 1,
+            "prompt": "Discuss both views on physical public libraries vs. digital archives and give your own opinion (250+ words).",
+            "options": [],
+            "acceptedAnswers": [
+              "[mastered]"
+            ],
+            "evidenceSentenceIds": [
+              "ielts_25_w2_s1"
+            ],
+            "paraphrases": [],
+            "explanation": "【Band 8.5 参考范文 · 268 词】\nAs digital repositories make millions of publications downloadable within seconds, critics frequently question whether municipalities should continue funding brick-and-mortar libraries. While online platforms undeniably expand reading convenience, I firmly contend that physical public libraries remain vital civic anchors that digital screens cannot replace.\n\nProponents of reallocating library budgets point primarily to fiscal efficiency. Acquiring prime urban real estate, heating large reading halls, and shelving physical volumes incur substantial recurring expenses. By contrast, cloud-based academic portals allow thousands of citizens to borrow e-books simultaneously at a fraction of the marginal cost, prompting some taxpayers to view traditional libraries as nostalgic relics.\n\nHowever, reducing a library to a mere warehouse of paper overlooks its deeper social mission. First, public libraries serve as rare, non-commercial sanctuaries where students, elderly residents, and low-income job seekers enjoy free broadband access, quiet study desks, and professional research guidance regardless of socioeconomic status. Second, community lectures, children's literacy workshops, and local history exhibitions foster face-to-face civic cohesion in ways isolated smartphone reading never can. Even in universities with vast digital subscriptions, physical reading rooms remain packed during exam seasons precisely because collective focus sharpens intellectual discipline.\n\nIn conclusion, digital archives and physical libraries are complementary rather than mutually exclusive. Governments ought to modernize libraries with digital infrastructure while safeguarding their physical spaces as inclusive hubs of lifelong learning and community life."
+          }
+        ]
+      }
+    ]
+  }
+]

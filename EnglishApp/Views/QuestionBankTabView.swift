@@ -13,7 +13,7 @@ struct QuestionBankTabView: View {
         VStack(spacing: 0) {
             topCenteredSubjectHeader
 
-            dimensionSegmentedBar
+            dimensionAndNotebooksHeader
 
             if library.examBrowseDimension == .byYear {
                 byYearSplitMasterDetailView
@@ -38,6 +38,9 @@ struct QuestionBankTabView: View {
                 }
             }
         }
+        .sheet(item: $bindableLibrary.activeExamNotebookSheet) { kind in
+            ExamNotebookSheetView(kind: kind)
+        }
         #if os(iOS)
         .fullScreenCover(item: $bindableLibrary.activeExamDocument) { doc in
             let session = library.examSession(for: doc, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
@@ -51,23 +54,24 @@ struct QuestionBankTabView: View {
             ExamSplitWorkspaceView(document: doc, session: session) {
                 library.activeExamDocument = nil
             }
-            .frame(minWidth: 960, minHeight: 660)
+            .frame(minWidth: 1020, minHeight: 680)
         }
         #endif
     }
 
-    // MARK: - Compact Top Subject Header
+    // MARK: - Compact Top Subject Header (with Paper Count Badges)
     private var topCenteredSubjectHeader: some View {
         ZStack {
             Menu {
                 ForEach(DocumentSourceType.selectableSubjects) { subj in
+                    let count = library.paperCount(for: subj)
                     Button {
                         withAnimation(.easeOut(duration: 0.16)) {
                             library.selectExamSubject(subj)
                         }
                     } label: {
                         HStack {
-                            Text(subj.dropdownTitle)
+                            Text("\(subj.dropdownTitle)（\(count) 篇）")
                             if library.selectedExamSubject == subj {
                                 Image(systemName: "checkmark")
                             }
@@ -115,43 +119,114 @@ struct QuestionBankTabView: View {
         }
         .padding(.horizontal, 16)
         .padding(.top, 8)
-        .padding(.bottom, 8)
+        .padding(.bottom, 7)
     }
 
-    // MARK: - Compact Segmented Bar: [ 按年份 | 按题型 ]
-    private var dimensionSegmentedBar: some View {
-        HStack(spacing: 4) {
-            ForEach(ExamBrowseDimension.allCases) { dim in
-                let active = library.examBrowseDimension == dim
-                Button {
-                    withAnimation(.easeOut(duration: 0.16)) {
-                        library.examBrowseDimension = dim
+    // MARK: - Compact Segmented Bar + 3 Study Notebooks Strip (错题本 · 收藏题 · 长难句本)
+    private var dimensionAndNotebooksHeader: some View {
+        let wrongCount = library.wrongQuestionItems(dataStore: dataStore).count
+        let bookmarkCount = library.bookmarkedQuestionItems(dataStore: dataStore).count
+        let sentenceCount = dataStore.savedSentences.count
+
+        return VStack(spacing: 7) {
+            HStack(spacing: 4) {
+                ForEach(ExamBrowseDimension.allCases) { dim in
+                    let active = library.examBrowseDimension == dim
+                    Button {
+                        withAnimation(.easeOut(duration: 0.16)) {
+                            library.examBrowseDimension = dim
+                        }
+                    } label: {
+                        Text(dim.rawValue)
+                            .font(.system(size: 13.5, weight: active ? .bold : .medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6.5)
+                            .background(active ? EnglishPalette.surface : Color.clear)
+                            .foregroundStyle(active ? EnglishPalette.ink : EnglishPalette.mutedInk(for: colorScheme))
+                            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                     }
-                } label: {
-                    Text(dim.rawValue)
-                        .font(.system(size: 13.5, weight: active ? .bold : .medium))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 7)
-                        .background(active ? EnglishPalette.surface : Color.clear)
-                        .foregroundStyle(active ? EnglishPalette.ink : EnglishPalette.mutedInk(for: colorScheme))
-                        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .buttonStyle(.plain)
                 }
-                .buttonStyle(.plain)
+            }
+            .padding(3)
+            .background(EnglishPalette.subtleFill(for: colorScheme))
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+            HStack(spacing: 6) {
+                notebookQuickPill(
+                    icon: "exclamationmark.triangle",
+                    title: "错题本",
+                    count: wrongCount,
+                    highlight: wrongCount > 0
+                ) {
+                    library.notebookPracticeSelections.removeAll()
+                    library.notebookPracticeRevealedKeys.removeAll()
+                    library.activeExamNotebookSheet = .wrongQuestions
+                }
+
+                notebookQuickPill(
+                    icon: "bookmark",
+                    title: "收藏题",
+                    count: bookmarkCount,
+                    highlight: false
+                ) {
+                    library.notebookPracticeSelections.removeAll()
+                    library.notebookPracticeRevealedKeys.removeAll()
+                    library.activeExamNotebookSheet = .bookmarkedQuestions
+                }
+
+                notebookQuickPill(
+                    icon: "quote.bubble",
+                    title: "长难句",
+                    count: sentenceCount,
+                    highlight: false
+                ) {
+                    library.activeExamNotebookSheet = .savedSentences
+                }
             }
         }
-        .padding(3)
-        .background(EnglishPalette.subtleFill(for: colorScheme))
-        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .padding(.horizontal, 16)
-        .padding(.bottom, 8)
+        .padding(.bottom, 7)
     }
 
-    // MARK: - Mode 1: 按年份 (Compact Left Year Sidebar + Compact Right 9 Section Cards)
+    private func notebookQuickPill(
+        icon: String,
+        title: String,
+        count: Int,
+        highlight: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(highlight ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                Text(title)
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(EnglishPalette.ink)
+                Text("\(count)")
+                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundStyle(highlight ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 6)
+            .background(EnglishPalette.surface)
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
+            )
+        }
+        .buttonStyle(EnglishPressButtonStyle())
+    }
+
+    // MARK: - Mode 1: 按年份 (Compact Left Year Sidebar + 100-Pt Scaled Score + Right Section Cards)
     private var byYearSplitMasterDetailView: some View {
         let years = library.sortedYearsForSelectedSubject
         let activePapers = library.papersInActiveSidebarYear
         let doneInActiveYear = activePapers.filter { dataStore.isDocumentCompleted($0.id) }.count
         let yearTotalQs = activePapers.reduce(0) { $0 + $1.allQuestions.count }
+        let scaledSummary = library.scaledYearScore(year: library.activeSidebarYear, dataStore: dataStore)
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
@@ -164,15 +239,21 @@ struct QuestionBankTabView: View {
                     .monospacedDigit()
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 Spacer()
-                Text("共 \(years.count) 年")
-                    .font(.system(size: 11, weight: .medium))
-                    .monospacedDigit()
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                if let scaledSummary {
+                    Text(String(format: "套卷估分 %.1f / %.0f 分", scaledSummary.earnedPoints, scaledSummary.attemptedMaxPoints))
+                        .font(.system(size: 11, weight: .bold))
+                        .monospacedDigit()
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                } else {
+                    Text("共 \(years.count) 年")
+                        .font(.system(size: 11, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
             }
             .padding(.horizontal, 16)
 
             HStack(alignment: .top, spacing: 9) {
-                // Compact Left Scrollable Year Rail
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 6) {
                         ForEach(years, id: \.self) { yr in
@@ -183,9 +264,33 @@ struct QuestionBankTabView: View {
                 }
                 .frame(width: 60)
 
-                // Compact Right Section Cards
                 ScrollView(showsIndicators: false) {
                     VStack(spacing: 6.5) {
+                        if let scaledSummary,
+                           (library.selectedExamSubject == .kaoyan || library.selectedExamSubject == .kaoyan2) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "chart.bar.doc.horizontal")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                Text(
+                                    scaledSummary.completedSections == scaledSummary.totalSections
+                                        ? String(format: "整卷 100 分制总评：%.1f / 100 分", scaledSummary.earnedPoints)
+                                        : String(format: "已完成 %d/%d 节 · 折算得分 %.1f / %.0f 分（整卷 100 分）",
+                                                 scaledSummary.completedSections,
+                                                 scaledSummary.totalSections,
+                                                 scaledSummary.earnedPoints,
+                                                 scaledSummary.attemptedMaxPoints)
+                                )
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .monospacedDigit()
+                                .foregroundStyle(EnglishPalette.ink)
+                                Spacer()
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 8)
+                            .englishFlatCard(cornerRadius: 11, highlightBorder: true)
+                        }
+
                         ForEach(activePapers) { doc in
                             sectionPaperRowCard(doc: doc, showYearPrefix: false)
                         }
@@ -284,7 +389,7 @@ struct QuestionBankTabView: View {
                         .foregroundStyle(EnglishPalette.ink)
                         .lineLimit(1)
 
-                    Text("\(doc.allQuestions.count) 题 · \(doc.title)")
+                    Text("\(doc.allQuestions.count) 题 · 建议 \(doc.recommendedMinutes)m · \(doc.title)")
                         .font(.system(size: 11))
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         .lineLimit(1)
@@ -369,5 +474,365 @@ struct QuestionBankTabView: View {
             .padding(.top, 4)
             .padding(.bottom, 92)
         }
+    }
+}
+
+// MARK: - Dedicated Wrong-Questions, Bookmarked-Questions & Saved-Long-Sentences Sheet
+
+struct ExamNotebookSheetView: View {
+    let kind: ExamNotebookSheetKind
+
+    @Environment(LibraryStore.self) private var library
+    @Environment(EnglishDataStore.self) private var dataStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        @Bindable var bindableLibrary = library
+
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    switch kind {
+                    case .wrongQuestions:
+                        let items = library.wrongQuestionItems(dataStore: dataStore)
+                        if items.isEmpty {
+                            emptyPlaceholder(
+                                icon: "checkmark.seal",
+                                title: "当前暂无待攻克错题",
+                                subtitle: dataStore.dismissedWrongQuestionKeys.isEmpty
+                                    ? "完成任意真题交卷后，答错的题目会自动归集至此供独立二刷复盘。"
+                                    : "已掌握的错题已被你移出。如需重新拉回全部历史错题，可点击下方恢复。"
+                            )
+                            if !dataStore.dismissedWrongQuestionKeys.isEmpty {
+                                Button {
+                                    dataStore.restoreAllDismissedWrongQuestions()
+                                } label: {
+                                    Text("恢复已移出的历史错题（\(dataStore.dismissedWrongQuestionKeys.count) 题）")
+                                        .font(.caption.weight(.bold))
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 10)
+                                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                                        .foregroundStyle(EnglishPalette.ink)
+                                        .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        } else {
+                            ForEach(items) { item in
+                                aggregatedQuestionPracticeCard(item: item, isWrongMode: true)
+                            }
+                        }
+
+                    case .bookmarkedQuestions:
+                        let items = library.bookmarkedQuestionItems(dataStore: dataStore)
+                        if items.isEmpty {
+                            emptyPlaceholder(
+                                icon: "bookmark",
+                                title: "暂无重点收藏题",
+                                subtitle: "在做题界面轻触题卡右上角书签图标，即可将经典好题归入此处反复揣摩。"
+                            )
+                        } else {
+                            ForEach(items) { item in
+                                aggregatedQuestionPracticeCard(item: item, isWrongMode: false)
+                            }
+                        }
+
+                    case .savedSentences:
+                        if dataStore.savedSentences.isEmpty {
+                            emptyPlaceholder(
+                                icon: "quote.bubble",
+                                title: "暂无收藏长难句",
+                                subtitle: "在真题阅读点词弹窗或展开段译卡片时点击「收藏长难句」，即可连同译文与出处存入此处。"
+                            )
+                        } else {
+                            ForEach(dataStore.savedSentences) { saved in
+                                savedSentenceCard(saved: saved, bindableLibrary: bindableLibrary)
+                            }
+                        }
+                    }
+                }
+                .padding(16)
+            }
+            .background(EnglishPalette.canvas)
+            .navigationTitle(kind.rawValue)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+
+    private func emptyPlaceholder(icon: String, title: String, subtitle: String) -> some View {
+        VStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 30))
+                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+            Text(title)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(EnglishPalette.ink)
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 18)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 44)
+        .englishFlatCard(cornerRadius: 15)
+    }
+
+    private func aggregatedQuestionPracticeCard(item: AggregatedExamQuestionItem, isWrongMode: Bool) -> some View {
+        let rePicked = library.notebookPracticeSelections[item.key] ?? ""
+        let revealed = library.notebookPracticeRevealedKeys.contains(item.key) || !rePicked.isEmpty
+        let opts = item.question.options ?? item.group.sharedOptions ?? []
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 6) {
+                Text("\(String(item.document.year)) \(item.document.sourceType.badgeTitle) · \(item.document.sectionName) · 第 \(item.question.number) 题")
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+
+                Spacer()
+
+                Button {
+                    library.openExamAtQuestion(
+                        document: item.document,
+                        questionNumber: item.question.number,
+                        dataStore: dataStore
+                    )
+                } label: {
+                    Text("原卷精读 ›")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.ink)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text(item.question.prompt)
+                .font(.system(size: 15, weight: .semibold))
+                .lineSpacing(3)
+                .foregroundStyle(EnglishPalette.ink)
+
+            if !opts.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(opts) { opt in
+                        let parts = opt.splitBilingualParts
+                        let isSelected = rePicked == opt.key
+                        let isAccepted = item.question.acceptedAnswers.contains { AnswerEvaluator.normalize($0) == AnswerEvaluator.normalize(opt.key) }
+
+                        Button {
+                            withAnimation(.easeOut(duration: 0.15)) {
+                                library.notebookPracticeSelections[item.key] = opt.key
+                                library.notebookPracticeRevealedKeys.insert(item.key)
+                            }
+                        } label: {
+                            HStack(alignment: .top, spacing: 8) {
+                                Text(opt.key)
+                                    .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                    .frame(width: 20, alignment: .leading)
+                                Text(parts.english)
+                                    .font(.system(size: 13.5, weight: (revealed && isAccepted) ? .semibold : .regular))
+                                    .multilineTextAlignment(.leading)
+                                    .lineLimit(3)
+                                Spacer()
+                                if revealed {
+                                    if isAccepted {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 13))
+                                    } else if isSelected {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.system(size: 13))
+                                    }
+                                }
+                            }
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 8)
+                            .background(
+                                revealed && isAccepted
+                                    ? EnglishPalette.ink
+                                    : (revealed && isSelected
+                                        ? EnglishPalette.logoBrownSoft(for: colorScheme)
+                                        : EnglishPalette.subtleFill(for: colorScheme))
+                            )
+                            .foregroundStyle(
+                                revealed && isAccepted
+                                    ? EnglishPalette.invertedInk(for: colorScheme)
+                                    : (revealed && isSelected ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+                            )
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            HStack(spacing: 10) {
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        if library.notebookPracticeRevealedKeys.contains(item.key) {
+                            library.notebookPracticeRevealedKeys.remove(item.key)
+                            library.notebookPracticeSelections.removeValue(forKey: item.key)
+                        } else {
+                            library.notebookPracticeRevealedKeys.insert(item.key)
+                        }
+                    }
+                } label: {
+                    Text(revealed ? "隐去解析重做" : "查看答案与解析")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                }
+                .buttonStyle(.plain)
+
+                if isWrongMode && !item.lastUserAnswer.isEmpty {
+                    Text("上次误选 \(item.lastUserAnswer)")
+                        .font(.system(size: 11))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+
+                Spacer()
+
+                if isWrongMode {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            dataStore.dismissWrongQuestion(
+                                documentId: item.document.id,
+                                questionNumber: item.question.number
+                            )
+                        }
+                    } label: {
+                        Text("已掌握 · 移出")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4.5)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button {
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            dataStore.toggleQuestionBookmark(
+                                documentId: item.document.id,
+                                questionNumber: item.question.number
+                            )
+                        }
+                    } label: {
+                        Text("取消收藏")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if revealed {
+                Divider()
+                Text("标准答案：\(item.question.acceptedAnswers.joined(separator: " / "))")
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(EnglishPalette.ink)
+                Text(item.question.explanation)
+                    .font(.system(size: 13))
+                    .lineSpacing(3.5)
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+            }
+        }
+        .padding(14)
+        .englishFlatCard(cornerRadius: 14)
+    }
+
+    private func savedSentenceCard(saved: SavedExamSentence, @Bindable bindableLibrary: LibraryStore) -> some View {
+        let isEditingNote = library.editingNoteSentenceId == saved.id
+
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                Text(saved.sourceTitle)
+                    .font(.system(size: 11.5, weight: .bold))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+
+                Spacer()
+
+                Button {
+                    SpeechService.shared.speak(saved.englishText, accent: dataStore.pronunciationAccent)
+                } label: {
+                    Image(systemName: "speaker.wave.2.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.ink)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    library.openExamAtSavedSentence(saved, dataStore: dataStore)
+                } label: {
+                    Text("回溯原文 ›")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.ink)
+                }
+                .buttonStyle(.plain)
+            }
+
+            Text(saved.englishText)
+                .font(.system(size: 15.5, weight: .medium, design: .serif))
+                .lineSpacing(4)
+                .foregroundStyle(EnglishPalette.ink)
+                .textSelection(.enabled)
+
+            if !saved.chineseTranslation.isEmpty {
+                Text(saved.chineseTranslation)
+                    .font(.system(size: 13))
+                    .lineSpacing(3.5)
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+            }
+
+            if isEditingNote {
+                HStack(spacing: 8) {
+                    TextField("添加你的主干拆解或翻译心得...", text: $bindableLibrary.editingNoteDraftText)
+                        .textFieldStyle(.roundedBorder)
+                        .font(.system(size: 12.5))
+
+                    Button("保存") {
+                        dataStore.updateSavedSentenceNote(id: saved.id, note: library.editingNoteDraftText)
+                        library.editingNoteSentenceId = nil
+                    }
+                    .font(.system(size: 12, weight: .bold))
+                }
+            } else if !saved.note.isEmpty {
+                Text("笔记：\(saved.note)")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+            }
+
+            HStack {
+                Button {
+                    library.editingNoteDraftText = saved.note
+                    library.editingNoteSentenceId = isEditingNote ? nil : saved.id
+                } label: {
+                    Text(saved.note.isEmpty ? "添加拆解笔记" : "编辑笔记")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                .buttonStyle(.plain)
+
+                Spacer()
+
+                Button {
+                    withAnimation(.easeOut(duration: 0.15)) {
+                        dataStore.removeSavedSentence(id: saved.id)
+                    }
+                } label: {
+                    Text("移除")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(14)
+        .englishFlatCard(cornerRadius: 14)
     }
 }

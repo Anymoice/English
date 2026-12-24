@@ -35,10 +35,50 @@ enum ExamBrowseDimension: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+enum ExamNotebookSheetKind: String, CaseIterable, Identifiable {
+    case wrongQuestions = "真题错题本"
+    case bookmarkedQuestions = "重点收藏题"
+    case savedSentences = "真题长难句本"
+
+    var id: String { rawValue }
+}
+
 struct QuestionTypeSectionGroup: Identifiable {
     let groupTitle: String
     let papers: [ArticleDocument]
     var id: String { groupTitle }
+}
+
+struct ExamCorpusHit: Identifiable, Hashable {
+    let id: String
+    let document: ArticleDocument
+    let paragraphId: String
+    let paragraphLabel: String?
+    let sentence: ArticleSentence
+    let translation: String
+
+    var sourceBadge: String {
+        "\(String(document.year)) \(document.sourceType.badgeTitle) · \(document.sectionName)"
+    }
+}
+
+struct AggregatedExamQuestionItem: Identifiable {
+    let key: String
+    let document: ArticleDocument
+    let group: QuestionGroup
+    let question: QuestionItem
+    let lastUserAnswer: String
+    let isBookmarked: Bool
+
+    var id: String { key }
+}
+
+struct YearScaledScoreSummary {
+    let earnedPoints: Double
+    let attemptedMaxPoints: Double
+    let fullPaperPoints: Double
+    let completedSections: Int
+    let totalSections: Int
 }
 
 enum VocabSessionPhase: Equatable {
@@ -58,7 +98,7 @@ enum VocabSpellingFeedback: Equatable {
 final class VocabStudySessionController: Identifiable {
     let id = UUID()
     let book: VocabBookMeta
-    let groupSize: Int = 10
+    let groupSize: Int
 
     var wordIds: [String]
     var currentIndex: Int = 0
@@ -80,10 +120,12 @@ final class VocabStudySessionController: Identifiable {
     var spellingInput: String = ""
     var spellingHintLevel: Int = 0
     var spellingFeedback: VocabSpellingFeedback = .typing
+    var lastAutoSpokenSpellingKey: String = ""
 
-    init(book: VocabBookMeta, wordIds: [String]) {
+    init(book: VocabBookMeta, wordIds: [String], groupSize: Int = 10) {
         self.book = book
         self.wordIds = wordIds
+        self.groupSize = groupSize
         if wordIds.isEmpty {
             self.phase = .finished
         }
@@ -122,11 +164,10 @@ final class VocabStudySessionController: Identifiable {
     func recordGradeAndAdvance(grade: Int) {
         if let cid = currentWordId {
             if grade == 1 {
-                // "忘记": requeue in flashcard queue AND ensure it gets spelled in its group
                 wordIds.append(cid)
             } else {
                 completedCount += 1
-                if !pendingGroupSpellingIds.contains(cid) {
+                if groupSize > 0 && !pendingGroupSpellingIds.contains(cid) {
                     pendingGroupSpellingIds.append(cid)
                 }
             }
@@ -145,8 +186,7 @@ final class VocabStudySessionController: Identifiable {
 
     private func checkTransitionAfterMemorizingStep() {
         let reachedEndOfFlashcards = currentIndex >= wordIds.count
-        if pendingGroupSpellingIds.count >= groupSize || (reachedEndOfFlashcards && !pendingGroupSpellingIds.isEmpty) {
-            // Transition smoothly into End-of-Group Spelling Phase
+        if groupSize > 0 && (pendingGroupSpellingIds.count >= groupSize || (reachedEndOfFlashcards && !pendingGroupSpellingIds.isEmpty)) {
             spellingQueueIds = pendingGroupSpellingIds
             pendingGroupSpellingIds = []
             spellingIndex = 0
@@ -169,7 +209,7 @@ final class VocabStudySessionController: Identifiable {
         isRevealed = true
     }
 
-    // MARK: - Spelling Consolidation Mechanics
+    // MARK: - Spelling Consolidation Mechanics (Phrase & Hyphen Tolerant)
 
     private func resetSpellingCardState() {
         spellingInput = ""
@@ -178,9 +218,15 @@ final class VocabStudySessionController: Identifiable {
     }
 
     static func normalizeSpelling(_ text: String) -> String {
-        text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let cleaned = text
             .lowercased()
             .replacingOccurrences(of: "\u{2019}", with: "'")
+            .replacingOccurrences(of: "\u{2018}", with: "'")
+            .replacingOccurrences(of: "-", with: " ")
+            .replacingOccurrences(of: "—", with: " ")
+            .replacingOccurrences(of: "…", with: " ")
+            .replacingOccurrences(of: "...", with: " ")
+        return cleaned
             .components(separatedBy: .whitespacesAndNewlines)
             .filter { !$0.isEmpty }
             .joined(separator: " ")
@@ -194,15 +240,19 @@ final class VocabStudySessionController: Identifiable {
         let chars = Array(lemma)
         guard !chars.isEmpty else { return "" }
         if spellingHintLevel == 0 {
-            return "\(chars.count) 个字符"
+            let wordParts = lemma.split(separator: " ")
+            if wordParts.count > 1 {
+                return "\(wordParts.count) 词短语（共 \(chars.count) 字符）"
+            }
+            return "\(chars.count) 个字母"
         } else if spellingHintLevel == 1 {
-            // Reveal first character (and spaces/slashes/hyphens)
             return chars.enumerated().map { idx, ch in
-                if idx == 0 || !ch.isLetter { return String(ch) }
+                if idx == 0 || !ch.isLetter || (idx > 0 && chars[idx - 1] == " ") {
+                    return String(ch)
+                }
                 return "_"
             }.joined(separator: " ")
         } else {
-            // Reveal every even letter + last letter
             return chars.enumerated().map { idx, ch in
                 if idx.isMultiple(of: 2) || idx == chars.count - 1 || !ch.isLetter {
                     return String(ch)
@@ -212,22 +262,27 @@ final class VocabStudySessionController: Identifiable {
         }
     }
 
-    /// Checks spelling; returns true if exact match so caller can trigger light success haptic & auto-advance
     func checkCurrentSpelling(expectedLemma: String) -> Bool {
         let typed = Self.normalizeSpelling(spellingInput)
         let expected = Self.normalizeSpelling(expectedLemma)
+        // Also strip parenthetical placeholders like "sb." / "(sth.)" if present in phrasebooks
+        let simplifiedExpected = Self.normalizeSpelling(
+            expectedLemma.replacingOccurrences(of: "\\([^)]*\\)", with: " ", options: .regularExpression)
+        )
         guard !typed.isEmpty else { return false }
 
-        if typed == expected {
+        if typed == expected || (!simplifiedExpected.isEmpty && typed == simplifiedExpected) {
             spellingFeedback = .correct(expectedLemma)
             spelledCount += 1
             return true
         } else {
-            // Requeue once at end of current group if not already requeued at tail
             if let cid = currentWordId, spellingQueueIds.last != cid {
                 spellingQueueIds.append(cid)
             }
-            spellingFeedback = .wrong(expected: expectedLemma, typed: spellingInput.trimmingCharacters(in: .whitespacesAndNewlines))
+            spellingFeedback = .wrong(
+                expected: expectedLemma,
+                typed: spellingInput.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
             return false
         }
     }
@@ -333,7 +388,7 @@ final class LibraryStore: ExamPackSyncReloadable {
     var maskDefinitionsInBookList: Bool = false
     var revealedListWordIds: Set<String> = []
 
-    // Tab 2: Question Bank (2007–2025 Kaoyan I + 2010–2025 Kaoyan II + CET-4/6 + IELTS)
+    // Tab 2: Question Bank + Wrong-Questions / Bookmarked-Questions / Saved-Sentences Notebooks
     var documents: [ArticleDocument] = []
     var selectedExamSubject: DocumentSourceType = .kaoyan
     var examBrowseDimension: ExamBrowseDimension = .byYear
@@ -341,6 +396,12 @@ final class LibraryStore: ExamPackSyncReloadable {
     var activeExamDocument: ArticleDocument?
     var showingImporter: Bool = false
     var importErrorMessage: String?
+
+    var activeExamNotebookSheet: ExamNotebookSheetKind?
+    var notebookPracticeSelections: [String: String] = [:]
+    var notebookPracticeRevealedKeys: Set<String> = []
+    var editingNoteSentenceId: String?
+    var editingNoteDraftText: String = ""
 
     // Tab 3: 36-Chapter Grammar Directory + 180-Question Mock Drill System
     var grammarCategories: [GrammarCategory] = []
@@ -351,6 +412,7 @@ final class LibraryStore: ExamPackSyncReloadable {
 
     // Tab 4: Profile
     var showingResetConfirmation: Bool = false
+    var exportedBookletToastMessage: String?
 
     private var examSessions: [String: ExamSessionController] = [:]
 
@@ -398,7 +460,8 @@ final class LibraryStore: ExamPackSyncReloadable {
         let queueIds = dataStore.studyQueueIds(forBook: book.id)
         activeStudySession = VocabStudySessionController(
             book: book,
-            wordIds: queueIds
+            wordIds: queueIds,
+            groupSize: dataStore.spellingGroupSize
         )
     }
 
@@ -410,7 +473,116 @@ final class LibraryStore: ExamPackSyncReloadable {
         }
     }
 
-    // MARK: - Question Bank Filtering
+    // MARK: - Full-Corpus Real Exam Concordance Search ("这个词在哪年真题考过")
+
+    func examCorpusHits(forLemma rawQuery: String, limit: Int = 8) -> [ExamCorpusHit] {
+        let base = rawQuery
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+        guard base.count >= 2 else { return [] }
+
+        let isPhrase = base.contains(" ")
+        var candidateForms: Set<String> = [base]
+        if !isPhrase {
+            candidateForms.insert(base + "s")
+            candidateForms.insert(base + "es")
+            candidateForms.insert(base + "ed")
+            candidateForms.insert(base + "d")
+            candidateForms.insert(base + "ing")
+            if base.hasSuffix("e") && base.count > 3 {
+                let stem = String(base.dropLast())
+                candidateForms.insert(stem + "ing")
+                candidateForms.insert(stem + "ed")
+            }
+            if base.hasSuffix("y") && base.count > 3 {
+                let stem = String(base.dropLast())
+                candidateForms.insert(stem + "ies")
+                candidateForms.insert(stem + "ied")
+            }
+        }
+
+        var results: [ExamCorpusHit] = []
+        for doc in documents {
+            for para in doc.paragraphs {
+                for sent in para.sentences {
+                    let lowerText = sent.text.lowercased()
+                    guard lowerText.contains(isPhrase ? base : String(base.prefix(max(2, base.count - 1)))) else {
+                        continue
+                    }
+                    let matched: Bool
+                    if isPhrase {
+                        matched = lowerText.contains(base)
+                    } else {
+                        let words = lowerText.split { !$0.isLetter }
+                        matched = words.contains { candidateForms.contains(String($0)) }
+                    }
+                    if matched {
+                        results.append(
+                            ExamCorpusHit(
+                                id: "\(doc.id)|\(sent.id)",
+                                document: doc,
+                                paragraphId: para.id,
+                                paragraphLabel: para.label,
+                                sentence: sent,
+                                translation: para.translation
+                            )
+                        )
+                        if results.count >= limit {
+                            return results
+                        }
+                    }
+                }
+            }
+        }
+        return results
+    }
+
+    func openExamAtCorpusHit(_ hit: ExamCorpusHit, dataStore: EnglishDataStore) {
+        inspectingWordDetail = nil
+        activeExamNotebookSheet = nil
+        selectedTab = .questionBank
+        let session = examSession(for: hit.document, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
+        session.activeEvidenceSentenceIds = [hit.sentence.id]
+        session.scrollTargetParagraphId = nil
+        activeExamDocument = hit.document
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+            session.scrollTargetParagraphId = hit.paragraphId
+        }
+    }
+
+    func openExamAtQuestion(document: ArticleDocument, questionNumber: Int, dataStore: EnglishDataStore) {
+        activeExamNotebookSheet = nil
+        selectedTab = .questionBank
+        let session = examSession(for: document, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
+        session.selectQuestion(questionNumber, in: document, forceScroll: true)
+        activeExamDocument = document
+    }
+
+    func openExamAtSavedSentence(_ saved: SavedExamSentence, dataStore: EnglishDataStore) {
+        guard let doc = documents.first(where: { $0.id == saved.documentId }) else { return }
+        activeExamNotebookSheet = nil
+        selectedTab = .questionBank
+        let session = examSession(for: doc, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
+        session.activeEvidenceSentenceIds = [saved.sentenceId]
+        let pid = doc.paragraphId(containingSentenceId: saved.sentenceId)
+        activeExamDocument = doc
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+            session.scrollTargetParagraphId = pid
+        }
+    }
+
+    // MARK: - Question Bank Filtering & Subject Counts
+
+    func paperCount(for subject: DocumentSourceType) -> Int {
+        documents.filter { doc in
+            guard doc.isExamPaper else { return false }
+            if subject == .cet4 {
+                return doc.sourceType == .cet4 || doc.sourceType == .cetLegacy
+            }
+            return doc.sourceType == subject
+        }.count
+    }
+
     var papersForSelectedSubject: [ArticleDocument] {
         documents.filter { doc in
             guard doc.isExamPaper else { return false }
@@ -449,6 +621,152 @@ final class LibraryStore: ExamPackSyncReloadable {
 
     func papers(inYear year: Int) -> [ArticleDocument] {
         papersForSelectedSubject.filter { $0.year == year }
+    }
+
+    // MARK: - Full-Year Kaoyan 100-Point Scaled Score Calculator
+
+    func sectionMaxPoints(for doc: ArticleDocument) -> Double {
+        let badge = doc.sectionBadge
+        let name = doc.sectionName
+        if doc.sourceType == .kaoyan {
+            if badge == "完" { return 10.0 }
+            if badge.hasPrefix("T") { return 10.0 }
+            if badge == "B" { return 10.0 }
+            if badge == "译" { return 10.0 }
+            if name.contains("Part A") { return 10.0 }
+            if name.contains("Part B") { return 20.0 }
+        } else if doc.sourceType == .kaoyan2 {
+            if badge == "完" { return 10.0 }
+            if badge.hasPrefix("T") { return 10.0 }
+            if badge == "B" { return 10.0 }
+            if badge == "译" { return 15.0 }
+            if name.contains("Part A") { return 10.0 }
+            if name.contains("Part B") { return 15.0 }
+        }
+        return Double(max(1, doc.allQuestions.count)) * 2.0
+    }
+
+    func scaledYearScore(year: Int, dataStore: EnglishDataStore) -> YearScaledScoreSummary? {
+        let yearPapers = papers(inYear: year)
+        guard !yearPapers.isEmpty else { return nil }
+        let fullPoints = yearPapers.reduce(0.0) { $0 + sectionMaxPoints(for: $1) }
+        var earned = 0.0
+        var attemptedMax = 0.0
+        var completed = 0
+
+        for doc in yearPapers {
+            if let best = dataStore.bestAttempt(forDocument: doc.id) {
+                let secMax = sectionMaxPoints(for: doc)
+                let ratio = Double(best.correctCount) / Double(max(1, best.totalCount))
+                earned += secMax * ratio
+                attemptedMax += secMax
+                completed += 1
+            }
+        }
+        guard completed > 0 else { return nil }
+        return YearScaledScoreSummary(
+            earnedPoints: earned,
+            attemptedMaxPoints: attemptedMax,
+            fullPaperPoints: fullPoints,
+            completedSections: completed,
+            totalSections: yearPapers.count
+        )
+    }
+
+    // MARK: - Wrong Questions Book & Bookmarked Questions Aggregators
+
+    func wrongQuestionItems(dataStore: EnglishDataStore) -> [AggregatedExamQuestionItem] {
+        // Use latest attempt per document
+        var latestByDoc: [String: AttemptRecord] = [:]
+        for att in dataStore.attempts {
+            if latestByDoc[att.documentId] == nil {
+                latestByDoc[att.documentId] = att
+            }
+        }
+        var items: [AggregatedExamQuestionItem] = []
+        for doc in documents {
+            guard let att = latestByDoc[doc.id] else { continue }
+            for grp in doc.questionGroups {
+                for q in grp.questions {
+                    let key = EnglishDataStore.questionKey(documentId: doc.id, questionNumber: q.number)
+                    if dataStore.dismissedWrongQuestionKeys.contains(key) { continue }
+                    let userAns = (att.answers[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !userAns.isEmpty else { continue }
+                    if !AnswerEvaluator.isCorrect(userAnswer: userAns, acceptedAnswers: q.acceptedAnswers) {
+                        items.append(
+                            AggregatedExamQuestionItem(
+                                key: key,
+                                document: doc,
+                                group: grp,
+                                question: q,
+                                lastUserAnswer: userAns,
+                                isBookmarked: dataStore.bookmarkedQuestionKeys.contains(key)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        return items
+    }
+
+    func bookmarkedQuestionItems(dataStore: EnglishDataStore) -> [AggregatedExamQuestionItem] {
+        var combinedKeys = dataStore.bookmarkedQuestionKeys
+        for (docId, draft) in dataStore.inProgressExams {
+            for qNum in draft.flaggedQuestions {
+                combinedKeys.insert(EnglishDataStore.questionKey(documentId: docId, questionNumber: qNum))
+            }
+        }
+        guard !combinedKeys.isEmpty else { return [] }
+
+        var items: [AggregatedExamQuestionItem] = []
+        for doc in documents {
+            let latestAtt = dataStore.attempts.first { $0.documentId == doc.id }
+            for grp in doc.questionGroups {
+                for q in grp.questions {
+                    let key = EnglishDataStore.questionKey(documentId: doc.id, questionNumber: q.number)
+                    if combinedKeys.contains(key) {
+                        let lastAns = latestAtt?.answers[q.number] ?? ""
+                        items.append(
+                            AggregatedExamQuestionItem(
+                                key: key,
+                                document: doc,
+                                group: grp,
+                                question: q,
+                                lastUserAnswer: lastAns,
+                                isBookmarked: true
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        return items
+    }
+
+    func wrongAndBookmarkedMarkdownSummary(dataStore: EnglishDataStore) -> String {
+        let wrongs = wrongQuestionItems(dataStore: dataStore)
+        let marks = bookmarkedQuestionItems(dataStore: dataStore)
+        var lines: [String] = []
+        if !wrongs.isEmpty {
+            lines.append("### 历史错题（\(wrongs.count) 题）")
+            lines.append("")
+            for (i, item) in wrongs.enumerated() {
+                lines.append("\(i + 1). **[\(String(item.document.year)) \(item.document.sourceType.badgeTitle) · \(item.document.sectionName) Q\(item.question.number)]** \(item.question.prompt)")
+                lines.append("   - 上次误选：`\(item.lastUserAnswer)` · **正确答案**：`\(item.question.acceptedAnswers.joined(separator: "/"))`")
+                lines.append("   - 精析：\(item.question.explanation.replacingOccurrences(of: "\n", with: " "))")
+            }
+            lines.append("")
+        }
+        if !marks.isEmpty {
+            lines.append("### 重点收藏题（\(marks.count) 题）")
+            lines.append("")
+            for (i, item) in marks.enumerated() {
+                lines.append("\(i + 1). **[\(String(item.document.year)) \(item.document.sourceType.badgeTitle) · \(item.document.sectionName) Q\(item.question.number)]** \(item.question.prompt)")
+                lines.append("   - **标准答案**：`\(item.question.acceptedAnswers.joined(separator: "/"))`")
+            }
+        }
+        return lines.joined(separator: "\n")
     }
 
     var papersGroupedByQuestionType: [QuestionTypeSectionGroup] {
@@ -574,7 +892,6 @@ final class LibraryStore: ExamPackSyncReloadable {
                 }
             }
         }
-        // Prioritize unanswered or previously wrong questions first, shuffled
         let unanswered = pool.filter { records[$0.quizId] == nil }.shuffled()
         let answered = pool.filter { records[$0.quizId] != nil }.shuffled()
         let picked = Array((unanswered + answered).prefix(count))

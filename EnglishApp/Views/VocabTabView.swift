@@ -23,6 +23,153 @@ enum EnglishHaptics {
     }
 }
 
+
+#if os(iOS)
+struct AutoFocusIOSSpellingField: UIViewRepresentable {
+    @Binding var text: String
+    let placeholder: String
+    let focusKey: String
+    let onSubmit: () -> Void
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(self)
+    }
+
+    func makeUIView(context: Context) -> UITextField {
+        let tf = UITextField()
+        tf.delegate = context.coordinator
+        tf.placeholder = placeholder
+        tf.autocorrectionType = .no
+        tf.autocapitalizationType = .none
+        tf.spellCheckingType = .no
+        tf.smartQuotesType = .no
+        tf.smartDashesType = .no
+        tf.keyboardType = .asciiCapable
+        tf.returnKeyType = .done
+        tf.font = UIFont(descriptor: UIFontDescriptor.preferredFontDescriptor(withTextStyle: .title2).withDesign(.serif) ?? UIFontDescriptor.preferredFontDescriptor(withTextStyle: .title2), size: 22)
+        tf.textColor = UIColor.label
+        tf.addTarget(context.coordinator, action: #selector(Coordinator.textChanged(_:)), for: .editingChanged)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
+            tf.becomeFirstResponder()
+        }
+        context.coordinator.lastFocusKey = focusKey
+        return tf
+    }
+
+    func updateUIView(_ uiView: UITextField, context: Context) {
+        context.coordinator.parent = self
+        if uiView.text != text {
+            uiView.text = text
+        }
+        if context.coordinator.lastFocusKey != focusKey {
+            context.coordinator.lastFocusKey = focusKey
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+                if !uiView.isFirstResponder {
+                    uiView.becomeFirstResponder()
+                }
+            }
+        }
+    }
+
+    final class Coordinator: NSObject, UITextFieldDelegate {
+        var parent: AutoFocusIOSSpellingField
+        var lastFocusKey: String = ""
+
+        init(_ parent: AutoFocusIOSSpellingField) {
+            self.parent = parent
+        }
+
+        @objc func textChanged(_ sender: UITextField) {
+            parent.text = sender.text ?? ""
+        }
+
+        func textFieldShouldReturn(_ textField: UITextField) -> Bool {
+            parent.onSubmit()
+            return false
+        }
+    }
+}
+#endif
+
+struct ExamCorpusConcordanceBlock: View {
+    let queryLemma: String
+    var onJumpComplete: (() -> Void)? = nil
+
+    @Environment(LibraryStore.self) private var library
+    @Environment(EnglishDataStore.self) private var dataStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let hits = library.examCorpusHits(forLemma: queryLemma, limit: 8)
+        if !hits.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("真题考源 · 历年原句出现 \(hits.count)\(hits.count >= 8 ? "+" : "") 处")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                    Spacer()
+                }
+
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(Array(hits.enumerated()), id: \.element.id) { idx, hit in
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 6) {
+                                Text(hit.sourceBadge)
+                                    .font(.system(size: 11, weight: .bold))
+                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                Spacer()
+                                Button {
+                                    SpeechService.shared.speak(hit.sentence.text, accent: dataStore.pronunciationAccent)
+                                } label: {
+                                    Image(systemName: "speaker.wave.2")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                }
+                                .buttonStyle(.plain)
+
+                                Button {
+                                    onJumpComplete?()
+                                    library.openExamAtCorpusHit(hit, dataStore: dataStore)
+                                } label: {
+                                    Text("跳转原卷 ›")
+                                        .font(.system(size: 11.5, weight: .bold))
+                                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                }
+                                .buttonStyle(.plain)
+                            }
+
+                            Text(
+                                VocabTextHighlighter.highlightedSentence(
+                                    hit.sentence.text.replacingOccurrences(of: "\n", with: " "),
+                                    lemma: queryLemma,
+                                    accent: EnglishPalette.logoBrown(for: colorScheme)
+                                )
+                            )
+                            .font(.system(size: 14.5, design: .serif))
+                            .lineSpacing(3.5)
+                            .foregroundStyle(EnglishPalette.ink)
+
+                            if !hit.translation.isEmpty {
+                                Text(hit.translation)
+                                    .font(.system(size: 12.5))
+                                    .lineSpacing(2.5)
+                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                    .lineLimit(2)
+                            }
+                        }
+                        if idx < hits.count - 1 {
+                            Divider().opacity(0.55)
+                        }
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .englishFlatCard(cornerRadius: 15)
+        }
+    }
+}
+
 struct VocabTabView: View {
     @Environment(LibraryStore.self) private var library
     @Environment(EnglishDataStore.self) private var dataStore
@@ -349,6 +496,8 @@ struct VocabTabView: View {
                         .buttonStyle(.plain)
                     }
                 }
+
+                ExamCorpusConcordanceBlock(queryLemma: library.homeQuickLookupText)
             }
             .padding(16)
             .padding(.bottom, 76)
@@ -456,6 +605,68 @@ struct VocabDeskView: View {
                         }
                     }
                     .buttonStyle(.plain)
+
+                    Divider()
+
+                    Menu {
+                        Button("每 5 词一组拼写") { dataStore.updatePreferences(spellingBatchSize: 5) }
+                        Button("每 10 词一组拼写（推荐）") { dataStore.updatePreferences(spellingBatchSize: 10) }
+                        Button("每 15 词一组拼写") { dataStore.updatePreferences(spellingBatchSize: 15) }
+                        Divider()
+                        Button("关闭组末拼写") { dataStore.updatePreferences(spellingBatchSize: 0) }
+                    } label: {
+                        HStack {
+                            Text("组末拼写巩固")
+                                .font(.system(size: 14.5, weight: .medium))
+                                .foregroundStyle(EnglishPalette.ink)
+                            Spacer()
+                            Text(dataStore.spellingGroupSize <= 0 ? "已关闭" : "每 \(dataStore.spellingGroupSize) 词一组")
+                                .font(.system(size: 13.5, weight: .semibold))
+                                .foregroundStyle(dataStore.spellingGroupSize <= 0 ? EnglishPalette.mutedInk(for: colorScheme) : EnglishPalette.ink)
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 11.5, weight: .semibold))
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        }
+                    }
+                    .buttonStyle(.plain)
+
+                    Divider()
+
+                    HStack(spacing: 10) {
+                        Text("发音与听音拼写")
+                            .font(.system(size: 14.5, weight: .medium))
+                            .foregroundStyle(EnglishPalette.ink)
+                        Spacer()
+                        Button {
+                            let next: PronunciationAccent = dataStore.pronunciationAccent == .uk ? .us : .uk
+                            dataStore.updatePreferences(accent: next)
+                            SpeechService.shared.speak(currentBook.kind == .phrase ? "take into account" : "simultaneous", accent: next)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "speaker.wave.2.fill")
+                                    .font(.system(size: 11))
+                                Text(dataStore.pronunciationAccent.shortLabel)
+                                    .font(.system(size: 12, weight: .bold))
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4.5)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+
+                        Toggle(
+                            "",
+                            isOn: Binding(
+                                get: { dataStore.autoSpeakInSpelling },
+                                set: { dataStore.updatePreferences(autoSpeakSpelling: $0) }
+                            )
+                        )
+                        .labelsHidden()
+                        .controlSize(.small)
+                        .tint(EnglishPalette.logoBrown(for: colorScheme))
+                    }
 
                     Divider()
 
@@ -962,6 +1173,15 @@ struct WordBookDetailView: View {
                 }
 
                 Button {
+                    SpeechService.shared.speak(row.lemma, accent: dataStore.pronunciationAccent)
+                } label: {
+                    Image(systemName: "speaker.wave.2")
+                        .font(.caption)
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                .buttonStyle(.plain)
+
+                Button {
                     EnglishHaptics.lightImpact()
                     dataStore.toggleStar(wordId: row.id)
                 } label: {
@@ -1053,10 +1273,28 @@ struct WordEntryDetailSheet: View {
                             .font(.system(size: 32, weight: .bold, design: .serif))
                             .foregroundStyle(EnglishPalette.ink)
 
-                        if !word.phonetic.isEmpty {
-                            Text(word.phonetic)
-                                .font(.system(size: 15.5))
-                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        HStack(spacing: 10) {
+                            if !word.phonetic.isEmpty {
+                                Text(word.phonetic)
+                                    .font(.system(size: 15.5))
+                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                            }
+                            Button {
+                                SpeechService.shared.speak(word.lemma, accent: dataStore.pronunciationAccent)
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: "speaker.wave.2.fill")
+                                        .font(.system(size: 12))
+                                    Text(dataStore.pronunciationAccent.shortLabel)
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                }
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 4)
+                                .background(EnglishPalette.subtleFill(for: colorScheme))
+                                .foregroundStyle(EnglishPalette.ink)
+                                .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
                     .padding(18)
@@ -1064,6 +1302,10 @@ struct WordEntryDetailSheet: View {
                     .englishFlatCard(cornerRadius: 16)
 
                     VocabSevenDimensionsDetailView(word: word)
+
+                    ExamCorpusConcordanceBlock(queryLemma: word.lemma) {
+                        dismiss()
+                    }
                 }
                 .padding(16)
             }
@@ -1109,6 +1351,15 @@ struct VocabStudySessionView: View {
                 if let wordId = session.currentWordId,
                    let word = dataStore.fullWord(forId: wordId) {
                     groupSpellingConsolidationBody(word: word, bindableSession: bindableSession)
+                        .onAppear {
+                            maybeAutoSpeakSpelling(word: word)
+                        }
+                        .onChange(of: session.spellingIndex) { _, _ in
+                            if let nextId = session.currentWordId,
+                               let nextWord = dataStore.fullWord(forId: nextId) {
+                                maybeAutoSpeakSpelling(word: nextWord)
+                            }
+                        }
                 } else {
                     sessionCompletedView
                 }
@@ -1247,6 +1498,7 @@ struct VocabStudySessionView: View {
                             }
                             .buttonStyle(.plain)
                             .disabled(session.isMasterAnimating)
+                            .keyboardShortcut("m", modifiers: [])
 
                             Button {
                                 EnglishHaptics.lightImpact()
@@ -1259,17 +1511,38 @@ struct VocabStudySessionView: View {
                                     .background(Circle().fill(EnglishPalette.subtleFill(for: colorScheme)))
                             }
                             .buttonStyle(.plain)
+                            .keyboardShortcut("s", modifiers: [])
                         }
 
-                        VStack(alignment: .leading, spacing: 5) {
+                        VStack(alignment: .leading, spacing: 6) {
                             Text(word.lemma)
                                 .font(.system(size: 34, weight: .bold, design: .serif))
                                 .foregroundStyle(EnglishPalette.ink)
 
-                            if !word.phonetic.isEmpty {
-                                Text(word.phonetic)
-                                    .font(.system(size: 15.5))
-                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                            HStack(spacing: 10) {
+                                if !word.phonetic.isEmpty {
+                                    Text(word.phonetic)
+                                        .font(.system(size: 15.5))
+                                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                }
+
+                                Button {
+                                    SpeechService.shared.speak(word.lemma, accent: dataStore.pronunciationAccent)
+                                } label: {
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "speaker.wave.2.fill")
+                                            .font(.system(size: 12))
+                                        Text(dataStore.pronunciationAccent.shortLabel)
+                                            .font(.system(size: 11.5, weight: .semibold))
+                                    }
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4)
+                                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                                    .foregroundStyle(EnglishPalette.ink)
+                                    .clipShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .keyboardShortcut("p", modifiers: [])
                             }
                         }
 
@@ -1354,13 +1627,14 @@ struct VocabStudySessionView: View {
                         .clipShape(Capsule())
                 }
                 .buttonStyle(EnglishPressButtonStyle())
+                .keyboardShortcut(.space, modifiers: [])
                 .padding(16)
             } else {
                 // Three concise grading buttons: 认识 · 模糊 · 忘记
                 HStack(spacing: 10) {
-                    gradeButton(word: word, grade: 4, title: "认识", emphasizeBrown: false)
-                    gradeButton(word: word, grade: 2, title: "模糊", emphasizeBrown: false)
-                    gradeButton(word: word, grade: 1, title: "忘记", emphasizeBrown: true)
+                    gradeButton(word: word, grade: 4, title: "认识", shortcutKey: "1", emphasizeBrown: false)
+                    gradeButton(word: word, grade: 2, title: "模糊", shortcutKey: "2", emphasizeBrown: false)
+                    gradeButton(word: word, grade: 1, title: "忘记", shortcutKey: "3", emphasizeBrown: true)
                 }
                 .padding(16)
             }
@@ -1368,7 +1642,7 @@ struct VocabStudySessionView: View {
         .background(EnglishPalette.surface)
     }
 
-    private func gradeButton(word: VocabWord, grade: Int, title: String, emphasizeBrown: Bool) -> some View {
+    private func gradeButton(word: VocabWord, grade: Int, title: String, shortcutKey: Character, emphasizeBrown: Bool) -> some View {
         Button {
             EnglishHaptics.lightImpact()
             dataStore.reviewWord(id: word.id, grade: grade)
@@ -1385,6 +1659,7 @@ struct VocabStudySessionView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(EnglishPressButtonStyle())
+        .keyboardShortcut(KeyEquivalent(shortcutKey), modifiers: [])
     }
 
     // MARK: - Phase 2: End-of-Group Spelling Consolidation ("背完一组再拼写")
@@ -1396,7 +1671,7 @@ struct VocabStudySessionView: View {
             ScrollView(showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 14) {
                     VStack(alignment: .leading, spacing: 14) {
-                        HStack {
+                        HStack(spacing: 8) {
                             Text("本组拼写巩固")
                                 .font(.system(size: 12, weight: .bold))
                                 .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
@@ -1406,6 +1681,22 @@ struct VocabStudySessionView: View {
                                     .font(.system(size: 13.5))
                                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                             }
+                            Button {
+                                SpeechService.shared.speak(word.lemma, accent: dataStore.pronunciationAccent)
+                            } label: {
+                                HStack(spacing: 3) {
+                                    Image(systemName: "speaker.wave.2.fill")
+                                        .font(.system(size: 11.5))
+                                    Text("听音")
+                                        .font(.system(size: 11.5, weight: .semibold))
+                                }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3.5)
+                                .background(EnglishPalette.subtleFill(for: colorScheme))
+                                .foregroundStyle(EnglishPalette.ink)
+                                .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
                         }
 
                         Text(word.briefDefinition)
@@ -1449,21 +1740,33 @@ struct VocabStudySessionView: View {
                             }
                         }
 
+                        #if os(iOS)
+                        AutoFocusIOSSpellingField(
+                            text: $bindableSession.spellingInput,
+                            placeholder: "在此拼写英文单词或短语...",
+                            focusKey: "\(session.groupNumber)_\(session.spellingIndex)",
+                            onSubmit: {
+                                handleSpellingSubmit(expectedLemma: word.lemma)
+                            }
+                        )
+                        .frame(height: 32)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 10)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        #else
                         TextField("在此拼写英文单词或短语...", text: $bindableSession.spellingInput)
+                            .textFieldStyle(.plain)
                             .font(.system(size: 22, weight: .bold, design: .serif))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 12)
                             .background(EnglishPalette.subtleFill(for: colorScheme))
                             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
                             .autocorrectionDisabled()
-                            #if os(iOS)
-                            .textInputAutocapitalization(.never)
-                            .keyboardType(.asciiCapable)
-                            .submitLabel(.done)
-                            #endif
                             .onSubmit {
                                 handleSpellingSubmit(expectedLemma: word.lemma)
                             }
+                        #endif
 
                         switch session.spellingFeedback {
                         case .typing:
@@ -1577,6 +1880,14 @@ struct VocabStudySessionView: View {
             }
             .background(EnglishPalette.surface)
         }
+    }
+
+    private func maybeAutoSpeakSpelling(word: VocabWord) {
+        guard dataStore.autoSpeakInSpelling else { return }
+        let key = "\(session.groupNumber)_\(session.spellingIndex)_\(word.lemma)"
+        guard session.lastAutoSpokenSpellingKey != key else { return }
+        session.lastAutoSpokenSpellingKey = key
+        SpeechService.shared.speak(word.lemma, accent: dataStore.pronunciationAccent)
     }
 
     private func handleSpellingSubmit(expectedLemma: String) {

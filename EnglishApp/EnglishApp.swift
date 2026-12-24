@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 @main
 struct EnglishMainApp: App {
@@ -34,9 +37,16 @@ struct EnglishMainApp: App {
                 .preferredColorScheme(dataStore.preferredScheme)
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .active, cloudSync.isConnected {
-                        cloudSync.syncNow(dataStore: dataStore, libraryStore: libraryStore)
+                        cloudSync.checkAndPullIfRemoteNewer(dataStore: dataStore, libraryStore: libraryStore)
                     }
                 }
+                #if os(macOS)
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    if cloudSync.isConnected {
+                        cloudSync.checkAndPullIfRemoteNewer(dataStore: dataStore, libraryStore: libraryStore)
+                    }
+                }
+                #endif
         }
     }
 }

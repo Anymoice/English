@@ -1,8 +1,8 @@
 import SwiftUI
 
 enum AppVersion {
-    static let current = "0.9.0"
-    static let build = "9"
+    static let current = "1.0.0"
+    static let build = "10"
     static let repoSlug = "Anymoice/English"
     static let releasesPageURL = URL(string: "https://github.com/Anymoice/English/releases")!
     static let latestDirectIPAURL = URL(string: "https://github.com/Anymoice/English/releases/latest/download/English.ipa")!

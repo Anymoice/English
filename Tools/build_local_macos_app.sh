@@ -11,7 +11,7 @@ PLUGIN_DIR="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$RES_DIR/SampleBundles"
 
-echo "[1/3] Compiling native macOS arm64 binary (English v0.9.0)..."
+echo "[1/3] Compiling native macOS arm64 binary (English v1.0.0)..."
 SDK_PATH="$(xcrun --show-sdk-path)"
 SWIFT_FILES=()
 while IFS= read -r -d '' file; do
@@ -32,6 +32,7 @@ swiftc \
   "${SWIFT_FILES[@]}" \
   -framework SwiftUI \
   -framework AppKit \
+  -framework AVFoundation \
   -framework Combine \
   -framework NaturalLanguage \
   -framework UniformTypeIdentifiers \
@@ -77,9 +78,9 @@ cat << 'EOF' > "$APP_BUNDLE/Contents/Info.plist"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.9.0</string>
+    <string>1.0.0</string>
     <key>CFBundleVersion</key>
-    <string>9</string>
+    <string>10</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.education</string>
     <key>LSMinimumSystemVersion</key>

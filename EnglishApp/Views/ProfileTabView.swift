@@ -19,6 +19,8 @@ struct ProfileTabView: View {
 
                     icloudFolderSyncCard
 
+                    studyBookletExportCard
+
                     githubAutoUpdateCard
 
                     kpiGrid
@@ -54,12 +56,12 @@ struct ProfileTabView: View {
                     library.resetSessions(forDocumentIds: Set(library.documents.map(\.id)))
                 }
             } message: {
-                Text("将清空本地刷题档案、语法记录与自收生词，内置 12 本考纲词书与 \(library.documents.count) 篇历年真题保持完好。")
+                Text("将清空本地刷题档案、语法记录、长难句与自收生词，内置 12 本考纲词书与 \(library.documents.count) 篇历年真题保持完好。")
             }
         }
     }
 
-    // MARK: - iCloud Drive Folder-Based Full-Data Sync Card (Item 12)
+    // MARK: - iCloud Drive Folder-Based Full-Data Sync Card
     private var icloudFolderSyncCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .center, spacing: 10) {
@@ -70,7 +72,7 @@ struct ProfileTabView: View {
                         Text("iCloud 云盘文件夹同步")
                             .font(.system(size: 15.5, weight: .bold))
                             .foregroundStyle(EnglishPalette.ink)
-                        Text(cloudSync.isConnected ? "已开启" : "未绑定")
+                        Text(cloudSync.isConnected ? "前台自动增量同步" : "未绑定")
                             .font(.system(size: 10.5, weight: .bold))
                             .padding(.horizontal, 6.5)
                             .padding(.vertical, 1.5)
@@ -78,7 +80,7 @@ struct ProfileTabView: View {
                             .foregroundStyle(cloudSync.isConnected ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
                             .clipShape(Capsule())
                     }
-                    Text(cloudSync.boundFolderDisplayPath ?? "在「iCloud 云盘」新建或选择文件夹即可跨端同步全量数据")
+                    Text(cloudSync.boundFolderDisplayPath ?? "在「iCloud 云盘」新建或选择文件夹即可跨端无损合并全量数据")
                         .font(.system(size: 12))
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         .lineLimit(1)
@@ -177,6 +179,51 @@ struct ProfileTabView: View {
         }
         .padding(16)
         .englishFlatCard(cornerRadius: 16, highlightBorder: cloudSync.isConnected)
+    }
+
+    // MARK: - 1-Tap Markdown Study Booklet Export Card (生词本 + 长难句本 + 错题集)
+    private var studyBookletExportCard: some View {
+        let wrongCount = library.wrongQuestionItems(dataStore: dataStore).count
+
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 10) {
+                EnglishSettingIconBadge(symbol: "doc.richtext", useLogoBrown: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("导出个人 Markdown 冲刺复习册")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(EnglishPalette.ink)
+                    Text("汇总生词本（\(dataStore.collectedWords.count)）、长难句（\(dataStore.savedSentences.count)）与错题（\(wrongCount)）")
+                        .font(.system(size: 12))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                Spacer()
+                Button {
+                    EnglishHaptics.successNotification()
+                    let wrongSection = library.wrongAndBookmarkedMarkdownSummary(dataStore: dataStore)
+                    let payload = dataStore.generateStudyBookletMarkdown(wrongQuestionsSection: wrongSection)
+                    if let res = cloudSync.exportMarkdownBooklet(filename: payload.filename, content: payload.content) {
+                        library.exportedBookletToastMessage = "已导出至：\(res.displayPath)"
+                    }
+                } label: {
+                    Text("一键导出 .md")
+                        .font(.system(size: 12.5, weight: .bold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7.5)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(EnglishPressButtonStyle())
+            }
+
+            if let msg = library.exportedBookletToastMessage ?? cloudSync.lastExportedMarkdownPath.map({ "最近导出：\($0)" }) {
+                Text(msg)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+            }
+        }
+        .padding(16)
+        .englishFlatCard(cornerRadius: 16)
     }
 
     // MARK: - Live GitHub Release Update Checker & 1-Tap IPA Download Card
@@ -608,6 +655,32 @@ struct ProfileTabView: View {
                 }
                 .pickerStyle(.segmented)
                 .frame(maxWidth: 205)
+            }
+
+            Divider()
+
+            HStack(spacing: 10) {
+                EnglishSettingIconBadge(symbol: "speaker.wave.2.fill", useLogoBrown: true)
+                Text("离线单词发音")
+                    .font(.subheadline)
+                    .foregroundStyle(EnglishPalette.ink)
+                Spacer()
+                Picker(
+                    "口音",
+                    selection: Binding(
+                        get: { dataStore.pronunciationAccent },
+                        set: {
+                            dataStore.updatePreferences(accent: $0)
+                            SpeechService.shared.speak("simultaneous", accent: $0)
+                        }
+                    )
+                ) {
+                    ForEach(PronunciationAccent.allCases) { acc in
+                        Text(acc.rawValue).tag(acc)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .frame(maxWidth: 165)
             }
 
             Divider()

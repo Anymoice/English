@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v0.9.0 Spelling, iCloud Folder Sync, 35 Writing Figures & 180 Grammar Drills)
+    name: Build Unsigned English.ipa (v1.0.0 Full Exam Fidelity, Concordance, UK/US TTS, Notebooks & iCloud Auto-Pull)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,18 +49,19 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles (37,389 Syllabus Entries, 330 Exam Sections / 35 Figures, 180 Grammar Drills & Schema v7 Sync)
+      - name: Verify Core Bundles (337 Exam Papers, 700 Clean Cloze Blanks, 70 Multi-Line Writing Prompts, 180 Grammar Drills & Schema v8)
         run: |
           swiftc \
             EnglishApp/Theme/EnglishTheme.swift \
             EnglishApp/Models/DocumentModels.swift \
             EnglishApp/Models/PersistenceModels.swift \
+            EnglishApp/Services/SpeechService.swift \
             EnglishApp/Services/SyllabusLexiconService.swift \
             EnglishApp/Services/ICloudFolderSyncService.swift \
             EnglishApp/Services/DictionaryLookupService.swift \
             EnglishApp/Services/GitHubUpdateChecker.swift \
             Tools/verify_core.swift \
-            -framework SwiftUI -framework NaturalLanguage -lsqlite3 \
+            -framework SwiftUI -framework AVFoundation -framework NaturalLanguage -lsqlite3 \
             -o /tmp/verify_core
           /tmp/verify_core
 
@@ -134,18 +135,18 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v0.9.0) to GitHub Releases
+      - name: Publish English.ipa (v1.0.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v0.9.0"
+            TAG_NAME="v1.0.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
             gh release create "$TAG_NAME" English.ipa \
-              --title "English ${TAG_NAME} — Group Spelling, Pure 7-Block Cards, iCloud Folder Sync, 35 Authentic Writing Figures & 180 Grammar Drills" \
-              --notes "English v0.9.0 全方位打磨与核心功能大版本升级：1) 背词与书桌极简升级：七维模块极简命名为「词义/词根/派生/形近/近义/搭配/例句」，统一黑白主色并彻底移除卡片内嵌套底框，底部精简为「认识/模糊/忘记」三档，标熟改为带触感回弹动效的纯图标按钮，新增「背完一组自动进入拼写巩固」环节，书桌重构为三段式清爽布局；2) 真题阅读与考研写作原卷还原：题库模块整体紧凑化并修复年份千分位逗号，阅读段落内各句连贯成自然段，点击单词带醒目选中高亮、已收生词在正文中自动带赤陶棕下划线标记、查词弹窗去重义项并补充词根/派生/近义/搭配；考研小作文还原原卷书信框线排版并彻底清理题干混入范文，大作文完整嵌入历年英一（2007–2025）与英二（2010–2025）全部 35 张原卷漫画与图表高清插图；3) 语法模块深化与 180 题模拟特训：36 讲全部新增考场长难句破题实战，每讲扩充至 5 道分层仿真题（共 180 题），支持随机 15 题特训与错题专项复盘；4) 新增基于 iCloud 云盘专属文件夹的全量数据双向无损同步（Schema v7）。"
+              --title "English ${TAG_NAME} — 1:1 Authentic Exam Restoration, Real Exam Concordance, Offline UK/US TTS, Study Notebooks & iCloud Auto-Pull" \
+              --notes "English v1.0.0 正式版里程碑（全量 16 项升级）：1) 真题原卷 1:1 深度还原：全库 35 篇考研完形（700 处设空）彻底消除漏线与粘连，支持所选词原位回填与交卷错词对照；全部 70 篇考研英一/英二大小作文严格还原原卷真实分行与提纲缩进；考研英一翻译 19 年 95 句目标句全部渲染原卷级 (46)~(50) 角标与实线下划线；Part B 新题型补全排序题原文段落点词精读与交互选段框；新增无干扰计时胶囊与考研整卷 100 分制折算估分；2) 离线英美音朗读、听音拼写与历年真题考源检索：接入离线英音/美音朗读与拼写自动播报，拼写页自动聚焦弹起键盘并支持短语连字符容错与每组词数（5/10/15/关闭）调节；任意单词支持一键检索其在历年真题中出现过的全部原句并直跳原卷；3) 错题本、收藏题夹、真题长难句本与 Markdown 复习册导出：题库新增错题二刷、重点收藏题与长难句本（支持拆解笔记），支持一键将生词+长难句+错题导出为 Markdown 冲刺小册子直存 iCloud 同步目录；4) 跨端效率与 iCloud 无感增量拉取：iPad/Mac 宽屏双栏可自由切换并支持全键盘快捷键（背词 Space/1/2/3/M/S/P，刷题 ⌘←/⌘→），App 切回前台自动比对时间戳静默拉取合并最新 iCloud 进度（Schema v8），并扩充四六级与雅思代表性完整题型。"
           fi

@@ -185,6 +185,37 @@ struct WordListRowItem: Identifiable, Hashable, Sendable {
     }
 }
 
+
+struct SavedExamSentence: Codable, Identifiable, Hashable, Sendable {
+    var id: String
+    var documentId: String
+    var sourceTitle: String
+    var sentenceId: String
+    var englishText: String
+    var chineseTranslation: String
+    var note: String
+    var savedAt: Date
+
+    init(
+        documentId: String,
+        sourceTitle: String,
+        sentenceId: String,
+        englishText: String,
+        chineseTranslation: String,
+        note: String = "",
+        savedAt: Date = .now
+    ) {
+        self.id = "\(documentId)|\(sentenceId)"
+        self.documentId = documentId
+        self.sourceTitle = sourceTitle
+        self.sentenceId = sentenceId
+        self.englishText = englishText
+        self.chineseTranslation = chineseTranslation
+        self.note = note
+        self.savedAt = savedAt
+    }
+}
+
 struct AttemptRecord: Codable, Identifiable, Hashable, Sendable {
     var id: UUID
     var documentId: String
@@ -488,6 +519,12 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
     var appearance: AppearancePreference = .system
     var preferSerifPassageFont: Bool = true
     var targetGoal: StudyGoalTarget = .kaoyan
+    var pronunciationAccent: PronunciationAccent = .uk
+    var autoSpeakInSpelling: Bool = true
+    var spellingGroupSize: Int = 10
+    var savedSentences: [SavedExamSentence] = []
+    var bookmarkedQuestionKeys: Set<String> = []
+    var dismissedWrongQuestionKeys: Set<String> = []
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, preferencesUpdatedAt, activeWordBookId, smartWordOrderEnabled
@@ -495,10 +532,12 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         case masteredGrammarTopicIds, bookmarkedGrammarTopicIds, grammarQuizRecords
         case dailyActivityCounts, dailyNewWordsCounts, dailyReviewWordsCounts
         case dailyWordGoal, appearance, preferSerifPassageFont, targetGoal
+        case pronunciationAccent, autoSpeakInSpelling, spellingGroupSize
+        case savedSentences, bookmarkedQuestionKeys, dismissedWrongQuestionKeys
     }
 
     init(
-        schemaVersion: Int = 7,
+        schemaVersion: Int = 8,
         preferencesUpdatedAt: Date = .now,
         activeWordBookId: String = "ky_core",
         smartWordOrderEnabled: Bool = true,
@@ -515,7 +554,13 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         dailyWordGoal: Int = 30,
         appearance: AppearancePreference = .system,
         preferSerifPassageFont: Bool = true,
-        targetGoal: StudyGoalTarget = .kaoyan
+        targetGoal: StudyGoalTarget = .kaoyan,
+        pronunciationAccent: PronunciationAccent = .uk,
+        autoSpeakInSpelling: Bool = true,
+        spellingGroupSize: Int = 10,
+        savedSentences: [SavedExamSentence] = [],
+        bookmarkedQuestionKeys: Set<String> = [],
+        dismissedWrongQuestionKeys: Set<String> = []
     ) {
         self.schemaVersion = schemaVersion
         self.preferencesUpdatedAt = preferencesUpdatedAt
@@ -535,6 +580,12 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         self.appearance = appearance
         self.preferSerifPassageFont = preferSerifPassageFont
         self.targetGoal = targetGoal
+        self.pronunciationAccent = pronunciationAccent
+        self.autoSpeakInSpelling = autoSpeakInSpelling
+        self.spellingGroupSize = spellingGroupSize
+        self.savedSentences = savedSentences
+        self.bookmarkedQuestionKeys = bookmarkedQuestionKeys
+        self.dismissedWrongQuestionKeys = dismissedWrongQuestionKeys
     }
 
     init(from decoder: Decoder) throws {
@@ -594,11 +645,17 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         appearance = try c.decodeIfPresent(AppearancePreference.self, forKey: .appearance) ?? .system
         preferSerifPassageFont = try c.decodeIfPresent(Bool.self, forKey: .preferSerifPassageFont) ?? true
         targetGoal = try c.decodeIfPresent(StudyGoalTarget.self, forKey: .targetGoal) ?? .kaoyan
+        pronunciationAccent = try c.decodeIfPresent(PronunciationAccent.self, forKey: .pronunciationAccent) ?? .uk
+        autoSpeakInSpelling = try c.decodeIfPresent(Bool.self, forKey: .autoSpeakInSpelling) ?? true
+        spellingGroupSize = try c.decodeIfPresent(Int.self, forKey: .spellingGroupSize) ?? 10
+        savedSentences = try c.decodeIfPresent([SavedExamSentence].self, forKey: .savedSentences) ?? []
+        bookmarkedQuestionKeys = try c.decodeIfPresent(Set<String>.self, forKey: .bookmarkedQuestionKeys) ?? []
+        dismissedWrongQuestionKeys = try c.decodeIfPresent(Set<String>.self, forKey: .dismissedWrongQuestionKeys) ?? []
     }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(7, forKey: .schemaVersion)
+        try c.encode(8, forKey: .schemaVersion)
         try c.encode(preferencesUpdatedAt, forKey: .preferencesUpdatedAt)
         try c.encode(activeWordBookId, forKey: .activeWordBookId)
         try c.encode(smartWordOrderEnabled, forKey: .smartWordOrderEnabled)
@@ -616,6 +673,12 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         try c.encode(appearance, forKey: .appearance)
         try c.encode(preferSerifPassageFont, forKey: .preferSerifPassageFont)
         try c.encode(targetGoal, forKey: .targetGoal)
+        try c.encode(pronunciationAccent, forKey: .pronunciationAccent)
+        try c.encode(autoSpeakInSpelling, forKey: .autoSpeakInSpelling)
+        try c.encode(spellingGroupSize, forKey: .spellingGroupSize)
+        try c.encode(savedSentences, forKey: .savedSentences)
+        try c.encode(bookmarkedQuestionKeys, forKey: .bookmarkedQuestionKeys)
+        try c.encode(dismissedWrongQuestionKeys, forKey: .dismissedWrongQuestionKeys)
     }
 }
 
@@ -659,6 +722,12 @@ final class EnglishDataStore {
     var appearance: AppearancePreference = .system
     var preferSerifPassageFont: Bool = true
     var targetGoal: StudyGoalTarget = .kaoyan
+    var pronunciationAccent: PronunciationAccent = .uk
+    var autoSpeakInSpelling: Bool = true
+    var spellingGroupSize: Int = 10
+    var savedSentences: [SavedExamSentence] = []
+    var bookmarkedQuestionKeys: Set<String> = []
+    var dismissedWrongQuestionKeys: Set<String> = []
 
     /// Attached iCloud Drive Folder Sync Service (pushes automatically on study mutations)
     weak var cloudSyncService: ICloudFolderSyncService?
@@ -1367,15 +1436,156 @@ final class EnglishDataStore {
         dailyGoal: Int? = nil,
         preferSerif: Bool? = nil,
         targetGoal: StudyGoalTarget? = nil,
-        smartOrder: Bool? = nil
+        smartOrder: Bool? = nil,
+        accent: PronunciationAccent? = nil,
+        autoSpeakSpelling: Bool? = nil,
+        spellingBatchSize: Int? = nil
     ) {
         if let appearance { self.appearance = appearance }
         if let dailyGoal { self.dailyWordGoal = dailyGoal }
         if let preferSerif { self.preferSerifPassageFont = preferSerif }
         if let targetGoal { self.targetGoal = targetGoal }
         if let smartOrder { self.smartWordOrderEnabled = smartOrder }
+        if let accent { self.pronunciationAccent = accent }
+        if let autoSpeakSpelling { self.autoSpeakInSpelling = autoSpeakSpelling }
+        if let spellingBatchSize { self.spellingGroupSize = spellingBatchSize }
         preferencesUpdatedAt = .now
         saveToDisk()
+    }
+
+    // MARK: - Saved Exam Long Sentences Notebook ("真题长难句本") & Question Bookmarks / Wrong-Book Controls
+
+    static func questionKey(documentId: String, questionNumber: Int) -> String {
+        "\(documentId)#\(questionNumber)"
+    }
+
+    func isQuestionBookmarked(documentId: String, questionNumber: Int) -> Bool {
+        bookmarkedQuestionKeys.contains(Self.questionKey(documentId: documentId, questionNumber: questionNumber))
+    }
+
+    func toggleQuestionBookmark(documentId: String, questionNumber: Int) {
+        let key = Self.questionKey(documentId: documentId, questionNumber: questionNumber)
+        if bookmarkedQuestionKeys.contains(key) {
+            bookmarkedQuestionKeys.remove(key)
+        } else {
+            bookmarkedQuestionKeys.insert(key)
+        }
+        saveToDisk()
+    }
+
+    func dismissWrongQuestion(documentId: String, questionNumber: Int) {
+        let key = Self.questionKey(documentId: documentId, questionNumber: questionNumber)
+        dismissedWrongQuestionKeys.insert(key)
+        saveToDisk()
+    }
+
+    func restoreAllDismissedWrongQuestions() {
+        dismissedWrongQuestionKeys.removeAll()
+        saveToDisk()
+    }
+
+    func isSentenceSaved(documentId: String, sentenceId: String) -> Bool {
+        let sid = "\(documentId)|\(sentenceId)"
+        return savedSentences.contains { $0.id == sid }
+    }
+
+    @discardableResult
+    func toggleSavedSentence(
+        documentId: String,
+        sourceTitle: String,
+        sentenceId: String,
+        englishText: String,
+        chineseTranslation: String
+    ) -> Bool {
+        let sid = "\(documentId)|\(sentenceId)"
+        if let idx = savedSentences.firstIndex(where: { $0.id == sid }) {
+            savedSentences.remove(at: idx)
+            saveToDisk()
+            return false
+        } else {
+            let cleanEn = englishText.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+            let entry = SavedExamSentence(
+                documentId: documentId,
+                sourceTitle: sourceTitle,
+                sentenceId: sentenceId,
+                englishText: cleanEn,
+                chineseTranslation: chineseTranslation
+            )
+            savedSentences.insert(entry, at: 0)
+            bumpTodayActivity(by: 1)
+            saveToDisk()
+            return true
+        }
+    }
+
+    func updateSavedSentenceNote(id: String, note: String) {
+        guard let idx = savedSentences.firstIndex(where: { $0.id == id }) else { return }
+        savedSentences[idx].note = note
+        saveToDisk()
+    }
+
+    func removeSavedSentence(id: String) {
+        savedSentences.removeAll { $0.id == id }
+        saveToDisk()
+    }
+
+    func generateStudyBookletMarkdown(wrongQuestionsSection: String) -> (filename: String, content: String) {
+        let day = Self.dayKey(for: .now)
+        let filename = "English_备考精华复习册_\(day).md"
+        var lines: [String] = []
+        lines.append("# English 个人备考精华复习册（\(day)）")
+        lines.append("")
+        lines.append("- **当前目标**：\(targetGoal.rawValue) · **在学词书**：\(activeBook.title)")
+        lines.append("- **累计打卡**：\(activeStudyDaysCount) 天 · **已牢记词条**：\(masteredWordsCount) · **自收生词**：\(collectedWords.count) · **收藏长难句**：\(savedSentences.count)")
+        lines.append("")
+
+        lines.append("## 一、真题精读生词本（\(collectedWords.count) 词）")
+        lines.append("")
+        if collectedWords.isEmpty {
+            lines.append("暂无自收真题生词。")
+            lines.append("")
+        } else {
+            for (idx, w) in collectedWords.enumerated() {
+                let ph = w.phonetic.isEmpty ? "" : " `\(w.phonetic)`"
+                lines.append("### \(idx + 1). \(w.lemma)\(ph)")
+                lines.append("- **核心释义**：\(w.briefDefinition)")
+                if !w.etymology.isEmpty {
+                    lines.append("- **词根拆解**：\(w.etymology)")
+                }
+                for occ in w.occurrences.prefix(2) {
+                    lines.append("- **真题原句（\(occ.sourceTitle)）**：\(occ.sentenceText)")
+                    if !occ.sentenceTranslation.isEmpty {
+                        lines.append("  - 译文：\(occ.sentenceTranslation)")
+                    }
+                }
+                lines.append("")
+            }
+        }
+
+        lines.append("## 二、真题长难句与范文金句本（\(savedSentences.count) 句）")
+        lines.append("")
+        if savedSentences.isEmpty {
+            lines.append("暂无收藏长难句。")
+            lines.append("")
+        } else {
+            for (idx, s) in savedSentences.enumerated() {
+                lines.append("### \(idx + 1). [\(s.sourceTitle)]")
+                lines.append("- **原句**：\(s.englishText)")
+                if !s.chineseTranslation.isEmpty {
+                    lines.append("- **参考译文**：\(s.chineseTranslation)")
+                }
+                if !s.note.isEmpty {
+                    lines.append("- **拆解笔记**：\(s.note)")
+                }
+                lines.append("")
+            }
+        }
+
+        lines.append("## 三、真题错题与重点收藏题复盘")
+        lines.append("")
+        lines.append(wrongQuestionsSection.isEmpty ? "暂无历史错题记录。" : wrongQuestionsSection)
+        lines.append("")
+        return (filename, lines.joined(separator: "\n"))
     }
 
     func resetLearningProgress() {
@@ -1389,6 +1599,9 @@ final class EnglishDataStore {
         dailyReviewWordsCounts = [:]
         wordProgress = [:]
         collectedWords = []
+        savedSentences = []
+        bookmarkedQuestionKeys = []
+        dismissedWrongQuestionKeys = []
         preferencesUpdatedAt = .now
         saveToDisk()
     }
@@ -1405,6 +1618,9 @@ final class EnglishDataStore {
             self.appearance = remote.appearance
             self.preferSerifPassageFont = remote.preferSerifPassageFont
             self.targetGoal = remote.targetGoal
+            self.pronunciationAccent = remote.pronunciationAccent
+            self.autoSpeakInSpelling = remote.autoSpeakInSpelling
+            self.spellingGroupSize = remote.spellingGroupSize
         }
 
         // 2. Word Progress: take fresher/higher review record + union star
@@ -1478,7 +1694,23 @@ final class EnglishDataStore {
             grammarQuizRecords[qid] = ans
         }
 
-        // 7. Daily Check-in & Heatmap Counts: take max per day
+        // 7. Saved Long Sentences, Question Bookmarks & Dismissed Wrong Questions
+        var sentencesById = Dictionary(uniqueKeysWithValues: savedSentences.map { ($0.id, $0) })
+        for rSent in remote.savedSentences {
+            if var existing = sentencesById[rSent.id] {
+                if existing.note.isEmpty && !rSent.note.isEmpty {
+                    existing.note = rSent.note
+                    sentencesById[rSent.id] = existing
+                }
+            } else {
+                sentencesById[rSent.id] = rSent
+            }
+        }
+        savedSentences = Array(sentencesById.values).sorted { $0.savedAt > $1.savedAt }
+        bookmarkedQuestionKeys.formUnion(remote.bookmarkedQuestionKeys)
+        dismissedWrongQuestionKeys.formUnion(remote.dismissedWrongQuestionKeys)
+
+        // 8. Daily Check-in & Heatmap Counts: take max per day
         for (day, val) in remote.dailyActivityCounts {
             dailyActivityCounts[day] = max(dailyActivityCounts[day] ?? 0, val)
         }
@@ -1526,7 +1758,7 @@ final class EnglishDataStore {
 
     func currentPersistedSnapshot() -> EnglishPersistedSnapshot {
         EnglishPersistedSnapshot(
-            schemaVersion: 7,
+            schemaVersion: 8,
             preferencesUpdatedAt: preferencesUpdatedAt,
             activeWordBookId: activeWordBookId,
             smartWordOrderEnabled: smartWordOrderEnabled,
@@ -1543,7 +1775,13 @@ final class EnglishDataStore {
             dailyWordGoal: dailyWordGoal,
             appearance: appearance,
             preferSerifPassageFont: preferSerifPassageFont,
-            targetGoal: targetGoal
+            targetGoal: targetGoal,
+            pronunciationAccent: pronunciationAccent,
+            autoSpeakInSpelling: autoSpeakInSpelling,
+            spellingGroupSize: spellingGroupSize,
+            savedSentences: savedSentences,
+            bookmarkedQuestionKeys: bookmarkedQuestionKeys,
+            dismissedWrongQuestionKeys: dismissedWrongQuestionKeys
         )
     }
 
@@ -1569,6 +1807,12 @@ final class EnglishDataStore {
             self.appearance = snapshot.appearance
             self.preferSerifPassageFont = snapshot.preferSerifPassageFont
             self.targetGoal = snapshot.targetGoal
+            self.pronunciationAccent = snapshot.pronunciationAccent
+            self.autoSpeakInSpelling = snapshot.autoSpeakInSpelling
+            self.spellingGroupSize = snapshot.spellingGroupSize
+            self.savedSentences = snapshot.savedSentences
+            self.bookmarkedQuestionKeys = snapshot.bookmarkedQuestionKeys
+            self.dismissedWrongQuestionKeys = snapshot.dismissedWrongQuestionKeys
         }
     }
 
