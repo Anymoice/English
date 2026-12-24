@@ -27,48 +27,17 @@ enum DictionaryLookupService {
         "recrystallize": ("/ˌriːˈkrɪstəlaɪz/", "v. 再结晶")
     ]
 
-    /// Lazily loaded index of all 424 bundled catalog entries + all their derivatives (~1,400+ word forms)
-    private static let bundledCatalogIndex: [String: (phonetic: String, definition: String)] = {
-        let urls = [
-            Bundle.main.url(forResource: "vocab_catalog", withExtension: "json", subdirectory: "SampleBundles"),
-            Bundle.main.url(forResource: "vocab_catalog", withExtension: "json"),
-        ].compactMap { $0 }
-
-        guard let url = urls.first,
-              let data = try? Data(contentsOf: url),
-              let payload = try? JSONDecoder().decode(VocabCatalogPayload.self, from: data) else {
-            return [:]
-        }
-
-        var map: [String: (phonetic: String, definition: String)] = [:]
-        for w in payload.words {
-            let key = w.lemma.lowercased()
-            if map[key] == nil {
-                map[key] = (w.phonetic, w.briefDefinition)
-            }
-            for d in w.derivatives {
-                let dKey = d.word.components(separatedBy: ",").first?
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                    .lowercased() ?? ""
-                if !dKey.isEmpty && !dKey.contains(" ") && map[dKey] == nil {
-                    map[dKey] = ("", "\(d.meaning)（\(w.lemma) 的派生词）")
-                }
-            }
-        }
-        return map
-    }()
-
     static func lookup(token: String, inSentence sentence: String) -> WordLookupEntry {
         let cleaned = token.trimmingCharacters(in: .punctuationCharacters)
         let candidates = candidateLemmas(word: cleaned, in: sentence)
 
         for candidate in candidates {
-            if let catHit = bundledCatalogIndex[candidate] {
+            if let sylHit = SyllabusLexiconService.shared.summary(for: candidate) {
                 return WordLookupEntry(
                     surface: cleaned,
                     lemma: candidate,
-                    phonetic: catHit.phonetic,
-                    definition: catHit.definition
+                    phonetic: sylHit.phonetic,
+                    definition: sylHit.briefDefinition
                 )
             }
             if let sqliteHit = queryECDICT(word: candidate) {
@@ -99,22 +68,34 @@ enum DictionaryLookupService {
         )
     }
 
-    // MARK: - Offline Morphological & Orthographic Enricher for Arbitrary Collected Words
+    // MARK: - Offline Morphological & Orthographic Enricher for Out-of-Syllabus Collected Words
 
-    static func enrichLexicalProfile(for rawLemma: String, catalogPool: [VocabWord]) -> LexicalFallbackProfile {
+    static func enrichLexicalProfile(for rawLemma: String) -> LexicalFallbackProfile {
         let w = rawLemma.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let etym = analyzeMorphology(of: w)
+        if let full = SyllabusLexiconService.shared.fullEntry(forLemma: w) {
+            return LexicalFallbackProfile(
+                etymology: full.etymology,
+                derivatives: full.derivatives,
+                lookAlikes: full.lookAlikes,
+                synonyms: full.synonyms,
+                collocations: full.collocations
+            )
+        }
 
-        // 1. Find same-stem derivatives from the catalog pool
+        let etym = analyzeMorphology(of: w)
+        let summaries = SyllabusLexiconService.shared.summaries
+        let allLemmas = SyllabusLexiconService.shared.sortedAllLemmas
+
+        // 1. Find same-stem derivatives from the 12,142-headword syllabus pool
         let stem = w.count >= 6 ? String(w.prefix(max(5, w.count - 3))) : w
         var seenDerivs = Set<String>()
         var derivs: [VocabRelatedItem] = []
         if stem.count >= 4 {
-            for item in catalogPool where item.lemma != w && !item.lemma.contains(" ") {
-                if item.lemma.hasPrefix(stem) && !seenDerivs.contains(item.lemma) {
-                    seenDerivs.insert(item.lemma)
-                    derivs.append(VocabRelatedItem(word: item.lemma, meaning: item.briefDefinition))
-                    if derivs.count >= 3 { break }
+            for lemma in allLemmas where lemma != w && !lemma.contains(" ") && lemma.hasPrefix(stem) {
+                if let sum = summaries[lemma], !seenDerivs.contains(lemma) {
+                    seenDerivs.insert(lemma)
+                    derivs.append(VocabRelatedItem(word: lemma, meaning: sum.briefDefinition))
+                    if derivs.count >= 4 { break }
                 }
             }
         }
@@ -122,14 +103,15 @@ enum DictionaryLookupService {
             derivs = synthesizeInflectionHints(for: w)
         }
 
-        // 2. Find orthographically similar look-alikes (edit distance 1..2 or shared prefix+length)
+        // 2. Find orthographically similar look-alikes (edit distance <= 2)
         var seenLooks = Set<String>()
         var looks: [VocabRelatedItem] = []
-        for item in catalogPool where item.lemma != w && !item.lemma.contains(" ") && !seenDerivs.contains(item.lemma) {
-            if abs(item.lemma.count - w.count) <= 2 && editDistance(w, item.lemma) <= 2 {
-                if !seenLooks.contains(item.lemma) {
-                    seenLooks.insert(item.lemma)
-                    looks.append(VocabRelatedItem(word: item.lemma, meaning: item.briefDefinition))
+        let firstChar = w.first
+        for lemma in allLemmas where lemma != w && !lemma.contains(" ") && !seenDerivs.contains(lemma) {
+            if abs(lemma.count - w.count) <= 1, (lemma.first == firstChar || lemma.suffix(3) == w.suffix(3)) {
+                if editDistance(w, lemma) <= 2, let sum = summaries[lemma], !seenLooks.contains(lemma) {
+                    seenLooks.insert(lemma)
+                    looks.append(VocabRelatedItem(word: lemma, meaning: sum.briefDefinition))
                     if looks.count >= 3 { break }
                 }
             }
@@ -269,11 +251,18 @@ enum DictionaryLookupService {
         if lower.hasSuffix("ed") && lower.count > 4 {
             appendUnique(String(lower.dropLast(2)))
             appendUnique(String(lower.dropLast(1)))
+            let dropped = String(lower.dropLast(2))
+            if dropped.count >= 4, let last = dropped.last, dropped.dropLast().last == last {
+                appendUnique(String(dropped.dropLast()))
+            }
         }
         if lower.hasSuffix("ing") && lower.count > 5 {
             let stem = String(lower.dropLast(3))
             appendUnique(stem)
             appendUnique(stem + "e")
+            if stem.count >= 4, let last = stem.last, stem.dropLast().last == last {
+                appendUnique(String(stem.dropLast()))
+            }
         }
         return results
     }

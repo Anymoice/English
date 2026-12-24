@@ -116,7 +116,7 @@ final class LibraryStore {
 
     var selectedTab: MainTabItem = .vocab
 
-    // Tab 1: Home + Desk + 7-Dimension Word Inspector
+    // Tab 1: Home + Desk + Full Official Syllabus Word List + 7-Dimension Inspector
     var homeQuickLookupText: String = ""
     var showingVocabDesk: Bool = false
     var deskTopTab: VocabDeskTopTab = .wordBooks
@@ -129,6 +129,8 @@ final class LibraryStore {
     var inspectingWordDetail: VocabWord?
     var activeStudySession: VocabStudySessionController?
     var bookDetailSearchText: String = ""
+    var bookDetailFilter: WordBookListFilter = .all
+    var bookListDisplayLimit: Int = 120
     var maskDefinitionsInBookList: Bool = false
     var revealedListWordIds: Set<String> = []
 
@@ -165,12 +167,34 @@ final class LibraryStore {
     }
 
     // MARK: - Vocab Actions
+    func openBookDetail(_ book: VocabBookMeta, masked: Bool = false) {
+        bookDetailSearchText = ""
+        bookDetailFilter = .all
+        bookListDisplayLimit = 120
+        maskDefinitionsInBookList = masked
+        revealedListWordIds.removeAll()
+        inspectingBook = book
+    }
+
+    func selectBookDetailFilter(_ filter: WordBookListFilter) {
+        bookDetailFilter = filter
+        bookListDisplayLimit = 120
+    }
+
+    func loadMoreBookWords(step: Int = 200) {
+        bookListDisplayLimit += step
+    }
+
+    func showAllBookWords(total: Int) {
+        bookListDisplayLimit = max(120, total)
+    }
+
     func startVocabStudySession(for book: VocabBookMeta, dataStore: EnglishDataStore) {
         dataStore.setActiveBook(book.id)
-        let queue = dataStore.studyQueue(forBook: book.id)
+        let queueIds = dataStore.studyQueueIds(forBook: book.id)
         activeStudySession = VocabStudySessionController(
             book: book,
-            wordIds: queue.map(\.id)
+            wordIds: queueIds
         )
     }
 

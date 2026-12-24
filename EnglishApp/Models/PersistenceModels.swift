@@ -40,6 +40,108 @@ enum StudyGoalTarget: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum WordBookListFilter: String, CaseIterable, Identifiable, Sendable {
+    case all = "全部"
+    case unlearned = "未学"
+    case learning = "学习中"
+    case mastered = "已牢记"
+    case starred = "已收藏"
+
+    var id: String { rawValue }
+}
+
+struct WordProgressRecord: Codable, Hashable, Sendable {
+    var isStarred: Bool
+    var createdAt: Date
+    var nextReviewAt: Date
+    var stability: Double
+    var difficulty: Double
+    var reviewCount: Int
+
+    init(
+        isStarred: Bool = false,
+        createdAt: Date = .now,
+        nextReviewAt: Date = .now,
+        stability: Double = 1.0,
+        difficulty: Double = 5.0,
+        reviewCount: Int = 0
+    ) {
+        self.isStarred = isStarred
+        self.createdAt = createdAt
+        self.nextReviewAt = nextReviewAt
+        self.stability = stability
+        self.difficulty = difficulty
+        self.reviewCount = reviewCount
+    }
+
+    var isMastered: Bool {
+        reviewCount >= 2 && stability >= 3.0
+    }
+
+    var isLearned: Bool {
+        reviewCount >= 1
+    }
+
+    var isDefaultUntouched: Bool {
+        !isStarred && reviewCount == 0
+    }
+
+    mutating func applyReview(grade: Int, now: Date = .now) {
+        reviewCount += 1
+        let multiplier: Double
+        switch grade {
+        case 1:
+            stability = max(0.5, stability * 0.5)
+            difficulty = min(10.0, difficulty + 0.8)
+            multiplier = 0.02
+        case 2:
+            stability = max(1.0, stability * 1.25)
+            difficulty = min(10.0, difficulty + 0.3)
+            multiplier = 1.0
+        case 3:
+            stability = max(1.8, stability * 2.2)
+            difficulty = max(1.0, difficulty - 0.15)
+            multiplier = stability
+        default:
+            stability = max(3.5, stability * 3.2)
+            difficulty = max(1.0, difficulty - 0.45)
+            multiplier = stability * 1.35
+        }
+        nextReviewAt = now.addingTimeInterval(multiplier * 86_400)
+    }
+
+    mutating func markInstantMastered(now: Date = .now) {
+        reviewCount = max(2, reviewCount + 1)
+        stability = max(7.0, stability * 3.0)
+        nextReviewAt = now.addingTimeInterval(14 * 86_400)
+    }
+}
+
+struct WordListRowItem: Identifiable, Hashable, Sendable {
+    let id: String
+    let bookId: String
+    let rank: Int
+    let lemma: String
+    let phonetic: String
+    let briefDefinition: String
+    let etymology: String
+    let examNote: String
+    let corpusFreq: Int
+    let isStarred: Bool
+    let reviewCount: Int
+    let stability: Double
+
+    var isMastered: Bool {
+        reviewCount >= 2 && stability >= 3.0
+    }
+
+    var statusLabel: String? {
+        if isMastered { return "已牢记" }
+        if reviewCount > 0 { return "已背 \(reviewCount) 次" }
+        return nil
+    }
+}
+
 struct AttemptRecord: Codable, Identifiable, Hashable, Sendable {
     var id: UUID
     var documentId: String
@@ -233,7 +335,6 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
         try c.encode(occurrences, forKey: .occurrences)
     }
 
-    /// Combines curated bilingual examples with any user-captured real exam occurrences (deduplicated)
     var allDisplayExamples: [VocabExampleItem] {
         var result: [VocabExampleItem] = []
         var seen = Set<String>()
@@ -253,7 +354,7 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
         for ex in examples {
             push(ex)
         }
-        for occ in occurrences {
+        for occ in occurrences where !occ.sentenceId.hasPrefix("seed_") {
             push(VocabExampleItem(en: occ.sentenceText, zh: occ.sentenceTranslation, source: occ.sourceTitle))
         }
         return result
@@ -294,42 +395,44 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
     }
 
     mutating func applyReview(grade: Int, now: Date = .now) {
-        reviewCount += 1
-        let multiplier: Double
-        switch grade {
-        case 1:
-            stability = max(0.5, stability * 0.5)
-            difficulty = min(10.0, difficulty + 0.8)
-            multiplier = 0.02
-        case 2:
-            stability = max(1.0, stability * 1.25)
-            difficulty = min(10.0, difficulty + 0.3)
-            multiplier = 1.0
-        case 3:
-            stability = max(1.8, stability * 2.2)
-            difficulty = max(1.0, difficulty - 0.15)
-            multiplier = stability
-        default:
-            stability = max(3.5, stability * 3.2)
-            difficulty = max(1.0, difficulty - 0.45)
-            multiplier = stability * 1.35
-        }
-        nextReviewAt = now.addingTimeInterval(multiplier * 86_400)
+        var rec = WordProgressRecord(
+            isStarred: isStarred,
+            createdAt: createdAt,
+            nextReviewAt: nextReviewAt,
+            stability: stability,
+            difficulty: difficulty,
+            reviewCount: reviewCount
+        )
+        rec.applyReview(grade: grade, now: now)
+        reviewCount = rec.reviewCount
+        stability = rec.stability
+        difficulty = rec.difficulty
+        nextReviewAt = rec.nextReviewAt
     }
 
     mutating func markInstantMastered(now: Date = .now) {
-        reviewCount = max(2, reviewCount + 1)
-        stability = max(7.0, stability * 3.0)
-        nextReviewAt = now.addingTimeInterval(14 * 86_400)
+        var rec = WordProgressRecord(
+            isStarred: isStarred,
+            createdAt: createdAt,
+            nextReviewAt: nextReviewAt,
+            stability: stability,
+            difficulty: difficulty,
+            reviewCount: reviewCount
+        )
+        rec.markInstantMastered(now: now)
+        reviewCount = rec.reviewCount
+        stability = rec.stability
+        nextReviewAt = rec.nextReviewAt
     }
 }
 
 struct EnglishPersistedSnapshot: Codable, Sendable {
-    var schemaVersion: Int = 5
+    var schemaVersion: Int = 6
     var activeWordBookId: String = "ky_core"
     var smartWordOrderEnabled: Bool = true
     var attempts: [AttemptRecord] = []
-    var vocabWords: [VocabWord] = []
+    var wordProgress: [String: WordProgressRecord] = [:]
+    var collectedWords: [VocabWord] = []
     var masteredGrammarTopicIds: Set<String> = []
     var bookmarkedGrammarTopicIds: Set<String> = []
     var dailyActivityCounts: [String: Int] = [:]
@@ -341,18 +444,20 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
     var targetGoal: StudyGoalTarget = .kaoyan
 
     enum CodingKeys: String, CodingKey {
-        case schemaVersion, activeWordBookId, smartWordOrderEnabled, attempts, vocabWords
+        case schemaVersion, activeWordBookId, smartWordOrderEnabled, attempts
+        case wordProgress, collectedWords, vocabWords
         case masteredGrammarTopicIds, bookmarkedGrammarTopicIds, dailyActivityCounts
         case dailyNewWordsCounts, dailyReviewWordsCounts
         case dailyWordGoal, appearance, preferSerifPassageFont, targetGoal
     }
 
     init(
-        schemaVersion: Int = 5,
+        schemaVersion: Int = 6,
         activeWordBookId: String = "ky_core",
         smartWordOrderEnabled: Bool = true,
         attempts: [AttemptRecord] = [],
-        vocabWords: [VocabWord] = [],
+        wordProgress: [String: WordProgressRecord] = [:],
+        collectedWords: [VocabWord] = [],
         masteredGrammarTopicIds: Set<String> = [],
         bookmarkedGrammarTopicIds: Set<String> = [],
         dailyActivityCounts: [String: Int] = [:],
@@ -367,7 +472,8 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         self.activeWordBookId = activeWordBookId
         self.smartWordOrderEnabled = smartWordOrderEnabled
         self.attempts = attempts
-        self.vocabWords = vocabWords
+        self.wordProgress = wordProgress
+        self.collectedWords = collectedWords
         self.masteredGrammarTopicIds = masteredGrammarTopicIds
         self.bookmarkedGrammarTopicIds = bookmarkedGrammarTopicIds
         self.dailyActivityCounts = dailyActivityCounts
@@ -381,11 +487,50 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
-        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 4
+        schemaVersion = try c.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 5
         activeWordBookId = try c.decodeIfPresent(String.self, forKey: .activeWordBookId) ?? "ky_core"
         smartWordOrderEnabled = try c.decodeIfPresent(Bool.self, forKey: .smartWordOrderEnabled) ?? true
         attempts = try c.decodeIfPresent([AttemptRecord].self, forKey: .attempts) ?? []
-        vocabWords = try c.decodeIfPresent([VocabWord].self, forKey: .vocabWords) ?? []
+
+        var decodedProgress = try c.decodeIfPresent([String: WordProgressRecord].self, forKey: .wordProgress) ?? [:]
+        var decodedCollected = try c.decodeIfPresent([VocabWord].self, forKey: .collectedWords) ?? []
+
+        // Seamless migration from v0.7.0 and earlier full vocabWords array -> delta wordProgress + collectedWords
+        if let legacyWords = try c.decodeIfPresent([VocabWord].self, forKey: .vocabWords), !legacyWords.isEmpty {
+            let collectedId = VocabBookMeta.collectedBook.id
+            var collectedByLemma = Dictionary(uniqueKeysWithValues: decodedCollected.map { ($0.lemma, $0) })
+            for lw in legacyWords {
+                if lw.bookId == collectedId {
+                    if let existing = collectedByLemma[lw.lemma] {
+                        if lw.reviewCount > existing.reviewCount || lw.occurrences.count > existing.occurrences.count {
+                            collectedByLemma[lw.lemma] = lw
+                        }
+                    } else {
+                        collectedByLemma[lw.lemma] = lw
+                    }
+                } else if lw.reviewCount > 0 || lw.isStarred {
+                    let rec = WordProgressRecord(
+                        isStarred: lw.isStarred,
+                        createdAt: lw.createdAt,
+                        nextReviewAt: lw.nextReviewAt,
+                        stability: lw.stability,
+                        difficulty: lw.difficulty,
+                        reviewCount: lw.reviewCount
+                    )
+                    if let old = decodedProgress[lw.id] {
+                        if rec.reviewCount > old.reviewCount || (rec.isStarred && !old.isStarred) {
+                            decodedProgress[lw.id] = rec
+                        }
+                    } else {
+                        decodedProgress[lw.id] = rec
+                    }
+                }
+            }
+            decodedCollected = Array(collectedByLemma.values).sorted { $0.createdAt > $1.createdAt }
+        }
+
+        wordProgress = decodedProgress
+        collectedWords = decodedCollected
         masteredGrammarTopicIds = try c.decodeIfPresent(Set<String>.self, forKey: .masteredGrammarTopicIds) ?? []
         bookmarkedGrammarTopicIds = try c.decodeIfPresent(Set<String>.self, forKey: .bookmarkedGrammarTopicIds) ?? []
         dailyActivityCounts = try c.decodeIfPresent([String: Int].self, forKey: .dailyActivityCounts) ?? [:]
@@ -395,6 +540,25 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         appearance = try c.decodeIfPresent(AppearancePreference.self, forKey: .appearance) ?? .system
         preferSerifPassageFont = try c.decodeIfPresent(Bool.self, forKey: .preferSerifPassageFont) ?? true
         targetGoal = try c.decodeIfPresent(StudyGoalTarget.self, forKey: .targetGoal) ?? .kaoyan
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(6, forKey: .schemaVersion)
+        try c.encode(activeWordBookId, forKey: .activeWordBookId)
+        try c.encode(smartWordOrderEnabled, forKey: .smartWordOrderEnabled)
+        try c.encode(attempts, forKey: .attempts)
+        try c.encode(wordProgress, forKey: .wordProgress)
+        try c.encode(collectedWords, forKey: .collectedWords)
+        try c.encode(masteredGrammarTopicIds, forKey: .masteredGrammarTopicIds)
+        try c.encode(bookmarkedGrammarTopicIds, forKey: .bookmarkedGrammarTopicIds)
+        try c.encode(dailyActivityCounts, forKey: .dailyActivityCounts)
+        try c.encode(dailyNewWordsCounts, forKey: .dailyNewWordsCounts)
+        try c.encode(dailyReviewWordsCounts, forKey: .dailyReviewWordsCounts)
+        try c.encode(dailyWordGoal, forKey: .dailyWordGoal)
+        try c.encode(appearance, forKey: .appearance)
+        try c.encode(preferSerifPassageFont, forKey: .preferSerifPassageFont)
+        try c.encode(targetGoal, forKey: .targetGoal)
     }
 }
 
@@ -424,7 +588,8 @@ final class EnglishDataStore {
     var smartWordOrderEnabled: Bool = true
     var catalogBooks: [VocabBookMeta] = []
     var attempts: [AttemptRecord] = []
-    var vocabWords: [VocabWord] = []
+    var wordProgress: [String: WordProgressRecord] = [:]
+    var collectedWords: [VocabWord] = []
     var masteredGrammarTopicIds: Set<String> = []
     var bookmarkedGrammarTopicIds: Set<String> = []
     var dailyActivityCounts: [String: Int] = [:]
@@ -436,6 +601,7 @@ final class EnglishDataStore {
     var targetGoal: StudyGoalTarget = .kaoyan
 
     private let storageURL: URL
+    private let lexicon = SyllabusLexiconService.shared
 
     init(customStorageURL: URL? = nil, seedFromBundle: Bool = true) {
         if let customStorageURL {
@@ -461,8 +627,33 @@ final class EnglishDataStore {
         }
     }
 
+    var totalSyllabusEntriesCount: Int {
+        lexicon.totalBookWordCount
+    }
+
+    var uniqueSyllabusHeadwordsCount: Int {
+        lexicon.summaries.count
+    }
+
     var allBooksIncludingCollected: [VocabBookMeta] {
         catalogBooks + [VocabBookMeta.collectedBook]
+    }
+
+    private var sortedKnownBookIdsDesc: [String] {
+        allBooksIncludingCollected.map(\.id).sorted { $0.count > $1.count }
+    }
+
+    func parseWordId(_ wordId: String) -> (bookId: String, lemma: String)? {
+        for bid in sortedKnownBookIdsDesc {
+            let prefix = bid + "_"
+            if wordId.hasPrefix(prefix) {
+                let lemma = String(wordId.dropFirst(prefix.count)).lowercased()
+                if !lemma.isEmpty {
+                    return (bid, lemma)
+                }
+            }
+        }
+        return nil
     }
 
     var wordBooksOnly: [VocabBookMeta] {
@@ -496,79 +687,316 @@ final class EnglishDataStore {
         saveToDisk()
     }
 
+    var hasStarredOrCollectedWords: Bool {
+        !collectedWords.isEmpty || wordProgress.values.contains(where: \.isStarred)
+    }
+
+    /// Hydrates a complete 7-dimension VocabWord by ID on demand (<0.15ms)
+    func fullWord(forId wordId: String) -> VocabWord? {
+        if let cWord = collectedWords.first(where: { $0.id == wordId }) {
+            if cWord.etymology.isEmpty || cWord.derivatives.isEmpty,
+               let full = lexicon.fullEntry(forLemma: cWord.lemma) {
+                var enriched = cWord
+                if enriched.phonetic.isEmpty { enriched.phonetic = full.phonetic }
+                if enriched.etymology.isEmpty { enriched.etymology = full.etymology }
+                if enriched.derivatives.isEmpty { enriched.derivatives = full.derivatives }
+                if enriched.lookAlikes.isEmpty { enriched.lookAlikes = full.lookAlikes }
+                if enriched.synonyms.isEmpty { enriched.synonyms = full.synonyms }
+                if enriched.collocations.isEmpty { enriched.collocations = full.collocations }
+                if enriched.examples.isEmpty { enriched.examples = full.examples }
+                return enriched
+            }
+            return cWord
+        }
+
+        guard let (bookId, lemma) = parseWordId(wordId) else { return nil }
+        let extraOccs = collectedWords.first(where: { $0.lemma == lemma })?.occurrences ?? []
+        return lexicon.hydrateVocabWord(
+            bookId: bookId,
+            lemma: lemma,
+            progress: wordProgress[wordId],
+            extraOccurrences: extraOccs
+        )
+    }
+
+    func sampleWord(inBook bookId: String) -> VocabWord? {
+        if bookId == VocabBookMeta.collectedBook.id {
+            return collectedWords.first
+        }
+        guard let firstLemma = lexicon.lemmas(inBook: bookId).first else { return nil }
+        return fullWord(forId: "\(bookId)_\(firstLemma)")
+    }
+
+    private func preferredBookId(forLemma lemma: String) -> String {
+        if lexicon.contains(bookId: activeWordBookId, lemma: lemma) {
+            return activeWordBookId
+        }
+        if let firstBook = catalogBooks.first(where: { lexicon.contains(bookId: $0.id, lemma: lemma) }) {
+            return firstBook.id
+        }
+        return "ky_core"
+    }
+
     func globalSearchWords(_ query: String) -> [VocabWord] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !q.isEmpty else { return [] }
+
         var seen = Set<String>()
         var hits: [VocabWord] = []
-        // Prioritize exact lemma prefix matches first
-        let sorted = vocabWords.sorted { lhs, rhs in
-            let lExact = lhs.lemma == q
-            let rExact = rhs.lemma == q
-            if lExact != rExact { return lExact }
-            let lPref = lhs.lemma.hasPrefix(q)
-            let rPref = rhs.lemma.hasPrefix(q)
-            if lPref != rPref { return lPref }
-            return lhs.lemma < rhs.lemma
+
+        for cw in collectedWords where cw.matchesSearchQuery(q) {
+            seen.insert(cw.lemma)
+            hits.append(cw)
+            if hits.count >= 30 { return hits }
         }
-        for w in sorted where w.matchesSearchQuery(q) {
-            if !seen.contains(w.lemma) {
-                seen.insert(w.lemma)
-                hits.append(w)
+
+        let matchedLemmas = lexicon.searchLemmas(query: q, inBook: nil, limit: 30)
+        for lemma in matchedLemmas where !seen.contains(lemma) {
+            let bid = preferredBookId(forLemma: lemma)
+            if let hydrated = fullWord(forId: "\(bid)_\(lemma)") {
+                seen.insert(lemma)
+                hits.append(hydrated)
             }
             if hits.count >= 30 { break }
         }
         return hits
     }
 
-    var starredOrCollectedWords: [VocabWord] {
-        vocabWords.filter { $0.isStarred || $0.bookId == VocabBookMeta.collectedBook.id }
+    /// Lightweight row items for 120fps scrolling across 3,600–6,474 word syllabus books
+    func rowItems(
+        inBook bookId: String,
+        searchText: String = "",
+        filter: WordBookListFilter = .all
+    ) -> [WordListRowItem] {
+        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        if bookId == VocabBookMeta.collectedBook.id {
+            var rows: [WordListRowItem] = []
+            var seenLemmas = Set<String>()
+
+            for (idx, cw) in collectedWords.enumerated() {
+                seenLemmas.insert(cw.lemma)
+                let item = WordListRowItem(
+                    id: cw.id,
+                    bookId: cw.bookId,
+                    rank: idx + 1,
+                    lemma: cw.lemma,
+                    phonetic: cw.phonetic,
+                    briefDefinition: cw.briefDefinition,
+                    etymology: cw.etymology,
+                    examNote: cw.examNote,
+                    corpusFreq: cw.occurrences.count,
+                    isStarred: cw.isStarred,
+                    reviewCount: cw.reviewCount,
+                    stability: cw.stability
+                )
+                if matchesRowFilter(item, filter: filter, isCollectedBook: true)
+                    && (q.isEmpty || cw.matchesSearchQuery(q)) {
+                    rows.append(item)
+                }
+            }
+
+            // Also surface starred official syllabus words inside the collected/starred notebook
+            let starredKeys = wordProgress.compactMap { $0.value.isStarred ? $0.key : nil }.sorted()
+            for wordId in starredKeys {
+                guard let (bid, lemma) = parseWordId(wordId),
+                      !seenLemmas.contains(lemma),
+                      let sum = lexicon.summary(for: lemma) else { continue }
+                seenLemmas.insert(lemma)
+                let rec = wordProgress[wordId] ?? WordProgressRecord(isStarred: true)
+                let item = WordListRowItem(
+                    id: wordId,
+                    bookId: bid,
+                    rank: rows.count + 1,
+                    lemma: lemma,
+                    phonetic: sum.phonetic,
+                    briefDefinition: sum.briefDefinition,
+                    etymology: sum.etymology,
+                    examNote: sum.examNote,
+                    corpusFreq: sum.corpusFreq,
+                    isStarred: rec.isStarred,
+                    reviewCount: rec.reviewCount,
+                    stability: rec.stability
+                )
+                if matchesRowFilter(item, filter: filter, isCollectedBook: true)
+                    && (q.isEmpty
+                        || lemma.contains(q)
+                        || sum.briefDefinition.lowercased().contains(q)
+                        || sum.etymology.lowercased().contains(q)) {
+                    rows.append(item)
+                }
+            }
+            return rows
+        }
+
+        let orderedLemmas: [String]
+        if !q.isEmpty {
+            orderedLemmas = lexicon.searchLemmas(query: q, inBook: bookId, limit: 300)
+        } else if smartWordOrderEnabled {
+            orderedLemmas = lexicon.lemmas(inBook: bookId)
+        } else {
+            orderedLemmas = lexicon.lemmas(inBook: bookId).sorted()
+        }
+
+        var rows: [WordListRowItem] = []
+        rows.reserveCapacity(min(orderedLemmas.count, 512))
+        let prefix = bookId + "_"
+
+        for (idx, lemma) in orderedLemmas.enumerated() {
+            guard let sum = lexicon.summaries[lemma] else { continue }
+            let wordId = prefix + lemma
+            let rec = wordProgress[wordId]
+            let item = WordListRowItem(
+                id: wordId,
+                bookId: bookId,
+                rank: idx + 1,
+                lemma: lemma,
+                phonetic: sum.phonetic,
+                briefDefinition: sum.briefDefinition,
+                etymology: sum.etymology,
+                examNote: sum.examNote,
+                corpusFreq: sum.corpusFreq,
+                isStarred: rec?.isStarred ?? false,
+                reviewCount: rec?.reviewCount ?? 0,
+                stability: rec?.stability ?? 1.0
+            )
+            if matchesRowFilter(item, filter: filter, isCollectedBook: false) {
+                rows.append(item)
+            }
+        }
+        return rows
     }
 
-    func words(inBook bookId: String, searchText: String = "") -> [VocabWord] {
-        let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        let filtered = vocabWords
-            .filter { $0.bookId == bookId }
-            .filter { word in
-                guard !q.isEmpty else { return true }
-                return word.matchesSearchQuery(q)
-            }
-        if smartWordOrderEnabled {
-            return filtered.sorted { lhs, rhs in
-                if lhs.isMastered != rhs.isMastered { return !lhs.isMastered }
-                if lhs.difficulty != rhs.difficulty { return lhs.difficulty > rhs.difficulty }
-                return lhs.nextReviewAt < rhs.nextReviewAt
-            }
-        } else {
-            return filtered.sorted { $0.lemma < $1.lemma }
+    private func matchesRowFilter(_ item: WordListRowItem, filter: WordBookListFilter, isCollectedBook: Bool) -> Bool {
+        switch filter {
+        case .all:
+            return true
+        case .unlearned:
+            return item.reviewCount == 0
+        case .learning:
+            return item.reviewCount > 0 && !item.isMastered
+        case .mastered:
+            return item.isMastered
+        case .starred:
+            return isCollectedBook || item.isStarred
         }
     }
 
-    func studyQueue(forBook bookId: String) -> [VocabWord] {
+    func studyQueueIds(forBook bookId: String) -> [String] {
         let now = Date()
-        let bookWords = words(inBook: bookId)
-        let dueReviews = bookWords.filter { $0.reviewCount > 0 && $0.nextReviewAt <= now }
-        let unlearned = bookWords.filter { $0.reviewCount == 0 }
-        let combined = dueReviews + Array(unlearned.prefix(dailyWordGoal))
+
+        if bookId == VocabBookMeta.collectedBook.id {
+            let rows = rowItems(inBook: bookId)
+            var due: [String] = []
+            var unlearned: [String] = []
+            for row in rows {
+                if row.reviewCount == 0 {
+                    unlearned.append(row.id)
+                } else {
+                    let nextAt: Date
+                    if let cw = collectedWords.first(where: { $0.id == row.id }) {
+                        nextAt = cw.nextReviewAt
+                    } else {
+                        nextAt = wordProgress[row.id]?.nextReviewAt ?? now
+                    }
+                    if nextAt <= now {
+                        due.append(row.id)
+                    }
+                }
+            }
+            let combined = due + Array(unlearned.prefix(dailyWordGoal))
+            if !combined.isEmpty { return combined }
+            return Array(rows.map(\.id).prefix(max(12, min(dailyWordGoal, rows.count))))
+        }
+
+        let orderedLemmas = smartWordOrderEnabled
+            ? lexicon.lemmas(inBook: bookId)
+            : lexicon.lemmas(inBook: bookId).sorted()
+
+        let prefix = bookId + "_"
+        var duePairs: [(id: String, difficulty: Double, nextAt: Date)] = []
+        var unlearnedIds: [String] = []
+
+        for lemma in orderedLemmas {
+            let wid = prefix + lemma
+            if let rec = wordProgress[wid], rec.reviewCount > 0 {
+                if rec.nextReviewAt <= now {
+                    duePairs.append((wid, rec.difficulty, rec.nextReviewAt))
+                }
+            } else if unlearnedIds.count < dailyWordGoal {
+                unlearnedIds.append(wid)
+            }
+        }
+
+        if smartWordOrderEnabled {
+            duePairs.sort { lhs, rhs in
+                if lhs.difficulty != rhs.difficulty { return lhs.difficulty > rhs.difficulty }
+                return lhs.nextAt < rhs.nextAt
+            }
+        }
+
+        let combined = duePairs.map(\.id) + unlearnedIds
         if !combined.isEmpty {
             return combined
         }
-        return Array(bookWords.prefix(max(12, min(dailyWordGoal, bookWords.count))))
+        return Array(orderedLemmas.prefix(max(12, min(dailyWordGoal, orderedLemmas.count))).map { prefix + $0 })
     }
 
     func detailedStats(forBook bookId: String) -> BookDetailedStats {
         let now = Date()
-        let list = vocabWords.filter { $0.bookId == bookId }
-        let unlearned = list.filter { $0.reviewCount == 0 }.count
-        let mastered = list.filter(\.isMastered).count
-        let learning = max(0, list.count - unlearned - mastered)
-        let dueReview = list.filter { $0.reviewCount > 0 && $0.nextReviewAt <= now }.count
+
+        if bookId == VocabBookMeta.collectedBook.id {
+            let rows = rowItems(inBook: bookId)
+            var unlearned = 0
+            var mastered = 0
+            var due = 0
+            for row in rows {
+                if row.reviewCount == 0 {
+                    unlearned += 1
+                } else {
+                    if row.isMastered { mastered += 1 }
+                    let nextAt = collectedWords.first(where: { $0.id == row.id })?.nextReviewAt
+                        ?? wordProgress[row.id]?.nextReviewAt
+                        ?? now
+                    if nextAt <= now { due += 1 }
+                }
+            }
+            let learning = max(0, rows.count - unlearned - mastered)
+            return BookDetailedStats(
+                total: rows.count,
+                unlearned: unlearned,
+                learning: learning,
+                mastered: mastered,
+                dueReview: due
+            )
+        }
+
+        let total = lexicon.lemmas(inBook: bookId).count
+        guard total > 0 else {
+            return BookDetailedStats(total: 0, unlearned: 0, learning: 0, mastered: 0, dueReview: 0)
+        }
+
+        let prefix = bookId + "_"
+        var learned = 0
+        var mastered = 0
+        var due = 0
+
+        for (wid, rec) in wordProgress where rec.reviewCount > 0 && wid.hasPrefix(prefix) {
+            let lemma = String(wid.dropFirst(prefix.count))
+            guard lexicon.contains(bookId: bookId, lemma: lemma) else { continue }
+            learned += 1
+            if rec.isMastered { mastered += 1 }
+            if rec.nextReviewAt <= now { due += 1 }
+        }
+
+        let unlearned = max(0, total - learned)
+        let learning = max(0, learned - mastered)
         return BookDetailedStats(
-            total: list.count,
+            total: total,
             unlearned: unlearned,
             learning: learning,
             mastered: mastered,
-            dueReview: dueReview
+            dueReview: due
         )
     }
 
@@ -581,11 +1009,28 @@ final class EnglishDataStore {
     }
 
     func resetBookProgress(bookId: String) {
-        for idx in vocabWords.indices where vocabWords[idx].bookId == bookId {
-            vocabWords[idx].reviewCount = 0
-            vocabWords[idx].stability = 1.0
-            vocabWords[idx].difficulty = 5.0
-            vocabWords[idx].nextReviewAt = .now
+        if bookId == VocabBookMeta.collectedBook.id {
+            for idx in collectedWords.indices {
+                collectedWords[idx].reviewCount = 0
+                collectedWords[idx].stability = 1.0
+                collectedWords[idx].difficulty = 5.0
+                collectedWords[idx].nextReviewAt = .now
+            }
+        } else {
+            let prefix = bookId + "_"
+            for key in Array(wordProgress.keys) where key.hasPrefix(prefix) {
+                if var rec = wordProgress[key] {
+                    if rec.isStarred {
+                        rec.reviewCount = 0
+                        rec.stability = 1.0
+                        rec.difficulty = 5.0
+                        rec.nextReviewAt = .now
+                        wordProgress[key] = rec
+                    } else {
+                        wordProgress.removeValue(forKey: key)
+                    }
+                }
+            }
         }
         saveToDisk()
     }
@@ -618,7 +1063,9 @@ final class EnglishDataStore {
     }
 
     var masteredWordsCount: Int {
-        vocabWords.filter(\.isMastered).count
+        let officialMastered = wordProgress.values.filter(\.isMastered).count
+        let collectedMastered = collectedWords.filter(\.isMastered).count
+        return officialMastered + collectedMastered
     }
 
     func recordAttempt(_ record: AttemptRecord) {
@@ -646,35 +1093,36 @@ final class EnglishDataStore {
             audioEnd: sentence.audioEnd
         )
 
-        if let idx = vocabWords.firstIndex(where: { $0.lemma == key && $0.bookId == collectedId }) {
-            if !vocabWords[idx].occurrences.contains(where: {
+        if let idx = collectedWords.firstIndex(where: { $0.lemma == key }) {
+            if !collectedWords[idx].occurrences.contains(where: {
                 $0.sentenceId == sentence.id && $0.sourceTitle == sourceTitle
             }) {
-                vocabWords[idx].occurrences.insert(occurrence, at: 0)
+                collectedWords[idx].occurrences.insert(occurrence, at: 0)
             }
             bumpTodayActivity(by: 1)
             saveToDisk()
-            return vocabWords[idx]
+            return collectedWords[idx]
         } else {
-            // Pull 7-dimension enrichment from catalog if lemma exists in any official book, or generate morphological breakdown
-            let template = vocabWords.first(where: { $0.lemma == key && $0.bookId != collectedId })
-            let fallback = DictionaryLookupService.enrichLexicalProfile(for: key, catalogPool: vocabWords)
+            let fullSyl = lexicon.fullEntry(forLemma: key)
+            let fallback = DictionaryLookupService.enrichLexicalProfile(for: key)
 
             let created = VocabWord(
                 bookId: collectedId,
                 lemma: key,
-                phonetic: template?.phonetic.isEmpty == false ? (template?.phonetic ?? entry.phonetic) : entry.phonetic,
-                briefDefinition: template?.briefDefinition ?? entry.definition,
-                examNote: template?.examNote.isEmpty == false ? (template?.examNote ?? "源自真题精读点选收集") : "源自真题精读点选收集 · \(sourceTitle)",
-                etymology: template?.etymology ?? fallback.etymology,
-                derivatives: template?.derivatives ?? fallback.derivatives,
-                lookAlikes: template?.lookAlikes ?? fallback.lookAlikes,
-                synonyms: template?.synonyms ?? fallback.synonyms,
-                collocations: template?.collocations ?? fallback.collocations,
-                examples: template?.examples ?? [],
+                phonetic: fullSyl?.phonetic.isEmpty == false ? (fullSyl?.phonetic ?? entry.phonetic) : entry.phonetic,
+                briefDefinition: fullSyl?.briefDefinition ?? entry.definition,
+                examNote: fullSyl?.examNote.isEmpty == false
+                    ? "\(fullSyl?.examNote ?? "") · 精读自收：\(sourceTitle)"
+                    : "源自真题精读点选收集 · \(sourceTitle)",
+                etymology: fullSyl?.etymology ?? fallback.etymology,
+                derivatives: fullSyl?.derivatives ?? fallback.derivatives,
+                lookAlikes: fullSyl?.lookAlikes ?? fallback.lookAlikes,
+                synonyms: fullSyl?.synonyms ?? fallback.synonyms,
+                collocations: fullSyl?.collocations ?? fallback.collocations,
+                examples: fullSyl?.examples ?? [],
                 occurrences: [occurrence]
             )
-            vocabWords.append(created)
+            collectedWords.insert(created, at: 0)
             bumpTodayActivity(by: 1)
             saveToDisk()
             return created
@@ -682,9 +1130,17 @@ final class EnglishDataStore {
     }
 
     func reviewWord(id: String, grade: Int) {
-        guard let idx = vocabWords.firstIndex(where: { $0.id == id }) else { return }
-        let wasNew = vocabWords[idx].reviewCount == 0
-        vocabWords[idx].applyReview(grade: grade)
+        let wasNew: Bool
+        if let idx = collectedWords.firstIndex(where: { $0.id == id }) {
+            wasNew = collectedWords[idx].reviewCount == 0
+            collectedWords[idx].applyReview(grade: grade)
+        } else {
+            var rec = wordProgress[id] ?? WordProgressRecord()
+            wasNew = rec.reviewCount == 0
+            rec.applyReview(grade: grade)
+            wordProgress[id] = rec
+        }
+
         let todayKey = Self.dayKey(for: .now)
         if wasNew {
             dailyNewWordsCounts[todayKey, default: 0] += 1
@@ -696,9 +1152,17 @@ final class EnglishDataStore {
     }
 
     func markWordMastered(id: String) {
-        guard let idx = vocabWords.firstIndex(where: { $0.id == id }) else { return }
-        let wasNew = vocabWords[idx].reviewCount == 0
-        vocabWords[idx].markInstantMastered()
+        let wasNew: Bool
+        if let idx = collectedWords.firstIndex(where: { $0.id == id }) {
+            wasNew = collectedWords[idx].reviewCount == 0
+            collectedWords[idx].markInstantMastered()
+        } else {
+            var rec = wordProgress[id] ?? WordProgressRecord()
+            wasNew = rec.reviewCount == 0
+            rec.markInstantMastered()
+            wordProgress[id] = rec
+        }
+
         let todayKey = Self.dayKey(for: .now)
         if wasNew {
             dailyNewWordsCounts[todayKey, default: 0] += 1
@@ -710,8 +1174,17 @@ final class EnglishDataStore {
     }
 
     func toggleStar(wordId: String) {
-        guard let idx = vocabWords.firstIndex(where: { $0.id == wordId }) else { return }
-        vocabWords[idx].isStarred.toggle()
+        if let idx = collectedWords.firstIndex(where: { $0.id == wordId }) {
+            collectedWords[idx].isStarred.toggle()
+        } else {
+            var rec = wordProgress[wordId] ?? WordProgressRecord()
+            rec.isStarred.toggle()
+            if rec.isDefaultUntouched {
+                wordProgress.removeValue(forKey: wordId)
+            } else {
+                wordProgress[wordId] = rec
+            }
+        }
         saveToDisk()
     }
 
@@ -756,12 +1229,8 @@ final class EnglishDataStore {
         dailyActivityCounts = [:]
         dailyNewWordsCounts = [:]
         dailyReviewWordsCounts = [:]
-        vocabWords.removeAll { $0.bookId == VocabBookMeta.collectedBook.id }
-        for idx in vocabWords.indices {
-            vocabWords[idx].reviewCount = 0
-            vocabWords[idx].stability = 1.0
-            vocabWords[idx].nextReviewAt = .now
-        }
+        wordProgress = [:]
+        collectedWords = []
         saveToDisk()
     }
 
@@ -777,116 +1246,24 @@ final class EnglishDataStore {
     }
 
     func loadBundledVocabCatalog() {
-        let urls = [
-            Bundle.main.url(forResource: "vocab_catalog", withExtension: "json", subdirectory: "SampleBundles"),
-            Bundle.main.url(forResource: "vocab_catalog", withExtension: "json"),
-        ].compactMap { $0 }
-
-        guard let url = urls.first,
-              let data = try? Data(contentsOf: url),
-              let payload = try? JSONDecoder().decode(VocabCatalogPayload.self, from: data) else {
-            return
+        if !lexicon.books.isEmpty {
+            self.catalogBooks = lexicon.books
+        } else {
+            let urls = [
+                Bundle.main.url(forResource: "vocab_catalog", withExtension: "json", subdirectory: "SampleBundles"),
+                Bundle.main.url(forResource: "vocab_catalog", withExtension: "json"),
+            ].compactMap { $0 }
+            if let url = urls.first,
+               let data = try? Data(contentsOf: url),
+               let payload = try? JSONDecoder().decode(VocabCatalogPayload.self, from: data) {
+                self.catalogBooks = payload.books
+            }
         }
 
-        self.catalogBooks = payload.books
-        let bookTitles = Dictionary(uniqueKeysWithValues: payload.books.map { ($0.id, $0.title) })
-        let validIds = Set(payload.books.map(\.id) + [VocabBookMeta.collectedBook.id])
-        if !validIds.contains(activeWordBookId), let firstId = payload.books.first?.id {
+        let validIds = Set(catalogBooks.map(\.id) + [VocabBookMeta.collectedBook.id])
+        if !validIds.contains(activeWordBookId), let firstId = catalogBooks.first?.id {
             activeWordBookId = firstId
         }
-
-        // Deduplicate any historical duplicate word IDs while preserving review counts
-        var uniqueList: [VocabWord] = []
-        var indexById: [String: Int] = [:]
-        var changed = false
-        for w in vocabWords {
-            if let existingIdx = indexById[w.id] {
-                if w.reviewCount > uniqueList[existingIdx].reviewCount {
-                    uniqueList[existingIdx] = w
-                }
-                changed = true
-            } else {
-                indexById[w.id] = uniqueList.count
-                uniqueList.append(w)
-            }
-        }
-        vocabWords = uniqueList
-
-        for seed in payload.words {
-            let wordId = "\(seed.bookId)_\(seed.lemma.lowercased())"
-            if let idx = indexById[wordId] {
-                // Hydrate 7-dimension fields in place while preserving user's FSRS review history & stars!
-                if vocabWords[idx].etymology != seed.etymology
-                    || vocabWords[idx].derivatives != seed.derivatives
-                    || vocabWords[idx].lookAlikes != seed.lookAlikes
-                    || vocabWords[idx].synonyms != seed.synonyms
-                    || vocabWords[idx].collocations != seed.collocations
-                    || vocabWords[idx].examples != seed.examples
-                    || vocabWords[idx].briefDefinition != seed.briefDefinition
-                    || vocabWords[idx].phonetic != seed.phonetic
-                    || vocabWords[idx].examNote != seed.examNote {
-                    vocabWords[idx].phonetic = seed.phonetic
-                    vocabWords[idx].briefDefinition = seed.briefDefinition
-                    vocabWords[idx].examNote = seed.examNote
-                    vocabWords[idx].etymology = seed.etymology
-                    vocabWords[idx].derivatives = seed.derivatives
-                    vocabWords[idx].lookAlikes = seed.lookAlikes
-                    vocabWords[idx].synonyms = seed.synonyms
-                    vocabWords[idx].collocations = seed.collocations
-                    vocabWords[idx].examples = seed.examples
-                    changed = true
-                }
-            } else {
-                let occ = WordOccurrence(
-                    surfaceForm: seed.lemma,
-                    sourceTitle: bookTitles[seed.bookId] ?? "核心词书",
-                    sentenceId: "seed_\(seed.bookId)_\(seed.lemma)",
-                    sentenceText: seed.exampleEn,
-                    sentenceTranslation: seed.exampleZh,
-                    paraphraseNote: seed.examNote
-                )
-                let created = VocabWord(
-                    bookId: seed.bookId,
-                    lemma: seed.lemma,
-                    phonetic: seed.phonetic,
-                    briefDefinition: seed.briefDefinition,
-                    examNote: seed.examNote,
-                    etymology: seed.etymology,
-                    derivatives: seed.derivatives,
-                    lookAlikes: seed.lookAlikes,
-                    synonyms: seed.synonyms,
-                    collocations: seed.collocations,
-                    examples: seed.examples,
-                    occurrences: [occ]
-                )
-                indexById[wordId] = vocabWords.count
-                vocabWords.append(created)
-                changed = true
-            }
-        }
-
-        // Also enrich any existing user-collected words in collected_exam_book that lack etymology
-        let collectedId = VocabBookMeta.collectedBook.id
-        let officialPool = vocabWords.filter { $0.bookId != collectedId }
-        for idx in vocabWords.indices where vocabWords[idx].bookId == collectedId && vocabWords[idx].etymology.isEmpty {
-            let key = vocabWords[idx].lemma
-            if let tpl = officialPool.first(where: { $0.lemma == key }) {
-                vocabWords[idx].etymology = tpl.etymology
-                vocabWords[idx].derivatives = tpl.derivatives
-                vocabWords[idx].lookAlikes = tpl.lookAlikes
-                vocabWords[idx].synonyms = tpl.synonyms
-                vocabWords[idx].collocations = tpl.collocations
-                if vocabWords[idx].examples.isEmpty { vocabWords[idx].examples = tpl.examples }
-            } else {
-                let fb = DictionaryLookupService.enrichLexicalProfile(for: key, catalogPool: officialPool)
-                vocabWords[idx].etymology = fb.etymology
-                vocabWords[idx].derivatives = fb.derivatives
-                vocabWords[idx].lookAlikes = fb.lookAlikes
-            }
-            changed = true
-        }
-
-        if changed { saveToDisk() }
     }
 
     private func loadFromDisk() {
@@ -897,7 +1274,8 @@ final class EnglishDataStore {
             self.activeWordBookId = snapshot.activeWordBookId
             self.smartWordOrderEnabled = snapshot.smartWordOrderEnabled
             self.attempts = snapshot.attempts.sorted { $0.completedAt > $1.completedAt }
-            self.vocabWords = snapshot.vocabWords
+            self.wordProgress = snapshot.wordProgress
+            self.collectedWords = snapshot.collectedWords
             self.masteredGrammarTopicIds = snapshot.masteredGrammarTopicIds
             self.bookmarkedGrammarTopicIds = snapshot.bookmarkedGrammarTopicIds
             self.dailyActivityCounts = snapshot.dailyActivityCounts
@@ -912,11 +1290,12 @@ final class EnglishDataStore {
 
     func saveToDisk() {
         let snapshot = EnglishPersistedSnapshot(
-            schemaVersion: 5,
+            schemaVersion: 6,
             activeWordBookId: activeWordBookId,
             smartWordOrderEnabled: smartWordOrderEnabled,
             attempts: attempts,
-            vocabWords: vocabWords,
+            wordProgress: wordProgress,
+            collectedWords: collectedWords,
             masteredGrammarTopicIds: masteredGrammarTopicIds,
             bookmarkedGrammarTopicIds: bookmarkedGrammarTopicIds,
             dailyActivityCounts: dailyActivityCounts,

@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v0.7.0 7-Dimension Multi-Stage Vocab System & 330-Paper Exam Bank)
+    name: Build Unsigned English.ipa (v0.8.0 Full Official Syllabus 37,389 Vocab/Phrases & 330-Paper Exam Bank)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,12 +49,13 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles (424 7-Dimension Vocab/Phrases, 330 Exam Sections / 1,756 Kaoyan Qs & 36 Grammar Chapters)
+      - name: Verify Core Bundles (37,389 Official Syllabus Entries / 12,142 7-Dimension Headwords, 330 Exam Sections & 36 Grammar Chapters)
         run: |
           swiftc \
             EnglishApp/Theme/EnglishTheme.swift \
             EnglishApp/Models/DocumentModels.swift \
             EnglishApp/Models/PersistenceModels.swift \
+            EnglishApp/Services/SyllabusLexiconService.swift \
             EnglishApp/Services/DictionaryLookupService.swift \
             EnglishApp/Services/GitHubUpdateChecker.swift \
             Tools/verify_core.swift \
@@ -132,18 +133,18 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v0.7.0) to GitHub Releases
+      - name: Publish English.ipa (v0.8.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v0.7.0"
+            TAG_NAME="v0.8.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
             gh release create "$TAG_NAME" English.ipa \
-              --title "English ${TAG_NAME} — Full 7-Dimension Multi-Stage Vocab System (424 Core Words & Phrases) + 330 Exam Papers" \
-              --notes "English v0.7.0 全阶段词汇与七维背词体系重磅升级：1) 全面扩充高考、四六级、考研（核心高频+熟词僻义专项）、托福雅思四大阶段共 12 本核心词书与短语书至 424 项精编高频词条，并结合内置 330 篇历年真题自动统计真题考频与匹配真题原句；2) 全新七维精析背词界面与词条详情卡，每个词完整涵盖：①该词意思（含熟词僻义与真题考频提示）、②词根词缀（构词逻辑拆解）、③派生词（同根词族拓展）、④长得相似词（考场形近易混对比防错）、⑤意义相近词/可替换词（阅读同义改写与写作升级替换）、⑥固定搭配（高频词伙与句型）、⑦双语真题语境例句（目标词自动高亮）；3) 支持背词界面「例句助记/纯词盲背」一键切换与「上一词」回看，真题点词收藏生词亦自动继承或解析七维构词信息。"
+              --title "English ${TAG_NAME} — Full Official Exam Syllabus Lexicon (37,389 Entries / 12,142 7-Dim Headwords) + 330 Exam Papers" \
+              --notes "English v0.8.0 全阶段官方考纲全量词库重磅集成：1) 内置离线 SQLite 考纲词典引擎（syllabus_lexicon.sqlite），完整覆盖高考大纲 3500 全量（3,637词）+ 高考读写进阶（1,212词）、大学英语四级大纲全量（4,754词）、六级大纲全量（6,014词）、考研英语大纲 5500 全量（6,296词）+ 熟词僻义与超高频核心词（1,367词）、雅思核心大纲全量（6,474词）、托福学术大纲全量（6,175词）以及四大阶段大纲高频短语书（共 1,460 条短语），总计 12 本官方词书 37,389 条考纲词条（去重后 12,142 个独立词头与短语）；2) 全部 12,142 个词头 100% 完整具备七维助记数据：①该词意思（含考纲层级与真题轨迹/考频提示）、②词根词缀、③派生词、④长得相似词（SymSpell 形近易混防看错）、⑤意义相近词/可替换词、⑥固定搭配、⑦双语例句；3) 升级 Schema v6 增量进度持久化与按需毫秒级加载架构，支持数千词大纲词书零卡顿筛选（全部/未学/学习中/已牢记/已收藏）、考频优先与 A-Z 顺序切换及全库 12,142 词真题离线秒查。"
           fi

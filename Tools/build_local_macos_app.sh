@@ -11,7 +11,7 @@ PLUGIN_DIR="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$RES_DIR/SampleBundles"
 
-echo "[1/3] Compiling native macOS arm64 binary (English v0.7.0)..."
+echo "[1/3] Compiling native macOS arm64 binary (English v0.8.0)..."
 SDK_PATH="$(xcrun --show-sdk-path)"
 SWIFT_FILES=()
 while IFS= read -r -d '' file; do
@@ -38,8 +38,9 @@ swiftc \
   -lsqlite3 \
   -o "$MACOS_BIN"
 
-echo "[2/3] Packaging SampleBundles & generating macOS AppIcon.icns..."
+echo "[2/3] Packaging SampleBundles (*.json + syllabus_lexicon.sqlite) & generating macOS AppIcon.icns..."
 cp "$ROOT_DIR"/EnglishApp/Resources/SampleBundles/*.json "$RES_DIR/SampleBundles/"
+cp "$ROOT_DIR"/EnglishApp/Resources/SampleBundles/*.sqlite "$RES_DIR/SampleBundles/"
 
 if [ -f "$ICON_SRC" ]; then
   python3 - "$ICON_SRC" "$RES_DIR/AppIcon.icns" << 'ICNSEOF'
@@ -73,9 +74,9 @@ cat << 'EOF' > "$APP_BUNDLE/Contents/Info.plist"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>0.7.0</string>
+    <string>0.8.0</string>
     <key>CFBundleVersion</key>
-    <string>7</string>
+    <string>8</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.education</string>
     <key>LSMinimumSystemVersion</key>

@@ -48,7 +48,7 @@ struct VocabTabView: View {
         #endif
     }
 
-    // MARK: - Top Bar (Left Desk Grid Button + Center Full-Dimension Search Capsule + Right Collected Book)
+    // MARK: - Top Bar (Left Desk Grid Button + Center Full-Syllabus Search Capsule + Right Collected Book)
     private func topSearchHeaderBar(@Bindable bindableLibrary: LibraryStore) -> some View {
         HStack(spacing: 12) {
             Button {
@@ -67,7 +67,7 @@ struct VocabTabView: View {
                     .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
 
-                TextField("查单词、词根、派生、近义替换或中文...", text: $bindableLibrary.homeQuickLookupText)
+                TextField("检索 12,142 大纲词、词根、派生、替换或中文...", text: $bindableLibrary.homeQuickLookupText)
                     .textFieldStyle(.plain)
                     .font(.system(size: 14))
 
@@ -88,8 +88,7 @@ struct VocabTabView: View {
             .clipShape(Capsule())
 
             Button {
-                library.bookDetailSearchText = ""
-                library.inspectingBook = VocabBookMeta.collectedBook
+                library.openBookDetail(VocabBookMeta.collectedBook)
             } label: {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: "bookmark")
@@ -97,7 +96,7 @@ struct VocabTabView: View {
                         .foregroundStyle(EnglishPalette.ink)
                         .frame(width: 38, height: 38)
 
-                    if !dataStore.starredOrCollectedWords.isEmpty {
+                    if dataStore.hasStarredOrCollectedWords {
                         Circle()
                             .fill(EnglishPalette.logoBrown(for: colorScheme))
                             .frame(width: 7, height: 7)
@@ -141,7 +140,7 @@ struct VocabTabView: View {
 
                 Spacer().frame(height: 56)
 
-                // Current WordBook Card (Tap title -> 书桌 Desk, Tap 词表 -> Word List)
+                // Current Official Syllabus WordBook Card (Tap title -> 书桌 Desk, Tap 词表 -> Full Word List)
                 VStack(alignment: .leading, spacing: 16) {
                     HStack(alignment: .center) {
                         Button {
@@ -163,8 +162,7 @@ struct VocabTabView: View {
                         Spacer()
 
                         Button {
-                            library.bookDetailSearchText = ""
-                            library.inspectingBook = book
+                            library.openBookDetail(book)
                         } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "text.book.closed")
@@ -177,7 +175,7 @@ struct VocabTabView: View {
                         .buttonStyle(.plain)
                     }
 
-                    Text("每词含：词义 · 词根词缀 · 派生词 · 形近词 · 同义替换 · 固定搭配 · 例句")
+                    Text("官方全量大纲词库 · 每词含：词义 · 词根词缀 · 派生 · 形近 · 同义替换 · 搭配 · 例句")
                         .font(.system(size: 11.5))
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         .lineLimit(1)
@@ -241,7 +239,11 @@ struct VocabTabView: View {
 
                 // Large Pill Primary CTA Button ("开始学习")
                 Button {
-                    library.startVocabStudySession(for: book, dataStore: dataStore)
+                    if stats.total == 0 {
+                        library.showingVocabDesk = true
+                    } else {
+                        library.startVocabStudySession(for: book, dataStore: dataStore)
+                    }
                 } label: {
                     HStack(spacing: 8) {
                         Image(systemName: "arrow.right.circle")
@@ -256,11 +258,6 @@ struct VocabTabView: View {
                     .clipShape(Capsule())
                 }
                 .buttonStyle(EnglishPressButtonStyle())
-                .simultaneousGesture(TapGesture().onEnded {
-                    if stats.total == 0 {
-                        library.showingVocabDesk = true
-                    }
-                })
 
                 Spacer().frame(height: 18)
 
@@ -268,8 +265,9 @@ struct VocabTabView: View {
                     Circle()
                         .fill(EnglishPalette.logoBrown(for: colorScheme))
                         .frame(width: 5.5, height: 5.5)
-                    Text("轻触上方词书名或左上角图标可进入「书桌」切换高考/四六级/考研/雅思词库")
+                    Text("内置高考3500 / 四级4754 / 六级6014 / 考研5500 / 托福雅思共 \(dataStore.totalSyllabusEntriesCount) 条大纲词汇")
                         .font(.system(size: 11.5))
+                        .monospacedDigit()
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 }
                 .padding(.bottom, 32)
@@ -301,7 +299,7 @@ struct VocabTabView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .englishFlatCard(cornerRadius: 14)
                 } else {
-                    Text("全阶段词库检索结果 (\(hits.count)) · 轻触展开七维详解")
+                    Text("全阶段大纲词库检索 (\(hits.count)) · 轻触展开七维详解")
                         .font(.caption.weight(.semibold))
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         .padding(.horizontal, 4)
@@ -444,7 +442,7 @@ struct VocabDeskView: View {
                         ForEach(VocabStage.standardStages) { st in
                             Section(st.rawValue) {
                                 ForEach(dataStore.wordBooks(for: st)) { b in
-                                    Button(b.title) {
+                                    Button("\(b.title)（\(dataStore.detailedStats(forBook: b.id).total) 词）") {
                                         dataStore.setActiveBook(b.id)
                                         library.selectedVocabStage = st
                                     }
@@ -489,8 +487,7 @@ struct VocabDeskView: View {
                             Spacer()
 
                             Button {
-                                library.bookDetailSearchText = ""
-                                library.inspectingBook = currentBook
+                                library.openBookDetail(currentBook)
                             } label: {
                                 Text("查看词表")
                                     .font(.system(size: 12, weight: .semibold))
@@ -521,7 +518,7 @@ struct VocabDeskView: View {
             // 2. 每日任务量 & 智能出词 Card
             VStack(alignment: .leading, spacing: 14) {
                 Menu {
-                    ForEach([15, 25, 30, 50, 80, 120], id: \.self) { quota in
+                    ForEach([15, 25, 30, 50, 80, 120, 200], id: \.self) { quota in
                         Button("每日新学 \(quota) 词（建议复习 \(quota * 3) 词）") {
                             dataStore.updatePreferences(dailyGoal: quota)
                         }
@@ -559,10 +556,10 @@ struct VocabDeskView: View {
 
                 HStack {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text("智能出词")
+                        Text("智能高频优先出词")
                             .font(.system(size: 15.5, weight: .bold))
                             .foregroundStyle(EnglishPalette.ink)
-                        Text(dataStore.smartWordOrderEnabled ? "已开启，根据 FSRS 遗忘风险动态排布词汇顺序" : "已关闭，按字母表固定顺序背诵")
+                        Text(dataStore.smartWordOrderEnabled ? "已开启，按历年真题考频与 FSRS 遗忘风险优先排布" : "已关闭，按 A–Z 字母表固定顺序背诵全量大纲")
                             .font(.system(size: 12.5))
                             .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                     }
@@ -584,9 +581,7 @@ struct VocabDeskView: View {
             // 3. Four Quick Tool Icons Row (极速刷词 / 熟练度分布 / 重新学习 / 生词收藏)
             HStack(spacing: 0) {
                 deskQuickToolItem(symbol: "bolt.doc.fill", title: "极速刷词", highlightBrown: false) {
-                    library.maskDefinitionsInBookList = true
-                    library.revealedListWordIds.removeAll()
-                    library.inspectingBook = currentBook
+                    library.openBookDetail(currentBook, masked: true)
                 }
                 deskQuickToolItem(symbol: "chart.pie.fill", title: "熟练度分布", highlightBrown: true) {
                     library.showingMasteryDistribution = true
@@ -595,8 +590,7 @@ struct VocabDeskView: View {
                     library.showingResetBookAlert = true
                 }
                 deskQuickToolItem(symbol: "bookmark.square.fill", title: "生词收藏", highlightBrown: false) {
-                    library.bookDetailSearchText = ""
-                    library.inspectingBook = VocabBookMeta.collectedBook
+                    library.openBookDetail(VocabBookMeta.collectedBook)
                 }
             }
             .padding(.vertical, 16)
@@ -626,8 +620,19 @@ struct VocabDeskView: View {
             .background(EnglishPalette.subtleFill(for: colorScheme))
             .clipShape(Capsule())
 
-            // 5. Stage Selector + Categorized Book Cards
+            // 5. Stage Selector + Categorized Official Full Syllabus Book Cards
             if library.deskShelfScope == .official {
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 1)
+                        .fill(EnglishPalette.logoBrown(for: colorScheme))
+                        .frame(width: 3, height: 12)
+                    Text("全量官方考纲词库 · 共 \(dataStore.totalSyllabusEntriesCount) 词条（\(dataStore.uniqueSyllabusHeadwordsCount) 独立词头七维全覆盖）")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .monospacedDigit()
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                .padding(.horizontal, 4)
+
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
                         ForEach(VocabStage.standardStages) { stage in
@@ -670,7 +675,7 @@ struct VocabDeskView: View {
     private var phrasesDeskBody: some View {
         let activeWordBook = dataStore.activeBook
         let pairedPhraseBook = dataStore.pairedPhraseBookForActiveBook ?? dataStore.phraseBooksOnly.first!
-        let samplePhrase = dataStore.words(inBook: pairedPhraseBook.id).first
+        let samplePhrase = dataStore.sampleWord(inBook: pairedPhraseBook.id)
 
         return VStack(alignment: .leading, spacing: 20) {
             VStack(alignment: .leading, spacing: 14) {
@@ -696,8 +701,9 @@ struct VocabDeskView: View {
                                 RoundedRectangle(cornerRadius: 1)
                                     .fill(EnglishPalette.logoBrown(for: colorScheme))
                                     .frame(width: 2.5, height: 11)
-                                Text("配套高频短语")
+                                Text("配套大纲短语 (\(dataStore.detailedStats(forBook: pairedPhraseBook.id).total) 条)")
                                     .font(.system(size: 11, weight: .bold))
+                                    .monospacedDigit()
                                     .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                             }
 
@@ -725,8 +731,7 @@ struct VocabDeskView: View {
 
                     HStack(spacing: 10) {
                         Button {
-                            library.bookDetailSearchText = ""
-                            library.inspectingBook = pairedPhraseBook
+                            library.openBookDetail(pairedPhraseBook)
                         } label: {
                             Text("查看短语词表")
                                 .font(.system(size: 13.5, weight: .semibold))
@@ -761,7 +766,7 @@ struct VocabDeskView: View {
                     Text("单独背短语")
                         .font(.system(size: 17, weight: .bold))
                         .foregroundStyle(EnglishPalette.ink)
-                    Text("完形固定搭配 · 提升翻译写作")
+                    Text("四大阶段 1,460 条考纲短语与词伙")
                         .font(.system(size: 12.5))
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 }
@@ -813,8 +818,7 @@ struct VocabDeskView: View {
 
             HStack(spacing: 6) {
                 Button {
-                    library.bookDetailSearchText = ""
-                    library.inspectingBook = book
+                    library.openBookDetail(book)
                 } label: {
                     Text("词表")
                         .font(.system(size: 12, weight: .semibold))
@@ -861,9 +865,9 @@ struct VocabDeskView: View {
                         .foregroundStyle(EnglishPalette.ink)
                         .clipShape(RoundedRectangle(cornerRadius: 4))
                     Text("\(stats.total) 词")
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 11.5, weight: .semibold))
                         .monospacedDigit()
-                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                 }
 
                 Text(book.title)
@@ -894,8 +898,7 @@ struct VocabDeskView: View {
                 .buttonStyle(EnglishPressButtonStyle())
 
                 Button {
-                    library.bookDetailSearchText = ""
-                    library.inspectingBook = book
+                    library.openBookDetail(book)
                 } label: {
                     Text("查看词表")
                         .font(.system(size: 11.5, weight: .medium))
@@ -1008,7 +1011,7 @@ struct MasteryDistributionSheet: View {
             HStack {
                 Text(label).font(.subheadline.weight(.semibold))
                 Spacer()
-                Text("\(count) 词 (\(Int((ratio * 100).rounded()))%)")
+                Text("\(count) 词 (\(String(format: "%.1f", ratio * 100))%)")
                     .font(.caption.monospacedDigit().weight(.bold))
                     .foregroundStyle(color)
             }
@@ -1025,7 +1028,7 @@ struct MasteryDistributionSheet: View {
     }
 }
 
-// MARK: - WordBookDetailView (Tap Any Row to Inspect All 7 Dimensions)
+// MARK: - WordBookDetailView (Full-Scale Syllabus List with Filter Chips, Fast Paging & 7-Dimension Sheet)
 
 struct WordBookDetailView: View {
     let book: VocabBookMeta
@@ -1037,11 +1040,16 @@ struct WordBookDetailView: View {
     var body: some View {
         @Bindable var bindableLibrary = library
         let stats = dataStore.detailedStats(forBook: book.id)
-        let bookWords = dataStore.words(inBook: book.id, searchText: library.bookDetailSearchText)
+        let allRows = dataStore.rowItems(
+            inBook: book.id,
+            searchText: library.bookDetailSearchText,
+            filter: library.bookDetailFilter
+        )
+        let visibleRows = Array(allRows.prefix(library.bookListDisplayLimit))
         let isCurrent = dataStore.activeBook.id == book.id
 
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
                 VStack(alignment: .leading, spacing: 14) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 5) {
@@ -1059,7 +1067,7 @@ struct WordBookDetailView: View {
                     }
 
                     HStack(spacing: 10) {
-                        metricCell(title: "总词量", value: "\(stats.total)")
+                        metricCell(title: "考纲总词量", value: "\(stats.total)")
                         metricCell(title: "学习中", value: "\(stats.learning)")
                         metricCell(title: "已牢记", value: "\(stats.mastered)")
                     }
@@ -1101,14 +1109,25 @@ struct WordBookDetailView: View {
                 .padding(16)
                 .englishFlatCard(cornerRadius: 16)
 
+                // Search & Masking Bar
                 HStack(spacing: 10) {
                     HStack(spacing: 6) {
                         Image(systemName: "magnifyingglass")
                             .font(.caption)
                             .foregroundStyle(.secondary)
-                        TextField("搜索单词、词根、派生、近义替换或搭配...", text: $bindableLibrary.bookDetailSearchText)
+                        TextField("搜索本册单词、词根、派生、替换或搭配...", text: $bindableLibrary.bookDetailSearchText)
                             .textFieldStyle(.plain)
                             .font(.subheadline)
+                        if !library.bookDetailSearchText.isEmpty {
+                            Button {
+                                library.bookDetailSearchText = ""
+                            } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                     .padding(.horizontal, 12)
                     .padding(.vertical, 9)
@@ -1136,20 +1155,94 @@ struct WordBookDetailView: View {
                     .buttonStyle(.plain)
                 }
 
-                if bookWords.isEmpty {
+                // Filter Chips Row (全部 / 未学 / 学习中 / 已牢记 / 已收藏)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(WordBookListFilter.allCases) { item in
+                            let selected = library.bookDetailFilter == item
+                            Button {
+                                library.selectBookDetailFilter(item)
+                            } label: {
+                                Text(item.rawValue)
+                                    .font(.system(size: 12.5, weight: selected ? .bold : .medium))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 6.5)
+                                    .background(selected ? EnglishPalette.ink : EnglishPalette.surface)
+                                    .foregroundStyle(selected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(selected ? Color.clear : EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                if allRows.isEmpty {
                     Text(book.id == VocabBookMeta.collectedBook.id
-                         ? "在“题库”做真题或复盘时，轻触任意英文单词即可连同考场原句与全维构词解析一键归档至此。"
-                         : "未找到匹配的词条")
+                         ? "在“题库”做真题或复盘时，轻触任意英文单词即可连同考场原句与七维构词解析一键归档至此；在任意大纲词书中点亮书签也会同步汇总于此。"
+                         : "当前筛选条件下暂无词条")
                         .font(.caption)
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 36)
+                        .padding(.horizontal, 16)
                         .englishFlatCard(cornerRadius: 14)
                 } else {
+                    HStack {
+                        Text("匹配 \(allRows.count) 词 · 轻触任意词条展开七维全解")
+                            .font(.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        Spacer()
+                        Text(dataStore.smartWordOrderEnabled ? "考频优先序" : "A–Z 字母序")
+                            .font(.caption2.weight(.semibold))
+                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                    }
+                    .padding(.horizontal, 4)
+
                     LazyVStack(spacing: 9) {
-                        ForEach(bookWords) { word in
-                            wordRow(word: word)
+                        ForEach(visibleRows) { row in
+                            wordRow(row: row)
                         }
+                    }
+
+                    if visibleRows.count < allRows.count {
+                        HStack(spacing: 10) {
+                            Button {
+                                library.loadMoreBookWords(step: 200)
+                            } label: {
+                                Text("继续加载 200 词（已显示 \(visibleRows.count)/\(allRows.count)）")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .monospacedDigit()
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 12)
+                                    .background(EnglishPalette.ink)
+                                    .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(EnglishPressButtonStyle())
+
+                            Button {
+                                library.showAllBookWords(total: allRows.count)
+                            } label: {
+                                Text("全部展开")
+                                    .font(.system(size: 12.5, weight: .semibold))
+                                    .padding(.horizontal, 16)
+                                    .padding(.vertical, 12)
+                                    .background(EnglishPalette.surface)
+                                    .foregroundStyle(EnglishPalette.ink)
+                                    .clipShape(Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.5)
+                                    )
+                            }
+                            .buttonStyle(EnglishPressButtonStyle())
+                        }
+                        .padding(.top, 4)
                     }
                 }
             }
@@ -1177,34 +1270,47 @@ struct WordBookDetailView: View {
         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
     }
 
-    private func wordRow(word: VocabWord) -> some View {
-        let masked = library.maskDefinitionsInBookList && !library.revealedListWordIds.contains(word.id)
+    private func wordRow(row: WordListRowItem) -> some View {
+        let masked = library.maskDefinitionsInBookList && !library.revealedListWordIds.contains(row.id)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(word.lemma)
+                Text("#\(row.rank)")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                Text(row.lemma)
                     .font(.system(size: 17.5, weight: .bold, design: .serif))
                     .foregroundStyle(EnglishPalette.ink)
 
-                if !word.phonetic.isEmpty {
-                    Text(word.phonetic)
+                if !row.phonetic.isEmpty {
+                    Text(row.phonetic)
                         .font(.caption)
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        .lineLimit(1)
                 }
 
                 Spacer()
 
-                if !library.maskDefinitionsInBookList {
-                    Text("详解 ›")
+                if let status = row.statusLabel {
+                    Text(status)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(row.isMastered ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(row.isMastered ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                        .clipShape(Capsule())
+                } else if !library.maskDefinitionsInBookList {
+                    Text("七维详解 ›")
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 }
 
                 Button {
-                    dataStore.toggleStar(wordId: word.id)
+                    dataStore.toggleStar(wordId: row.id)
                 } label: {
-                    Image(systemName: word.isStarred ? "bookmark.fill" : "bookmark")
+                    Image(systemName: row.isStarred ? "bookmark.fill" : "bookmark")
                         .font(.caption)
-                        .foregroundStyle(word.isStarred ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                        .foregroundStyle(row.isStarred ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
                 }
                 .buttonStyle(.plain)
             }
@@ -1222,33 +1328,27 @@ struct WordBookDetailView: View {
                 .background(EnglishPalette.subtleFill(for: colorScheme))
                 .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
             } else {
-                Text(word.briefDefinition)
+                Text(row.briefDefinition)
                     .font(.subheadline.weight(.medium))
                     .foregroundStyle(EnglishPalette.ink)
+                    .lineLimit(2)
 
-                if !word.etymology.isEmpty {
-                    Text("词根词缀：\(word.etymology)")
+                if !row.etymology.isEmpty {
+                    Text("词根词缀：\(row.etymology)")
                         .font(.caption)
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         .lineLimit(1)
                 }
 
                 HStack(spacing: 6) {
-                    if !word.derivatives.isEmpty {
-                        miniDimensionTag("派生 \(word.derivatives.count)")
+                    if row.corpusFreq > 0 {
+                        miniDimensionTag("本库真题 \(row.corpusFreq)次", accent: true)
                     }
-                    if !word.lookAlikes.isEmpty {
-                        miniDimensionTag("形近 \(word.lookAlikes.count)")
-                    }
-                    if !word.synonyms.isEmpty {
-                        miniDimensionTag("替换 \(word.synonyms.count)")
-                    }
-                    if !word.collocations.isEmpty {
-                        miniDimensionTag("搭配 \(word.collocations.count)")
-                    }
-                    if !word.allDisplayExamples.isEmpty {
-                        miniDimensionTag("例句 \(word.allDisplayExamples.count)")
-                    }
+                    miniDimensionTag("派生词")
+                    miniDimensionTag("形近易混")
+                    miniDimensionTag("同义替换")
+                    miniDimensionTag("固定搭配")
+                    miniDimensionTag("双语例句")
                 }
             }
         }
@@ -1258,20 +1358,20 @@ struct WordBookDetailView: View {
         .contentShape(Rectangle())
         .onTapGesture {
             if library.maskDefinitionsInBookList {
-                library.toggleWordRowReveal(word.id)
-            } else {
-                library.inspectingWordDetail = word
+                library.toggleWordRowReveal(row.id)
+            } else if let hydrated = dataStore.fullWord(forId: row.id) {
+                library.inspectingWordDetail = hydrated
             }
         }
     }
 
-    private func miniDimensionTag(_ text: String) -> some View {
+    private func miniDimensionTag(_ text: String, accent: Bool = false) -> some View {
         Text(text)
-            .font(.system(size: 10.5, weight: .medium))
+            .font(.system(size: 10, weight: accent ? .semibold : .medium))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(EnglishPalette.subtleFill(for: colorScheme))
-            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+            .background(accent ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+            .foregroundStyle(accent ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 }
@@ -1287,7 +1387,7 @@ struct WordEntryDetailSheet: View {
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let word = dataStore.vocabWords.first(where: { $0.id == wordId }) ?? fallbackWord
+        let word = dataStore.fullWord(forId: wordId) ?? fallbackWord
 
         NavigationStack {
             ScrollView {
@@ -1371,7 +1471,7 @@ struct VocabStudySessionView: View {
             if session.isFinished {
                 sessionCompletedView
             } else if let wordId = session.currentWordId,
-                      let word = dataStore.vocabWords.first(where: { $0.id == wordId }) {
+                      let word = dataStore.fullWord(forId: wordId) {
                 activeFlashcardBody(word: word)
             } else {
                 sessionCompletedView
@@ -1636,7 +1736,7 @@ struct VocabStudySessionView: View {
                 .font(.title3.weight(.bold))
                 .foregroundStyle(EnglishPalette.ink)
 
-            Text("已完成《\(session.book.title)》本轮 \(session.completedCount) 项词汇/短语七维精练。")
+            Text("已完成《\(session.book.title)》本轮 \(session.completedCount) 项考纲词汇/短语七维精练。")
                 .font(.subheadline)
                 .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 .multilineTextAlignment(.center)
@@ -1895,7 +1995,6 @@ enum VocabTextHighlighter {
             let stem = tok.count >= 6 ? String(tok.dropLast(1)) : tok
             var searchStart = lowerSentence.startIndex
             while let range = lowerSentence.range(of: stem, range: searchStart..<lowerSentence.endIndex) {
-                // Expand to end of alphabetic word for clean inflected highlighting (e.g. cultivate -> cultivating)
                 var wordEnd = range.upperBound
                 while wordEnd < lowerSentence.endIndex, lowerSentence[wordEnd].isLetter {
                     wordEnd = lowerSentence.index(after: wordEnd)
