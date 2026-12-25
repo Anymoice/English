@@ -29,6 +29,7 @@ struct AutoFocusIOSSpellingField: UIViewRepresentable {
     @Binding var text: String
     let placeholder: String
     let focusKey: String
+    let fontStyle: EnglishFontStyle
     let onSubmit: () -> Void
 
     func makeCoordinator() -> Coordinator {
@@ -46,7 +47,7 @@ struct AutoFocusIOSSpellingField: UIViewRepresentable {
         tf.smartDashesType = .no
         tf.keyboardType = .asciiCapable
         tf.returnKeyType = .done
-        tf.font = UIFont(descriptor: UIFontDescriptor.preferredFontDescriptor(withTextStyle: .title2).withDesign(.serif) ?? UIFontDescriptor.preferredFontDescriptor(withTextStyle: .title2), size: 22)
+        tf.font = fontStyle.uiFont(size: 22, weight: .bold)
         tf.textColor = UIColor.label
         tf.addTarget(context.coordinator, action: #selector(Coordinator.textChanged(_:)), for: .editingChanged)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) {
@@ -58,6 +59,10 @@ struct AutoFocusIOSSpellingField: UIViewRepresentable {
 
     func updateUIView(_ uiView: UITextField, context: Context) {
         context.coordinator.parent = self
+        let targetFont = fontStyle.uiFont(size: 22, weight: .bold)
+        if uiView.font != targetFont {
+            uiView.font = targetFont
+        }
         if uiView.text != text {
             uiView.text = text
         }
@@ -1745,6 +1750,7 @@ struct VocabStudySessionView: View {
                             text: $bindableSession.spellingInput,
                             placeholder: "在此拼写英文单词或短语...",
                             focusKey: "\(session.groupNumber)_\(session.spellingIndex)",
+                            fontStyle: dataStore.englishFontStyle,
                             onSubmit: {
                                 handleSpellingSubmit(expectedLemma: word.lemma)
                             }

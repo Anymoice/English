@@ -1,8 +1,11 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 enum AppVersion {
-    static let current = "1.0.2"
-    static let build = "12"
+    static let current = "1.0.3"
+    static let build = "13"
     static let repoSlug = "Anymoice/English"
     static let releasesPageURL = URL(string: "https://github.com/Anymoice/English/releases")!
     static let latestDirectIPAURL = URL(string: "https://github.com/Anymoice/English/releases/latest/download/English.ipa")!
@@ -92,6 +95,45 @@ enum EnglishFontStyle: String, Codable, CaseIterable, Identifiable, Sendable {
             return .system(size: size, weight: weight, design: .monospaced)
         }
     }
+
+    #if os(iOS)
+    func uiFont(size: CGFloat, weight: UIFont.Weight = .regular) -> UIFont {
+        let isBold = (weight == .bold || weight == .heavy || weight == .black || weight == .semibold)
+        switch self {
+        case .timesNewRoman:
+            return UIFont(name: isBold ? "TimesNewRomanPS-BoldMT" : "TimesNewRomanPSMT", size: size)
+                ?? UIFont.systemFont(ofSize: size, weight: weight)
+        case .newYork:
+            let base = UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor
+            if let desc = base.withDesign(.serif) {
+                return UIFont(descriptor: desc, size: size)
+            }
+            return UIFont.systemFont(ofSize: size, weight: weight)
+        case .georgia:
+            return UIFont(name: isBold ? "Georgia-Bold" : "Georgia", size: size)
+                ?? UIFont.systemFont(ofSize: size, weight: weight)
+        case .palatino:
+            return UIFont(name: isBold ? "Palatino-Bold" : "Palatino-Roman", size: size)
+                ?? UIFont.systemFont(ofSize: size, weight: weight)
+        case .baskerville:
+            let name = (weight == .semibold || weight == .medium)
+                ? "Baskerville-SemiBold"
+                : (isBold ? "Baskerville-Bold" : "Baskerville")
+            return UIFont(name: name, size: size)
+                ?? UIFont.systemFont(ofSize: size, weight: weight)
+        case .sfPro:
+            return UIFont.systemFont(ofSize: size, weight: weight)
+        case .sfRounded:
+            let base = UIFont.systemFont(ofSize: size, weight: weight).fontDescriptor
+            if let desc = base.withDesign(.rounded) {
+                return UIFont(descriptor: desc, size: size)
+            }
+            return UIFont.systemFont(ofSize: size, weight: weight)
+        case .menloMono:
+            return UIFont.monospacedSystemFont(ofSize: size, weight: weight)
+        }
+    }
+    #endif
 }
 
 enum EnglishFontSizeScale: String, Codable, CaseIterable, Identifiable, Sendable {

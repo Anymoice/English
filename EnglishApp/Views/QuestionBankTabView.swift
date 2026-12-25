@@ -24,7 +24,7 @@ struct QuestionBankTabView: View {
         .background(EnglishPalette.canvas)
         .fileImporter(
             isPresented: $bindableLibrary.showingImporter,
-            allowedContentTypes: [.json],
+            allowedContentTypes: [.json, .audio],
             allowsMultipleSelection: true
         ) { result in
             if case .success(let urls) = result, !urls.isEmpty {
@@ -293,8 +293,19 @@ struct QuestionBankTabView: View {
                             .englishFlatCard(cornerRadius: 11, highlightBorder: true)
                         }
 
-                        ForEach(activePapers) { doc in
-                            sectionPaperRowCard(doc: doc, showYearPrefix: false)
+                        if isIELTS {
+                            let testSummaries = library.ieltsTestBandSummaries(year: library.activeSidebarYear, dataStore: dataStore)
+                            ForEach(testSummaries) { tSummary in
+                                let testDocs = activePapers.filter { LibraryStore.ieltsTestNumber(for: $0) == tSummary.testNumber }
+                                ieltsTestHeaderAndBandCard(summary: tSummary)
+                                ForEach(testDocs) { doc in
+                                    sectionPaperRowCard(doc: doc, showYearPrefix: false)
+                                }
+                            }
+                        } else {
+                            ForEach(activePapers) { doc in
+                                sectionPaperRowCard(doc: doc, showYearPrefix: false)
+                            }
                         }
 
                         if doneInActiveYear > 0 {
@@ -326,6 +337,69 @@ struct QuestionBankTabView: View {
             }
             .padding(.horizontal, 14)
         }
+    }
+
+    @ViewBuilder
+    private func ieltsTestHeaderAndBandCard(summary: IELTSTestBandSummary) -> some View {
+        HStack(spacing: 7) {
+            Text("Test \(summary.testNumber)")
+                .font(.system(size: 12.5, weight: .bold, design: .serif))
+                .foregroundStyle(EnglishPalette.ink)
+
+            if let rBand = summary.readingBand {
+                let isFull = summary.readingCompleted >= summary.readingTotalSections && summary.readingTotalSections >= 3
+                Text(
+                    isFull
+                        ? String(format: "阅读 Band %.1f (%d/%d)", rBand, summary.readingCorrect, summary.readingAttemptedQuestions)
+                        : String(format: "阅读预估 Band %.1f (%d/%d篇)", rBand, summary.readingCompleted, summary.readingTotalSections)
+                )
+                .font(.system(size: 10.5, weight: .bold))
+                .monospacedDigit()
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2.5)
+                .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                .clipShape(Capsule())
+            }
+
+            if let lBand = summary.listeningBand {
+                let isFull = summary.listeningCompleted >= summary.listeningTotalSections && summary.listeningTotalSections >= 4
+                Text(
+                    isFull
+                        ? String(format: "听力 Band %.1f (%d/%d)", lBand, summary.listeningCorrect, summary.listeningAttemptedQuestions)
+                        : String(format: "听力预估 Band %.1f (%d/%d节)", lBand, summary.listeningCompleted, summary.listeningTotalSections)
+                )
+                .font(.system(size: 10.5, weight: .bold))
+                .monospacedDigit()
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2.5)
+                .background(EnglishPalette.subtleFill(for: colorScheme))
+                .foregroundStyle(EnglishPalette.ink)
+                .clipShape(Capsule())
+            }
+
+            Spacer(minLength: 4)
+
+            if let firstR = summary.firstReadingDoc, summary.readingCompleted == 0 {
+                Button {
+                    let sess = library.examSession(for: firstR, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
+                    sess.practiceMode = .timedMock
+                    library.activeExamDocument = firstR
+                } label: {
+                    HStack(spacing: 2.5) {
+                        Image(systemName: "timer")
+                            .font(.system(size: 9.5, weight: .bold))
+                        Text("阅读连刷")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6.5)
+        .padding(.top, summary.testNumber > 1 ? 4 : 0)
     }
 
     private func yearSidebarPill(year: Int) -> some View {

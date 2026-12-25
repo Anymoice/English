@@ -160,8 +160,94 @@ struct QuestionGroup: Codable, Identifiable, Hashable, Sendable {
     let type: QuestionGroupType
     let title: String
     let instruction: String
+    let imageFilename: String?
     let sharedOptions: [QuestionOption]?
     let questions: [QuestionItem]
+
+    enum CodingKeys: String, CodingKey {
+        case id, type, title, instruction, imageFilename, sharedOptions, questions
+    }
+
+    init(
+        id: String,
+        type: QuestionGroupType,
+        title: String,
+        instruction: String,
+        imageFilename: String? = nil,
+        sharedOptions: [QuestionOption]? = nil,
+        questions: [QuestionItem]
+    ) {
+        self.id = id
+        self.type = type
+        self.title = title
+        self.instruction = instruction
+        self.imageFilename = imageFilename
+        self.sharedOptions = sharedOptions
+        self.questions = questions
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        type = try c.decode(QuestionGroupType.self, forKey: .type)
+        title = try c.decode(String.self, forKey: .title)
+        instruction = try c.decode(String.self, forKey: .instruction)
+        imageFilename = try c.decodeIfPresent(String.self, forKey: .imageFilename)
+        sharedOptions = try c.decodeIfPresent([QuestionOption].self, forKey: .sharedOptions)
+        questions = try c.decode([QuestionItem].self, forKey: .questions)
+    }
+
+    var isYesNoNotGiven: Bool {
+        if title.uppercased().contains("YES / NO / NOT GIVEN") || title.uppercased().contains("YES/NO/NOT GIVEN") {
+            return true
+        }
+        let keys = (sharedOptions ?? questions.first?.options ?? []).map { $0.key.uppercased().trimmingCharacters(in: .whitespaces) }
+        return keys == ["YES", "NO", "NOT GIVEN"]
+    }
+
+    var highlightedRuleBadges: [String] {
+        let up = instruction.uppercased()
+        var badges: [String] = []
+        let wordRules = [
+            "ONE WORD AND/OR A NUMBER",
+            "ONE WORD ONLY",
+            "NO MORE THAN TWO WORDS AND/OR A NUMBER",
+            "NO MORE THAN TWO WORDS",
+            "NO MORE THAN THREE WORDS AND/OR A NUMBER",
+            "NO MORE THAN THREE WORDS",
+            "CHOOSE TWO LETTERS",
+            "CHOOSE THREE LETTERS"
+        ]
+        for rule in wordRules {
+            if up.contains(rule) {
+                badges.append(rule)
+                break
+            }
+        }
+        if up.contains("MORE THAN ONCE") {
+            badges.append("NB 字母可重复选")
+        }
+        return badges
+    }
+
+    var conciseInstructionText: String {
+        var s = instruction
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        s = s.replacingOccurrences(
+            of: "(?i)^Questions?\\s+\\d{1,2}(?:\\s*[\\-–—toand&]+\\s*\\d{1,2})?\\s*",
+            with: "",
+            options: .regularExpression
+        )
+        s = s.replacingOccurrences(
+            of: "(?i)Write\\s+(?:your\\s+answers?|the\\s+correct\\s+(?:letter|number)[,\\sA-Za-z0-9\\-–—]*?)\\s+in\\s+boxes?\\s+\\d{1,2}[^.]*\\.?",
+            with: "",
+            options: .regularExpression
+        )
+        s = s.replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return s
+    }
 }
 
 struct QuestionOption: Codable, Identifiable, Hashable, Sendable {
@@ -475,11 +561,39 @@ enum AnswerEvaluator {
             .joined(separator: " ")
     }
 
+    static func expandedAcceptedSet(_ acceptedAnswers: [String]) -> Set<String> {
+        var result: Set<String> = []
+        for raw in acceptedAnswers {
+            let parts = raw.contains(" / ") ? raw.components(separatedBy: " / ") : [raw]
+            for item in parts {
+                let base = normalize(item)
+                if !base.isEmpty {
+                    result.insert(base)
+                }
+                if item.contains("(") && item.contains(")") {
+                    let withoutParen = normalize(
+                        item.replacingOccurrences(of: "\\([^)]*\\)", with: " ", options: .regularExpression)
+                    )
+                    if !withoutParen.isEmpty {
+                        result.insert(withoutParen)
+                    }
+                    let withParen = normalize(
+                        item.replacingOccurrences(of: "(", with: " ").replacingOccurrences(of: ")", with: " ")
+                    )
+                    if !withParen.isEmpty {
+                        result.insert(withParen)
+                    }
+                }
+            }
+        }
+        return result
+    }
+
     static func isCorrect(userAnswer: String, acceptedAnswers: [String]) -> Bool {
         let candidate = normalize(userAnswer)
         guard !candidate.isEmpty else { return false }
         if candidate.hasPrefix("[mastered]") { return true }
         if candidate.hasPrefix("[review]") { return false }
-        return acceptedAnswers.contains { normalize($0) == candidate }
+        return expandedAcceptedSet(acceptedAnswers).contains(candidate)
     }
 }

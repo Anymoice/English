@@ -81,6 +81,28 @@ struct YearScaledScoreSummary {
     let totalSections: Int
 }
 
+struct IELTSTestBandSummary: Identifiable {
+    let testNumber: Int
+    let readingCompleted: Int
+    let readingTotalSections: Int
+    let readingCorrect: Int
+    let readingAttemptedQuestions: Int
+    let readingBand: Double?
+    let listeningCompleted: Int
+    let listeningTotalSections: Int
+    let listeningCorrect: Int
+    let listeningAttemptedQuestions: Int
+    let listeningBand: Double?
+    let firstReadingDoc: ArticleDocument?
+    let firstListeningDoc: ArticleDocument?
+
+    var id: Int { testNumber }
+
+    var hasAnyAttempt: Bool {
+        readingCompleted > 0 || listeningCompleted > 0
+    }
+}
+
 enum VocabSessionPhase: Equatable {
     case memorizing
     case spelling
@@ -673,6 +695,131 @@ final class LibraryStore: ExamPackSyncReloadable {
         )
     }
 
+    // MARK: - Official Cambridge IELTS 40-Question 9-Band Score Conversion & Full-Test Flow
+
+    static func ieltsAcademicReadingBand(rawOutOf40 score: Int) -> Double {
+        switch score {
+        case 39...100: return 9.0
+        case 37...38:  return 8.5
+        case 35...36:  return 8.0
+        case 33...34:  return 7.5
+        case 30...32:  return 7.0
+        case 27...29:  return 6.5
+        case 23...26:  return 6.0
+        case 19...22:  return 5.5
+        case 15...18:  return 5.0
+        case 13...14:  return 4.5
+        case 10...12:  return 4.0
+        case 8...9:    return 3.5
+        case 6...7:    return 3.0
+        default:       return 2.5
+        }
+    }
+
+    static func ieltsListeningBand(rawOutOf40 score: Int) -> Double {
+        switch score {
+        case 39...100: return 9.0
+        case 37...38:  return 8.5
+        case 35...36:  return 8.0
+        case 32...34:  return 7.5
+        case 30...31:  return 7.0
+        case 26...29:  return 6.5
+        case 23...25:  return 6.0
+        case 18...22:  return 5.5
+        case 16...17:  return 5.0
+        case 13...15:  return 4.5
+        case 10...12:  return 4.0
+        case 8...9:    return 3.5
+        default:       return 3.0
+        }
+    }
+
+    static func ieltsTestNumber(for doc: ArticleDocument) -> Int? {
+        if let range = doc.id.range(of: "_t\\d", options: .regularExpression) {
+            let sub = doc.id[range].dropFirst(2)
+            return Int(sub)
+        }
+        if let range = doc.sectionName.range(of: "Test\\s*\\d", options: .regularExpression) {
+            let digits = doc.sectionName[range].filter(\.isNumber)
+            return Int(digits)
+        }
+        return nil
+    }
+
+    func ieltsTestBandSummaries(year: Int, dataStore: EnglishDataStore) -> [IELTSTestBandSummary] {
+        let yearPapers = papers(inYear: year).filter { $0.sourceType == .ielts }
+        guard !yearPapers.isEmpty else { return [] }
+        let grouped = Dictionary(grouping: yearPapers) { Self.ieltsTestNumber(for: $0) ?? 1 }
+
+        return grouped.keys.sorted().map { tNum in
+            let docs = (grouped[tNum] ?? []).sorted { $0.sectionOrder < $1.sectionOrder }
+            let rDocs = docs.filter { $0.sectionBadge.hasPrefix("P") }
+            let lDocs = docs.filter { $0.sectionBadge.hasPrefix("L") }
+
+            var rComp = 0, rCorr = 0, rAttQ = 0
+            for d in rDocs {
+                if let best = dataStore.bestAttempt(forDocument: d.id) {
+                    rComp += 1
+                    rCorr += best.correctCount
+                    rAttQ += max(1, best.totalCount)
+                }
+            }
+            let rBand: Double? = rComp > 0
+                ? Self.ieltsAcademicReadingBand(rawOutOf40: Int((Double(rCorr) / Double(max(1, rAttQ)) * 40.0).rounded()))
+                : nil
+
+            var lComp = 0, lCorr = 0, lAttQ = 0
+            for d in lDocs {
+                if let best = dataStore.bestAttempt(forDocument: d.id) {
+                    lComp += 1
+                    lCorr += best.correctCount
+                    lAttQ += max(1, best.totalCount)
+                }
+            }
+            let lBand: Double? = lComp > 0
+                ? Self.ieltsListeningBand(rawOutOf40: Int((Double(lCorr) / Double(max(1, lAttQ)) * 40.0).rounded()))
+                : nil
+
+            return IELTSTestBandSummary(
+                testNumber: tNum,
+                readingCompleted: rComp,
+                readingTotalSections: rDocs.count,
+                readingCorrect: rCorr,
+                readingAttemptedQuestions: rAttQ,
+                readingBand: rBand,
+                listeningCompleted: lComp,
+                listeningTotalSections: lDocs.count,
+                listeningCorrect: lCorr,
+                listeningAttemptedQuestions: lAttQ,
+                listeningBand: lBand,
+                firstReadingDoc: rDocs.first,
+                firstListeningDoc: lDocs.first
+            )
+        }
+    }
+
+    func nextSiblingSection(after document: ArticleDocument) -> ArticleDocument? {
+        guard document.sourceType == .ielts,
+              let tNum = Self.ieltsTestNumber(for: document) else {
+            return nil
+        }
+        let prefix = String(document.sectionBadge.prefix(1)) // "P" or "L" or "W"
+        guard prefix == "P" || prefix == "L" || prefix == "W" else { return nil }
+        let siblings = documents
+            .filter {
+                $0.sourceType == .ielts
+                    && $0.year == document.year
+                    && Self.ieltsTestNumber(for: $0) == tNum
+                    && $0.sectionBadge.hasPrefix(prefix)
+            }
+            .sorted { $0.sectionOrder < $1.sectionOrder }
+        guard let idx = siblings.firstIndex(where: { $0.id == document.id }),
+              idx + 1 < siblings.count else {
+            return nil
+        }
+        return siblings[idx + 1]
+    }
+
     // MARK: - Wrong Questions Book & Bookmarked Questions Aggregators
 
     func wrongQuestionItems(dataStore: EnglishDataStore) -> [AggregatedExamQuestionItem] {
@@ -771,6 +918,7 @@ final class LibraryStore: ExamPackSyncReloadable {
 
     var papersGroupedByQuestionType: [QuestionTypeSectionGroup] {
         let orderList = [
+            "听力理解",
             "完型填空",
             "阅读理解",
             "Part B 新题型",
@@ -778,6 +926,7 @@ final class LibraryStore: ExamPackSyncReloadable {
             "翻译 Part C",
             "翻译 Section III",
             "长难句与翻译专项",
+            "写作 Task 1 / 2",
             "写作 Part A / B",
             "判断与摘要填空"
         ]
@@ -1086,9 +1235,23 @@ final class LibraryStore: ExamPackSyncReloadable {
     @discardableResult
     func importDocuments(from urls: [URL]) throws -> Int {
         var count = 0
+        let audioExts: Set<String> = ["mp3", "m4a", "wav", "aac"]
         for u in urls {
-            _ = try importDocument(from: u)
-            count += 1
+            if audioExts.contains(u.pathExtension.lowercased()) {
+                let accessed = u.startAccessingSecurityScopedResource()
+                defer { if accessed { u.stopAccessingSecurityScopedResource() } }
+                if let dir = userPacksDirectory {
+                    let audioDir = dir.appendingPathComponent("Audio", isDirectory: true)
+                    try? FileManager.default.createDirectory(at: audioDir, withIntermediateDirectories: true)
+                    let dst = audioDir.appendingPathComponent(u.lastPathComponent)
+                    try? FileManager.default.removeItem(at: dst)
+                    try FileManager.default.copyItem(at: u, to: dst)
+                    count += 1
+                }
+            } else {
+                _ = try importDocument(from: u)
+                count += 1
+            }
         }
         return count
     }

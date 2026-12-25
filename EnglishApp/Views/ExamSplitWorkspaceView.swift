@@ -1,6 +1,10 @@
 import SwiftUI
 import Observation
 import Combine
+import AVFoundation
+#if canImport(Translation)
+import Translation
+#endif
 #if os(iOS)
 import UIKit
 #elseif os(macOS)
@@ -86,6 +90,12 @@ final class ExamSessionController {
     var zoomedFigure: ZoomableFigureItem?
     var savedWordToast: String?
 
+    // Native Listening Audio & System On-Device Translation state
+    var audioPlayer = ExamAudioPlayerController()
+    var showListeningTranscriptBeforeSubmit: Bool = false
+    var showingSystemTranslationSheet: Bool = false
+    var systemTranslationText: String = ""
+
     private let recommendedMinutes: Int
 
     init(document: ArticleDocument, useSerif: Bool = true, restoredDraft: InProgressExamDraft? = nil) {
@@ -101,6 +111,9 @@ final class ExamSessionController {
         }
         let firstQ = document.allQuestions.first?.number ?? 1
         self.currentQuestionNumber = firstQ
+        if let audioFile = document.audioFilename, !audioFile.isEmpty {
+            self.audioPlayer.prepareIfNeeded(filename: audioFile)
+        }
         if document.sectionBadge == "完" || document.sectionBadge == "B" || document.sectionBadge == "译" {
             if let q = document.allQuestions.first {
                 self.activeEvidenceSentenceIds = Set(q.evidenceSentenceIds)
@@ -236,11 +249,140 @@ enum BundledExamFigureLoader {
     }
 }
 
+enum BundledExamAudioLoader {
+    static func locateAudioURL(filename: String) -> URL? {
+        let fm = FileManager.default
+        let ns = filename as NSString
+        let base = ns.deletingPathExtension
+        let primaryExt = ns.pathExtension.isEmpty ? "mp3" : ns.pathExtension
+        let tryExts = Array(NSOrderedSet(array: [primaryExt, "m4a", "mp3", "aac", "wav"])) as? [String] ?? [primaryExt]
+
+        let appSupportDir = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("EnglishPacks/Audio", isDirectory: true)
+        let docsDir = fm.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("UserPacks/Audio", isDirectory: true)
+
+        for ext in tryExts {
+            let fname = "\(base).\(ext)"
+            let candidates: [URL?] = [
+                appSupportDir?.appendingPathComponent(fname),
+                docsDir?.appendingPathComponent(fname),
+                URL(fileURLWithPath: "/Users/zuodehui/English/UserPacks/Audio/\(fname)"),
+                URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("UserPacks/Audio/\(fname)"),
+                Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "SampleBundles/ExamAudio"),
+                Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "ExamAudio"),
+                Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "SampleBundles"),
+                Bundle.main.url(forResource: base, withExtension: ext)
+            ]
+            if let hit = candidates.compactMap({ $0 }).first(where: { fm.fileExists(atPath: $0.path) }) {
+                return hit
+            }
+        }
+        return nil
+    }
+}
+
+@MainActor
+@Observable
+final class ExamAudioPlayerController {
+    private static let supportedRates: [Float] = [0.8, 1.0, 1.25, 1.5]
+
+    var isAvailable: Bool = false
+    var isPlaying: Bool = false
+    var currentTime: Double = 0
+    var duration: Double = 0
+    var playbackRate: Float = 1.0
+    private var player: AVAudioPlayer?
+    private var loadedFilename: String?
+
+    func prepareIfNeeded(filename: String) {
+        guard loadedFilename != filename else {
+            refreshProgress()
+            return
+        }
+        stop()
+        loadedFilename = filename
+        guard let url = BundledExamAudioLoader.locateAudioURL(filename: filename) else {
+            isAvailable = false
+            return
+        }
+        do {
+            #if os(iOS)
+            try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
+            try? AVAudioSession.sharedInstance().setActive(true)
+            #endif
+            let av = try AVAudioPlayer(contentsOf: url)
+            av.enableRate = true
+            av.rate = playbackRate
+            av.prepareToPlay()
+            self.player = av
+            self.duration = max(0.1, av.duration)
+            self.currentTime = 0
+            self.isAvailable = true
+        } catch {
+            self.isAvailable = false
+        }
+    }
+
+    func togglePlayPause() {
+        guard let player else { return }
+        if player.isPlaying {
+            player.pause()
+            isPlaying = false
+        } else {
+            player.enableRate = true
+            player.rate = playbackRate
+            player.play()
+            isPlaying = true
+        }
+        refreshProgress()
+    }
+
+    func skip(by deltaSeconds: Double) {
+        guard let player else { return }
+        let next = max(0, min(player.duration, player.currentTime + deltaSeconds))
+        player.currentTime = next
+        currentTime = next
+    }
+
+    func seek(to target: Double) {
+        guard let player else { return }
+        let clamped = max(0, min(player.duration, target))
+        player.currentTime = clamped
+        currentTime = clamped
+    }
+
+    func cycleRate() {
+        let idx = Self.supportedRates.firstIndex(of: playbackRate) ?? 1
+        let next = Self.supportedRates[(idx + 1) % Self.supportedRates.count]
+        playbackRate = next
+        if let player {
+            player.enableRate = true
+            player.rate = next
+        }
+    }
+
+    func refreshProgress() {
+        guard let player else { return }
+        currentTime = player.currentTime
+        duration = max(0.1, player.duration)
+        if isPlaying && !player.isPlaying {
+            isPlaying = false
+        }
+    }
+
+    func stop() {
+        player?.stop()
+        isPlaying = false
+    }
+}
+
 struct ExamSplitWorkspaceView: View {
     let document: ArticleDocument
     var session: ExamSessionController
     var onExit: () -> Void
 
+    @Environment(LibraryStore.self) private var library
     @Environment(EnglishDataStore.self) private var dataStore
     @Environment(\.colorScheme) private var colorScheme
 
@@ -280,6 +422,10 @@ struct ExamSplitWorkspaceView: View {
             VStack(spacing: 0) {
                 topUnifiedBar(bindableSession: bindableSession, canToggleSplitAxis: canUseWideSplit)
 
+                if let audioName = document.audioFilename, !audioName.isEmpty {
+                    listeningAudioControlBar(audioFilename: audioName)
+                }
+
                 if isWideLayout {
                     let totalWidth = geo.size.width
                     let leftWidth = max(340, min(totalWidth - 360, totalWidth * session.leftSplitRatio))
@@ -310,7 +456,13 @@ struct ExamSplitWorkspaceView: View {
             }
         }
         .background(EnglishPalette.canvas)
+        .onAppear {
+            if let audioName = document.audioFilename, !audioName.isEmpty {
+                session.audioPlayer.prepareIfNeeded(filename: audioName)
+            }
+        }
         .onReceive(ticker) { _ in
+            session.audioPlayer.refreshProgress()
             guard !session.isSubmitted, session.timerActive else { return }
             session.elapsedSeconds += 1
             if session.remainingSeconds > 0 {
@@ -321,6 +473,7 @@ struct ExamSplitWorkspaceView: View {
             session.selectQuestion(newNum, in: document)
         }
         .onDisappear {
+            session.audioPlayer.stop()
             if !session.isSubmitted {
                 dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
             }
@@ -331,6 +484,12 @@ struct ExamSplitWorkspaceView: View {
         .sheet(item: $bindableSession.zoomedFigure) { item in
             ExamFigureZoomSheet(filename: item.filename, title: "\(String(document.year)) · \(document.sectionName)")
         }
+        #if canImport(Translation)
+        .translationPresentation(
+            isPresented: $bindableSession.showingSystemTranslationSheet,
+            text: session.systemTranslationText
+        )
+        #endif
         .overlay(alignment: .top) {
             if let toast = session.savedWordToast {
                 Text(toast)
@@ -499,6 +658,26 @@ struct ExamSplitWorkspaceView: View {
                     .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                     .clipShape(Capsule())
 
+                if let nextDoc = library.nextSiblingSection(after: document) {
+                    Button {
+                        session.audioPlayer.stop()
+                        library.activeExamDocument = nextDoc
+                    } label: {
+                        HStack(spacing: 3) {
+                            Text("下一篇")
+                            Image(systemName: "arrow.right")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .font(.system(size: 11.5, weight: .bold))
+                        .padding(.horizontal, 9.5)
+                        .padding(.vertical, 5)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 Button {
                     session.resetSession(document: document)
                 } label: {
@@ -513,6 +692,115 @@ struct ExamSplitWorkspaceView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
+        .background(EnglishPalette.surface)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    // MARK: - 1B. Native Scrubbed Speed-Control Listening Audio Bar
+    @ViewBuilder
+    private func listeningAudioControlBar(audioFilename: String) -> some View {
+        let ap = session.audioPlayer
+        let isListeningPaper = document.sectionBadge.hasPrefix("L") || document.questionTypeGroup.contains("听力")
+
+        HStack(spacing: 8) {
+            if ap.isAvailable {
+                Button {
+                    EnglishHaptics.lightImpact()
+                    ap.togglePlayPause()
+                } label: {
+                    Image(systemName: ap.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .frame(width: 28, height: 28)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    ap.skip(by: -5)
+                } label: {
+                    Image(systemName: "gobackward.5")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.ink)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+
+                Button {
+                    ap.skip(by: 5)
+                } label: {
+                    Image(systemName: "goforward.5")
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.ink)
+                        .frame(width: 24, height: 24)
+                }
+                .buttonStyle(.plain)
+
+                Slider(
+                    value: Binding(
+                        get: { min(ap.currentTime, max(0.1, ap.duration)) },
+                        set: { ap.seek(to: $0) }
+                    ),
+                    in: 0...max(0.1, ap.duration)
+                )
+                .tint(EnglishPalette.logoBrown(for: colorScheme))
+
+                Text("\(formatSeconds(Int(ap.currentTime)))/\(formatSeconds(Int(ap.duration)))")
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                Button {
+                    EnglishHaptics.lightImpact()
+                    ap.cycleRate()
+                } label: {
+                    Text(String(format: "%.2gx", ap.playbackRate))
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 4)
+                        .background(ap.playbackRate != 1.0 ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(ap.playbackRate != 1.0 ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            } else {
+                Image(systemName: "waveform")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                Text("未检测到本地音频 \(audioFilename)（可通过题库右上角 + 导入音频）")
+                    .font(.system(size: 11))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    .lineLimit(1)
+                Spacer()
+            }
+
+            if isListeningPaper && !session.isSubmitted {
+                Button {
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        session.showListeningTranscriptBeforeSubmit.toggle()
+                    }
+                } label: {
+                    Text(session.showListeningTranscriptBeforeSubmit ? "原文·显" : "原文·隐")
+                        .font(.system(size: 11, weight: .bold))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            session.showListeningTranscriptBeforeSubmit
+                                ? EnglishPalette.logoBrownSoft(for: colorScheme)
+                                : EnglishPalette.subtleFill(for: colorScheme)
+                        )
+                        .foregroundStyle(
+                            session.showListeningTranscriptBeforeSubmit
+                                ? EnglishPalette.logoBrown(for: colorScheme)
+                                : EnglishPalette.ink
+                        )
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6.5)
         .background(EnglishPalette.surface)
         .overlay(alignment: .bottom) { Divider() }
     }
@@ -547,9 +835,48 @@ struct ExamSplitWorkspaceView: View {
                     }
                     .padding(.horizontal, 4)
 
-                    ForEach(document.paragraphs) { paragraph in
-                        paragraphCardView(paragraph: paragraph, collectedSet: collectedSet)
-                            .id(paragraph.id)
+                    let isBlindListening = (document.sectionBadge.hasPrefix("L") || document.questionTypeGroup.contains("听力"))
+                        && !session.isSubmitted
+                        && !session.showListeningTranscriptBeforeSubmit
+
+                    if isBlindListening {
+                        VStack(alignment: .leading, spacing: 10) {
+                            HStack(spacing: 7) {
+                                Image(systemName: "headphones")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                Text("考场盲听作答模式")
+                                    .font(.system(size: 14.5, weight: .bold))
+                                    .foregroundStyle(EnglishPalette.ink)
+                            }
+                            Text("当前已隐藏听力录音原文（Tapescript），请播放上方原生音频并在右侧/下方边听边填。交卷后将自动展开完整双语听力原文与定位证据句，也可随时点击音频栏右侧「原文·隐」切换为对照精听。")
+                                .font(.system(size: 13))
+                                .lineSpacing(4)
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                            Button {
+                                withAnimation(.easeOut(duration: 0.16)) {
+                                    session.showListeningTranscriptBeforeSubmit = true
+                                }
+                            } label: {
+                                Text("展开双语听力原文精听")
+                                    .font(.system(size: 12.5, weight: .bold))
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 7)
+                                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                                    .foregroundStyle(EnglishPalette.ink)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(15)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .englishFlatCard(cornerRadius: 14)
+                    } else {
+                        ForEach(document.paragraphs) { paragraph in
+                            paragraphCardView(paragraph: paragraph, collectedSet: collectedSet)
+                                .id(paragraph.id)
+                        }
                     }
                 }
                 .padding(.horizontal, 12)
@@ -642,6 +969,10 @@ struct ExamSplitWorkspaceView: View {
                     },
                     onSavedToast: { msg in
                         showToast(msg)
+                    },
+                    onRequestSystemTranslation: { englishText in
+                        session.systemTranslationText = englishText
+                        session.showingSystemTranslationSheet = true
                     }
                 )
             }
@@ -1337,6 +1668,10 @@ struct ExamSplitWorkspaceView: View {
                         .buttonStyle(.plain)
                     }
 
+                    if let group {
+                        questionGroupInstructionHeader(group: group)
+                    }
+
                     Text(question.prompt)
                         .font(dataStore.englishFontStyle.font(size: 15.5 + dataStore.englishFontSizeScale.delta * 0.6, weight: .semibold))
                         .lineSpacing(3.5)
@@ -1344,6 +1679,7 @@ struct ExamSplitWorkspaceView: View {
                         .fixedSize(horizontal: false, vertical: true)
 
                     questionInputControls(
+                        group: group,
                         groupType: groupType,
                         sharedOptions: sharedOptions,
                         question: question,
@@ -1396,58 +1732,151 @@ struct ExamSplitWorkspaceView: View {
     }
 
     @ViewBuilder
+    private func questionGroupInstructionHeader(group: QuestionGroup) -> some View {
+        let badges = group.highlightedRuleBadges
+        let concise = group.conciseInstructionText
+        let hasText = !group.title.isEmpty || !concise.isEmpty || !badges.isEmpty
+
+        if hasText || (group.imageFilename != nil) {
+            VStack(alignment: .leading, spacing: 7) {
+                if hasText {
+                    VStack(alignment: .leading, spacing: 4.5) {
+                        HStack(spacing: 6) {
+                            Text(group.title)
+                                .font(.system(size: 11.5, weight: .bold))
+                                .foregroundStyle(EnglishPalette.ink)
+                                .lineLimit(1)
+                            Spacer(minLength: 4)
+                        }
+
+                        if !badges.isEmpty {
+                            HStack(spacing: 5) {
+                                ForEach(badges, id: \.self) { badge in
+                                    Text(badge)
+                                        .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 2.5)
+                                        .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                                }
+                            }
+                        }
+
+                        if !concise.isEmpty && group.type != .subjective {
+                            Text(concise)
+                                .font(.system(size: 11.5))
+                                .lineSpacing(2)
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                .lineLimit(3)
+                        }
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 7.5)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                }
+
+                if let figName = group.imageFilename, !figName.isEmpty,
+                   let swiftImg = BundledExamFigureLoader.swiftUIImage(filename: figName) {
+                    Button {
+                        session.zoomedFigure = ZoomableFigureItem(filename: figName)
+                    } label: {
+                        VStack(spacing: 5) {
+                            swiftImg
+                                .resizable()
+                                .scaledToFit()
+                                .frame(maxWidth: .infinity)
+                                .frame(maxHeight: 260)
+                                .padding(6)
+                                .background(Color.white)
+                                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.7)
+                                )
+
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                    .font(.system(size: 9.5, weight: .semibold))
+                                Text("题组原卷图表 / 流程图 · 轻触放大核对空位")
+                                    .font(.system(size: 10.5, weight: .medium))
+                            }
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
     private func questionInputControls(
+        group: QuestionGroup?,
         groupType: QuestionGroupType,
         sharedOptions: [QuestionOption]?,
         question: QuestionItem,
         userAnswer: String,
         showAnalysis: Bool
     ) -> some View {
-        switch groupType {
-        case .singleChoice, .multiSelect:
-            let opts = question.options ?? sharedOptions ?? []
-            VStack(alignment: .leading, spacing: 7) {
-                ForEach(opts) { opt in
-                    objectiveOptionButton(
-                        key: opt.key,
-                        englishText: opt.text,
-                        chineseText: nil,
-                        question: question,
-                        userAnswer: userAnswer,
-                        showAnalysis: showAnalysis
-                    )
-                }
-            }
-
-        case .matching:
-            let opts = sharedOptions ?? question.options ?? []
-            VStack(alignment: .leading, spacing: 7) {
-                ForEach(opts) { opt in
-                    let parts = opt.splitBilingualParts
-                    objectiveOptionButton(
-                        key: opt.key,
-                        englishText: parts.english,
-                        chineseText: (showAnalysis || session.translationMode == .visible) ? parts.chinese : nil,
-                        question: question,
-                        userAnswer: userAnswer,
-                        showAnalysis: showAnalysis
-                    )
-                }
-            }
-
-        case .tfng:
+        if group?.isYesNoNotGiven == true {
             HStack(spacing: 8) {
-                ForEach(["TRUE", "FALSE", "NOT GIVEN"], id: \.self) { item in
-                    objectiveOptionButton(
-                        key: item,
-                        englishText: item,
-                        chineseText: nil,
+                ForEach(["YES", "NO", "NOT GIVEN"], id: \.self) { item in
+                    compactJudgmentPill(
+                        label: item,
                         question: question,
                         userAnswer: userAnswer,
                         showAnalysis: showAnalysis
                     )
                 }
             }
+        } else {
+            switch groupType {
+            case .singleChoice, .multiSelect:
+                let opts = question.options ?? sharedOptions ?? []
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(opts) { opt in
+                        let parts = opt.splitBilingualParts
+                        objectiveOptionButton(
+                            key: opt.key,
+                            englishText: parts.english,
+                            chineseText: (showAnalysis || session.translationMode == .visible) ? parts.chinese : nil,
+                            question: question,
+                            userAnswer: userAnswer,
+                            showAnalysis: showAnalysis
+                        )
+                    }
+                }
+
+            case .matching:
+                let opts = sharedOptions ?? question.options ?? []
+                VStack(alignment: .leading, spacing: 7) {
+                    ForEach(opts) { opt in
+                        let parts = opt.splitBilingualParts
+                        objectiveOptionButton(
+                            key: opt.key,
+                            englishText: parts.english,
+                            chineseText: (showAnalysis || session.translationMode == .visible) ? parts.chinese : nil,
+                            question: question,
+                            userAnswer: userAnswer,
+                            showAnalysis: showAnalysis
+                        )
+                    }
+                }
+
+            case .tfng:
+                HStack(spacing: 8) {
+                    ForEach(["TRUE", "FALSE", "NOT GIVEN"], id: \.self) { item in
+                        compactJudgmentPill(
+                            label: item,
+                            question: question,
+                            userAnswer: userAnswer,
+                            showAnalysis: showAnalysis
+                        )
+                    }
+                }
 
         case .gapFill:
             TextField(
@@ -1524,7 +1953,77 @@ struct ExamSplitWorkspaceView: View {
                     )
                 }
             }
+            }
         }
+    }
+
+    private func compactJudgmentPill(
+        label: String,
+        question: QuestionItem,
+        userAnswer: String,
+        showAnalysis: Bool
+    ) -> some View {
+        let isSelected = AnswerEvaluator.normalize(userAnswer) == AnswerEvaluator.normalize(label)
+        let isAccepted = question.acceptedAnswers.contains { AnswerEvaluator.normalize($0) == AnswerEvaluator.normalize(label) }
+
+        let bg: Color = {
+            if showAnalysis {
+                if isAccepted { return EnglishPalette.ink }
+                if isSelected { return EnglishPalette.logoBrownSoft(for: colorScheme) }
+            }
+            return isSelected ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme).opacity(0.82)
+        }()
+
+        let fg: Color = {
+            if showAnalysis {
+                if isAccepted { return EnglishPalette.invertedInk(for: colorScheme) }
+                if isSelected { return EnglishPalette.logoBrown(for: colorScheme) }
+            }
+            return isSelected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink
+        }()
+
+        return Button {
+            guard !session.isSubmitted else { return }
+            withAnimation(.easeOut(duration: 0.16)) {
+                session.userAnswers[question.number] = label
+                dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                if session.practiceMode == .instantStudy {
+                    session.locateEvidence(for: question, in: document)
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Text(label)
+                    .font(.system(size: 12.5, weight: .bold, design: .monospaced))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.82)
+                if showAnalysis {
+                    if isAccepted {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 12, weight: .bold))
+                    } else if isSelected {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.system(size: 12, weight: .bold))
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .padding(.horizontal, 6)
+            .background(bg)
+            .foregroundStyle(fg)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(
+                        showAnalysis && isSelected && !isAccepted
+                            ? EnglishPalette.logoBrown(for: colorScheme)
+                            : EnglishPalette.border(for: colorScheme),
+                        lineWidth: showAnalysis && isSelected && !isAccepted ? 1.0 : 0.5
+                    )
+            )
+        }
+        .buttonStyle(.plain)
     }
 
     private func objectiveOptionButton(
@@ -1761,6 +2260,23 @@ struct ExamSplitWorkspaceView: View {
                         HStack(spacing: 5) {
                             Image(systemName: "checkmark.circle.fill")
                             Text("完成本篇并保存刷题记录")
+                        }
+                        .font(.system(size: 13, weight: .bold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 9.5)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(EnglishPressButtonStyle())
+                } else if let nextDoc = library.nextSiblingSection(after: document) {
+                    Button {
+                        session.audioPlayer.stop()
+                        library.activeExamDocument = nextDoc
+                    } label: {
+                        HStack(spacing: 5) {
+                            Text("连刷下一篇（\(nextDoc.sectionName)）")
+                            Image(systemName: "arrow.right.circle.fill")
                         }
                         .font(.system(size: 13, weight: .bold))
                         .frame(maxWidth: .infinity)
@@ -2163,6 +2679,7 @@ struct ParagraphTranslationCard: View {
     let isRevealed: Bool
     let onToggle: () -> Void
     let onSavedToast: (String) -> Void
+    var onRequestSystemTranslation: ((String) -> Void)? = nil
 
     @Environment(EnglishDataStore.self) private var dataStore
     @Environment(\.colorScheme) private var colorScheme
@@ -2173,7 +2690,7 @@ struct ParagraphTranslationCard: View {
 
         if !requireTap || isRevealed {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
+                HStack(spacing: 8) {
                     Text("段译")
                         .font(.system(size: 10, weight: .bold))
                         .padding(.horizontal, 5)
@@ -2189,6 +2706,24 @@ struct ParagraphTranslationCard: View {
                     }
 
                     Spacer()
+
+                    #if canImport(Translation)
+                    if let onRequestSystemTranslation, !paragraph.sentences.isEmpty {
+                        Button {
+                            let joined = paragraph.sentences.map(\.text).joined(separator: " ")
+                            onRequestSystemTranslation(joined)
+                        } label: {
+                            HStack(spacing: 2.5) {
+                                Image(systemName: "globe")
+                                    .font(.system(size: 10))
+                                Text("系统精译")
+                                    .font(.system(size: 11, weight: .medium))
+                            }
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    #endif
 
                     if !paragraph.sentences.isEmpty {
                         Menu {
