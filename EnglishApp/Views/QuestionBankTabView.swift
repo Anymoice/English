@@ -779,7 +779,7 @@ struct ExamNotebookSheetView: View {
             }
 
             Text(saved.englishText)
-                .font(.system(size: 15.5, weight: .medium, design: .serif))
+                .font(dataStore.englishFontStyle.font(size: 15.5 + dataStore.englishFontSizeScale.delta * 0.5, weight: .medium))
                 .lineSpacing(4)
                 .foregroundStyle(EnglishPalette.ink)
                 .textSelection(.enabled)

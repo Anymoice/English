@@ -518,6 +518,8 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
     var dailyWordGoal: Int = 30
     var appearance: AppearancePreference = .system
     var preferSerifPassageFont: Bool = true
+    var englishFontStyle: EnglishFontStyle = .newYork
+    var englishFontSizeScale: EnglishFontSizeScale = .standard
     var targetGoal: StudyGoalTarget = .kaoyan
     var pronunciationAccent: PronunciationAccent = .uk
     var autoSpeakInSpelling: Bool = true
@@ -531,7 +533,7 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         case attempts, inProgressExams, wordProgress, collectedWords, vocabWords
         case masteredGrammarTopicIds, bookmarkedGrammarTopicIds, grammarQuizRecords
         case dailyActivityCounts, dailyNewWordsCounts, dailyReviewWordsCounts
-        case dailyWordGoal, appearance, preferSerifPassageFont, targetGoal
+        case dailyWordGoal, appearance, preferSerifPassageFont, englishFontStyle, englishFontSizeScale, targetGoal
         case pronunciationAccent, autoSpeakInSpelling, spellingGroupSize
         case savedSentences, bookmarkedQuestionKeys, dismissedWrongQuestionKeys
     }
@@ -554,6 +556,8 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         dailyWordGoal: Int = 30,
         appearance: AppearancePreference = .system,
         preferSerifPassageFont: Bool = true,
+        englishFontStyle: EnglishFontStyle = .newYork,
+        englishFontSizeScale: EnglishFontSizeScale = .standard,
         targetGoal: StudyGoalTarget = .kaoyan,
         pronunciationAccent: PronunciationAccent = .uk,
         autoSpeakInSpelling: Bool = true,
@@ -579,6 +583,8 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         self.dailyWordGoal = dailyWordGoal
         self.appearance = appearance
         self.preferSerifPassageFont = preferSerifPassageFont
+        self.englishFontStyle = englishFontStyle
+        self.englishFontSizeScale = englishFontSizeScale
         self.targetGoal = targetGoal
         self.pronunciationAccent = pronunciationAccent
         self.autoSpeakInSpelling = autoSpeakInSpelling
@@ -643,7 +649,10 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         dailyReviewWordsCounts = try c.decodeIfPresent([String: Int].self, forKey: .dailyReviewWordsCounts) ?? [:]
         dailyWordGoal = try c.decodeIfPresent(Int.self, forKey: .dailyWordGoal) ?? 30
         appearance = try c.decodeIfPresent(AppearancePreference.self, forKey: .appearance) ?? .system
-        preferSerifPassageFont = try c.decodeIfPresent(Bool.self, forKey: .preferSerifPassageFont) ?? true
+        let legacySerif = try c.decodeIfPresent(Bool.self, forKey: .preferSerifPassageFont) ?? true
+        preferSerifPassageFont = legacySerif
+        englishFontStyle = try c.decodeIfPresent(EnglishFontStyle.self, forKey: .englishFontStyle) ?? (legacySerif ? .newYork : .sfPro)
+        englishFontSizeScale = try c.decodeIfPresent(EnglishFontSizeScale.self, forKey: .englishFontSizeScale) ?? .standard
         targetGoal = try c.decodeIfPresent(StudyGoalTarget.self, forKey: .targetGoal) ?? .kaoyan
         pronunciationAccent = try c.decodeIfPresent(PronunciationAccent.self, forKey: .pronunciationAccent) ?? .uk
         autoSpeakInSpelling = try c.decodeIfPresent(Bool.self, forKey: .autoSpeakInSpelling) ?? true
@@ -672,6 +681,8 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         try c.encode(dailyWordGoal, forKey: .dailyWordGoal)
         try c.encode(appearance, forKey: .appearance)
         try c.encode(preferSerifPassageFont, forKey: .preferSerifPassageFont)
+        try c.encode(englishFontStyle, forKey: .englishFontStyle)
+        try c.encode(englishFontSizeScale, forKey: .englishFontSizeScale)
         try c.encode(targetGoal, forKey: .targetGoal)
         try c.encode(pronunciationAccent, forKey: .pronunciationAccent)
         try c.encode(autoSpeakInSpelling, forKey: .autoSpeakInSpelling)
@@ -721,6 +732,8 @@ final class EnglishDataStore {
     var dailyWordGoal: Int = 30
     var appearance: AppearancePreference = .system
     var preferSerifPassageFont: Bool = true
+    var englishFontStyle: EnglishFontStyle = .newYork
+    var englishFontSizeScale: EnglishFontSizeScale = .standard
     var targetGoal: StudyGoalTarget = .kaoyan
     var pronunciationAccent: PronunciationAccent = .uk
     var autoSpeakInSpelling: Bool = true
@@ -1435,6 +1448,8 @@ final class EnglishDataStore {
         appearance: AppearancePreference? = nil,
         dailyGoal: Int? = nil,
         preferSerif: Bool? = nil,
+        fontStyle: EnglishFontStyle? = nil,
+        fontSizeScale: EnglishFontSizeScale? = nil,
         targetGoal: StudyGoalTarget? = nil,
         smartOrder: Bool? = nil,
         accent: PronunciationAccent? = nil,
@@ -1443,7 +1458,19 @@ final class EnglishDataStore {
     ) {
         if let appearance { self.appearance = appearance }
         if let dailyGoal { self.dailyWordGoal = dailyGoal }
-        if let preferSerif { self.preferSerifPassageFont = preferSerif }
+        if let preferSerif {
+            self.preferSerifPassageFont = preferSerif
+            if fontStyle == nil {
+                self.englishFontStyle = preferSerif ? .newYork : .sfPro
+            }
+        }
+        if let fontStyle {
+            self.englishFontStyle = fontStyle
+            self.preferSerifPassageFont = fontStyle.isSerifFamily
+        }
+        if let fontSizeScale {
+            self.englishFontSizeScale = fontSizeScale
+        }
         if let targetGoal { self.targetGoal = targetGoal }
         if let smartOrder { self.smartWordOrderEnabled = smartOrder }
         if let accent { self.pronunciationAccent = accent }
@@ -1617,6 +1644,8 @@ final class EnglishDataStore {
             self.dailyWordGoal = remote.dailyWordGoal
             self.appearance = remote.appearance
             self.preferSerifPassageFont = remote.preferSerifPassageFont
+            self.englishFontStyle = remote.englishFontStyle
+            self.englishFontSizeScale = remote.englishFontSizeScale
             self.targetGoal = remote.targetGoal
             self.pronunciationAccent = remote.pronunciationAccent
             self.autoSpeakInSpelling = remote.autoSpeakInSpelling
@@ -1775,6 +1804,8 @@ final class EnglishDataStore {
             dailyWordGoal: dailyWordGoal,
             appearance: appearance,
             preferSerifPassageFont: preferSerifPassageFont,
+            englishFontStyle: englishFontStyle,
+            englishFontSizeScale: englishFontSizeScale,
             targetGoal: targetGoal,
             pronunciationAccent: pronunciationAccent,
             autoSpeakInSpelling: autoSpeakInSpelling,
@@ -1806,6 +1837,8 @@ final class EnglishDataStore {
             self.dailyWordGoal = snapshot.dailyWordGoal
             self.appearance = snapshot.appearance
             self.preferSerifPassageFont = snapshot.preferSerifPassageFont
+            self.englishFontStyle = snapshot.englishFontStyle
+            self.englishFontSizeScale = snapshot.englishFontSizeScale
             self.targetGoal = snapshot.targetGoal
             self.pronunciationAccent = snapshot.pronunciationAccent
             self.autoSpeakInSpelling = snapshot.autoSpeakInSpelling

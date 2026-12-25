@@ -1,11 +1,133 @@
 import SwiftUI
 
 enum AppVersion {
-    static let current = "1.0.0"
-    static let build = "10"
+    static let current = "1.0.2"
+    static let build = "12"
     static let repoSlug = "Anymoice/English"
     static let releasesPageURL = URL(string: "https://github.com/Anymoice/English/releases")!
     static let latestDirectIPAURL = URL(string: "https://github.com/Anymoice/English/releases/latest/download/English.ipa")!
+}
+
+enum EnglishFontStyle: String, Codable, CaseIterable, Identifiable, Sendable {
+    case timesNewRoman = "times"
+    case newYork = "serif"
+    case georgia = "georgia"
+    case palatino = "palatino"
+    case baskerville = "baskerville"
+    case sfPro = "sans"
+    case sfRounded = "rounded"
+    case menloMono = "mono"
+
+    var id: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .timesNewRoman: return "Times New Roman"
+        case .newYork: return "New York"
+        case .georgia: return "Georgia"
+        case .palatino: return "Palatino"
+        case .baskerville: return "Baskerville"
+        case .sfPro: return "SF Pro"
+        case .sfRounded: return "SF Rounded"
+        case .menloMono: return "Menlo Mono"
+        }
+    }
+
+    var shortTag: String {
+        switch self {
+        case .timesNewRoman: return "考卷原印"
+        case .newYork: return "现代衬线"
+        case .georgia: return "学术书刊"
+        case .palatino: return "人文书体"
+        case .baskerville: return "英式古典"
+        case .sfPro: return "现代无衬"
+        case .sfRounded: return "柔和圆体"
+        case .menloMono: return "精准等宽"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .timesNewRoman: return "剑雅与考研真题标准印刷体，1:1 还原纸质考卷手感"
+        case .newYork: return "Apple 原生屏显衬线体，高分屏边缘锐利清晰"
+        case .georgia: return "经济学人与学术期刊常用，字怀饱满极易扫读"
+        case .palatino: return "经典人文主义衬线，行气舒展适合长篇精读"
+        case .baskerville: return "传统英式出版衬线，粗细对比优雅富有书卷气"
+        case .sfPro: return "纯净现代无衬线体，紧凑利落无装饰干扰"
+        case .sfRounded: return "温润圆角无衬线体，长时间背词与夜间刷题更柔和"
+        case .menloMono: return "等宽字符对齐，适合拼写核对与长难句成分拆解"
+        }
+    }
+
+    var isSerifFamily: Bool {
+        switch self {
+        case .timesNewRoman, .newYork, .georgia, .palatino, .baskerville:
+            return true
+        case .sfPro, .sfRounded, .menloMono:
+            return false
+        }
+    }
+
+    func font(size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        let isBold = (weight == .bold || weight == .heavy || weight == .black || weight == .semibold)
+        switch self {
+        case .timesNewRoman:
+            return .custom(isBold ? "TimesNewRomanPS-BoldMT" : "TimesNewRomanPSMT", size: size)
+        case .newYork:
+            return .system(size: size, weight: weight, design: .serif)
+        case .georgia:
+            return .custom(isBold ? "Georgia-Bold" : "Georgia", size: size)
+        case .palatino:
+            return .custom(isBold ? "Palatino-Bold" : "Palatino-Roman", size: size)
+        case .baskerville:
+            if weight == .semibold || weight == .medium {
+                return .custom("Baskerville-SemiBold", size: size)
+            }
+            return .custom(isBold ? "Baskerville-Bold" : "Baskerville", size: size)
+        case .sfPro:
+            return .system(size: size, weight: weight, design: .default)
+        case .sfRounded:
+            return .system(size: size, weight: weight, design: .rounded)
+        case .menloMono:
+            return .system(size: size, weight: weight, design: .monospaced)
+        }
+    }
+}
+
+enum EnglishFontSizeScale: String, Codable, CaseIterable, Identifiable, Sendable {
+    case compact = "compact"
+    case standard = "standard"
+    case comfortable = "comfortable"
+    case large = "large"
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .compact: return "紧凑"
+        case .standard: return "标准"
+        case .comfortable: return "舒适"
+        case .large: return "大字"
+        }
+    }
+
+    var delta: CGFloat {
+        switch self {
+        case .compact: return -1.5
+        case .standard: return 0.0
+        case .comfortable: return 1.5
+        case .large: return 3.0
+        }
+    }
+
+    var pointPreview: String {
+        switch self {
+        case .compact: return "14.5pt"
+        case .standard: return "16pt"
+        case .comfortable: return "17.5pt"
+        case .large: return "19pt"
+        }
+    }
 }
 
 enum EnglishPalette {

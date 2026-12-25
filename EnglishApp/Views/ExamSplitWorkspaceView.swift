@@ -56,6 +56,7 @@ final class ExamSessionController {
     var isSubmitted: Bool = false
     var translationMode: TranslationVisibility = .tapToReveal
     var useSerifTypography: Bool
+    var showingTypographyPopover: Bool = false
 
     var preferSideBySideOnWideScreen: Bool = true
     var leftSplitRatio: CGFloat = 0.52
@@ -387,6 +388,27 @@ struct ExamSplitWorkspaceView: View {
             }
 
             Button {
+                session.showingTypographyPopover.toggle()
+            } label: {
+                HStack(spacing: 3) {
+                    Text("Aa")
+                        .font(dataStore.englishFontStyle.font(size: 13, weight: .bold))
+                    Text(dataStore.englishFontStyle.shortTag)
+                        .font(.system(size: 10.5, weight: .semibold))
+                }
+                .padding(.horizontal, 8.5)
+                .padding(.vertical, 5.5)
+                .background(EnglishPalette.subtleFill(for: colorScheme))
+                .foregroundStyle(EnglishPalette.ink)
+                .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $bindableSession.showingTypographyPopover) {
+                readerTypographyPopover
+                    .presentationCompactAdaptation(.popover)
+            }
+
+            Button {
                 withAnimation(.easeOut(duration: 0.16)) {
                     session.translationMode = session.translationMode.nextMode
                 }
@@ -520,7 +542,7 @@ struct ExamSplitWorkspaceView: View {
                         }
 
                         Text(document.title)
-                            .font(.system(size: 17.5, weight: .bold, design: .serif))
+                            .font(dataStore.englishFontStyle.font(size: 17.5 + dataStore.englishFontSizeScale.delta, weight: .bold))
                             .foregroundStyle(EnglishPalette.ink)
                     }
                     .padding(.horizontal, 4)
@@ -659,7 +681,7 @@ struct ExamSplitWorkspaceView: View {
                 HStack {
                     Spacer()
                     Text(signOff)
-                        .font(.system(size: 15.5, weight: .regular, design: session.useSerifTypography ? .serif : .default))
+                        .font(dataStore.englishFontStyle.font(size: 15.5 + dataStore.englishFontSizeScale.delta, weight: .regular))
                         .multilineTextAlignment(.trailing)
                         .lineSpacing(3)
                         .foregroundStyle(EnglishPalette.ink)
@@ -745,13 +767,16 @@ struct ExamSplitWorkspaceView: View {
         collectedSet: Set<String>,
         isHeadline: Bool = false
     ) -> some View {
-        let fontDesign: Font.Design = session.useSerifTypography ? .serif : .default
+        let fontStyle = dataStore.englishFontStyle
+        let sizeDelta = dataStore.englishFontSizeScale.delta
+        let fontDesign: Font.Design = fontStyle.isSerifFamily ? .serif : .default
         let transUnderlineMap = kaoyan1TranslationUnderlinedSentences
 
-        return WordFlowLayout(horizontalSpacing: 4.5, verticalSpacing: 5.5) {
+        return WordFlowLayout(horizontalSpacing: 4.5, verticalSpacing: 5.5 + max(0, sizeDelta * 0.5)) {
             ForEach(tokens) { item in
-                let token = item.token
-                if token == "____" || token == "_____" {
+                let rawTok = item.token
+                let token = rawTok.replacingOccurrences(of: "_{3,}", with: "", options: .regularExpression)
+                if token.isEmpty || rawTok == "____" || rawTok == "_____" {
                     EmptyView()
                 } else if let parsedMarker = parseQuestionMarker(from: token) {
                     interactiveBlankOrTranslationMarker(
@@ -775,10 +800,9 @@ struct ExamSplitWorkspaceView: View {
                     } label: {
                         Text(token)
                             .font(
-                                .system(
-                                    size: isHeadline ? 17.5 : 16,
-                                    weight: (isHeadline || isDirectionsHeader || isSelectedWord || isEvidence) ? .bold : .regular,
-                                    design: fontDesign
+                                fontStyle.font(
+                                    size: (isHeadline ? 17.5 : 16.0) + sizeDelta,
+                                    weight: (isHeadline || isDirectionsHeader || isSelectedWord || isEvidence) ? .bold : .regular
                                 )
                             )
                             .foregroundStyle(
@@ -1314,7 +1338,7 @@ struct ExamSplitWorkspaceView: View {
                     }
 
                     Text(question.prompt)
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .font(dataStore.englishFontStyle.font(size: 15.5 + dataStore.englishFontSizeScale.delta * 0.6, weight: .semibold))
                         .lineSpacing(3.5)
                         .foregroundStyle(EnglishPalette.ink)
                         .fixedSize(horizontal: false, vertical: true)
@@ -1555,7 +1579,7 @@ struct ExamSplitWorkspaceView: View {
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text(englishText)
-                        .font(.system(size: 14, weight: (isSelected || (showAnalysis && isAccepted)) ? .semibold : .regular))
+                        .font(dataStore.englishFontStyle.font(size: 14.5 + dataStore.englishFontSizeScale.delta * 0.5, weight: (isSelected || (showAnalysis && isAccepted)) ? .semibold : .regular))
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
 
@@ -1763,7 +1787,7 @@ struct ExamSplitWorkspaceView: View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(entry.lemma)
-                        .font(.system(size: 21, weight: .bold, design: .serif))
+                        .font(dataStore.englishFontStyle.font(size: 21, weight: .bold))
                         .foregroundStyle(EnglishPalette.ink)
                     if !entry.phonetic.isEmpty {
                         Text(entry.phonetic)
@@ -1836,7 +1860,7 @@ struct ExamSplitWorkspaceView: View {
                 let sentAlreadySaved = dataStore.isSentenceSaved(documentId: document.id, sentenceId: sentence.id)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(sentence.text.replacingOccurrences(of: "\n", with: " "))
-                        .font(.system(size: 12, design: .serif))
+                        .font(dataStore.englishFontStyle.font(size: 12.5, weight: .regular))
                         .foregroundStyle(.secondary)
                         .lineLimit(3)
 
@@ -1991,6 +2015,107 @@ struct ExamSplitWorkspaceView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.8) {
             withAnimation { session.savedWordToast = nil }
         }
+    }
+
+    private var readerTypographyPopover: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Text("英语字体与字号排版")
+                        .font(.system(size: 14.5, weight: .bold))
+                        .foregroundStyle(EnglishPalette.ink)
+                    Spacer()
+                    Text("\(dataStore.englishFontStyle.displayName) · \(dataStore.englishFontSizeScale.pointPreview)")
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                }
+
+                // 4-Step Font Size Scale Picker
+                HStack(spacing: 6) {
+                    ForEach(EnglishFontSizeScale.allCases) { scale in
+                        let active = dataStore.englishFontSizeScale == scale
+                        Button {
+                            EnglishHaptics.lightImpact()
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                dataStore.updatePreferences(fontSizeScale: scale)
+                            }
+                        } label: {
+                            VStack(spacing: 1.5) {
+                                Text(scale.label)
+                                    .font(.system(size: 12.5, weight: active ? .bold : .medium))
+                                Text(scale.pointPreview)
+                                    .font(.system(size: 10, design: .monospaced))
+                                    .opacity(0.75)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 6.5)
+                            .background(active ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(active ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+
+                Divider()
+
+                // 8 Built-in English Typefaces List
+                VStack(spacing: 6) {
+                    ForEach(EnglishFontStyle.allCases) { style in
+                        let selected = dataStore.englishFontStyle == style
+                        Button {
+                            EnglishHaptics.lightImpact()
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                dataStore.updatePreferences(fontStyle: style)
+                                session.useSerifTypography = style.isSerifFamily
+                            }
+                        } label: {
+                            HStack(spacing: 10) {
+                                VStack(alignment: .leading, spacing: 2) {
+                                    HStack(spacing: 6) {
+                                        Text(style.displayName)
+                                            .font(style.font(size: 15, weight: .bold))
+                                        Text(style.shortTag)
+                                            .font(.system(size: 10, weight: .bold))
+                                            .padding(.horizontal, 5.5)
+                                            .padding(.vertical, 1.5)
+                                            .background(
+                                                selected
+                                                    ? Color.white.opacity(0.18)
+                                                    : EnglishPalette.logoBrownSoft(for: colorScheme)
+                                            )
+                                            .foregroundStyle(
+                                                selected
+                                                    ? EnglishPalette.invertedInk(for: colorScheme)
+                                                    : EnglishPalette.logoBrown(for: colorScheme)
+                                            )
+                                            .clipShape(Capsule())
+                                    }
+                                    Text(style.subtitle)
+                                        .font(.system(size: 11))
+                                        .opacity(0.78)
+                                        .lineLimit(1)
+                                }
+                                Spacer()
+                                if selected {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 14, weight: .bold))
+                                }
+                            }
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 8.5)
+                            .background(selected ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(selected ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
+                            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(14)
+        }
+        .frame(width: 336)
+        .frame(maxHeight: 440)
     }
 
     private func formatSeconds(_ total: Int) -> String {

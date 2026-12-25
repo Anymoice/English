@@ -27,6 +27,8 @@ struct ProfileTabView: View {
 
                     heatmapCard
 
+                    englishTypographyCard
+
                     recentAttemptsCard
 
                     preferencesGroupCard
@@ -590,6 +592,110 @@ struct ProfileTabView: View {
         }
     }
 
+    private var englishTypographyCard: some View {
+        let activeStyle = dataStore.englishFontStyle
+        let activeScale = dataStore.englishFontSizeScale
+
+        return VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                EnglishSettingIconBadge(symbol: "textformat", useLogoBrown: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("英语文字样式与字号选择")
+                        .font(.system(size: 15.5, weight: .bold))
+                        .foregroundStyle(EnglishPalette.ink)
+                    Text("全局同步应用于真题精读、题干选项、单词卡片与语法例句")
+                        .font(.system(size: 12))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                Spacer()
+            }
+
+            // Live Exam Sentence Typography Preview Box
+            VStack(alignment: .leading, spacing: 5) {
+                HStack {
+                    Text("实时排版预览 · \(activeStyle.displayName) (\(activeScale.pointPreview))")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                    Spacer()
+                    Text(activeStyle.shortTag)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                Text("In 2016, the British professional tennis player Andy Murray was ranked as the world's number one.")
+                    .font(activeStyle.font(size: 16.0 + activeScale.delta, weight: .regular))
+                    .lineSpacing(4)
+                    .foregroundStyle(EnglishPalette.ink)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(EnglishPalette.subtleFill(for: colorScheme))
+            .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+
+            // 4-Step Font Size Scale
+            HStack(spacing: 6) {
+                ForEach(EnglishFontSizeScale.allCases) { scale in
+                    let isSel = activeScale == scale
+                    Button {
+                        EnglishHaptics.lightImpact()
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            dataStore.updatePreferences(fontSizeScale: scale)
+                        }
+                    } label: {
+                        Text("\(scale.label) \(scale.pointPreview)")
+                            .font(.system(size: 12, weight: isSel ? .bold : .medium))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 7)
+                            .background(isSel ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(isSel ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            // 2-Column 8-Typeface Grid
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)],
+                spacing: 8
+            ) {
+                ForEach(EnglishFontStyle.allCases) { style in
+                    let isSel = activeStyle == style
+                    Button {
+                        EnglishHaptics.lightImpact()
+                        withAnimation(.easeOut(duration: 0.15)) {
+                            dataStore.updatePreferences(fontStyle: style)
+                        }
+                    } label: {
+                        VStack(alignment: .leading, spacing: 3) {
+                            HStack {
+                                Text(style.displayName)
+                                    .font(style.font(size: 14.5, weight: .bold))
+                                    .lineLimit(1)
+                                Spacer(minLength: 2)
+                                if isSel {
+                                    Image(systemName: "checkmark.circle.fill")
+                                        .font(.system(size: 12.5, weight: .bold))
+                                }
+                            }
+                            Text(style.shortTag)
+                                .font(.system(size: 11, weight: .medium))
+                                .opacity(0.76)
+                        }
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 9)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(isSel ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(isSel ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(16)
+        .englishFlatCard(cornerRadius: 16)
+    }
+
     private var recentAttemptsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
@@ -703,20 +809,7 @@ struct ProfileTabView: View {
                 .font(.subheadline.monospacedDigit().weight(.semibold))
             }
 
-            Divider()
 
-            HStack(spacing: 10) {
-                EnglishSettingIconBadge(symbol: "textformat")
-                Toggle(
-                    "真题原文启用衬线学术排版",
-                    isOn: Binding(
-                        get: { dataStore.preferSerifPassageFont },
-                        set: { dataStore.updatePreferences(preferSerif: $0) }
-                    )
-                )
-                .font(.subheadline)
-                .tint(EnglishPalette.logoBrown(for: colorScheme))
-            }
 
             Divider()
 

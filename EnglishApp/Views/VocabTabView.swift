@@ -145,7 +145,7 @@ struct ExamCorpusConcordanceBlock: View {
                                     accent: EnglishPalette.logoBrown(for: colorScheme)
                                 )
                             )
-                            .font(.system(size: 14.5, design: .serif))
+                            .font(dataStore.englishFontStyle.font(size: 14.5, weight: .regular))
                             .lineSpacing(3.5)
                             .foregroundStyle(EnglishPalette.ink)
 
@@ -442,7 +442,7 @@ struct VocabTabView: View {
                 if hits.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(fallback.lemma)
-                            .font(.system(size: 20, weight: .bold, design: .serif))
+                            .font(dataStore.englishFontStyle.font(size: 20, weight: .bold))
                             .foregroundStyle(EnglishPalette.ink)
                         Text(fallback.definition)
                             .font(.subheadline)
@@ -464,7 +464,7 @@ struct VocabTabView: View {
                             VStack(alignment: .leading, spacing: 6) {
                                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                                     Text(word.lemma)
-                                        .font(.system(size: 18, weight: .bold, design: .serif))
+                                        .font(dataStore.englishFontStyle.font(size: 18, weight: .bold))
                                         .foregroundStyle(EnglishPalette.ink)
                                     if !word.phonetic.isEmpty {
                                         Text(word.phonetic)
@@ -829,7 +829,7 @@ struct VocabDeskView: View {
                 .overlay(alignment: .bottomLeading) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(book.stage.coverCode)
-                            .font(.system(size: 11.5, weight: .bold, design: .serif))
+                            .font(dataStore.englishFontStyle.font(size: 11.5, weight: .bold))
                             .foregroundStyle(EnglishPalette.ink)
                         Rectangle()
                             .fill(isCurrent ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink.opacity(0.35))
@@ -1154,7 +1154,7 @@ struct WordBookDetailView: View {
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
 
                 Text(row.lemma)
-                    .font(.system(size: 17, weight: .bold, design: .serif))
+                    .font(dataStore.englishFontStyle.font(size: 17, weight: .bold))
                     .foregroundStyle(EnglishPalette.ink)
 
                 if !row.phonetic.isEmpty {
@@ -1270,7 +1270,7 @@ struct WordEntryDetailSheet: View {
                         }
 
                         Text(word.lemma)
-                            .font(.system(size: 32, weight: .bold, design: .serif))
+                            .font(dataStore.englishFontStyle.font(size: 32, weight: .bold))
                             .foregroundStyle(EnglishPalette.ink)
 
                         HStack(spacing: 10) {
@@ -1516,7 +1516,7 @@ struct VocabStudySessionView: View {
 
                         VStack(alignment: .leading, spacing: 6) {
                             Text(word.lemma)
-                                .font(.system(size: 34, weight: .bold, design: .serif))
+                                .font(dataStore.englishFontStyle.font(size: 34, weight: .bold))
                                 .foregroundStyle(EnglishPalette.ink)
 
                             HStack(spacing: 10) {
@@ -1551,7 +1551,7 @@ struct VocabStudySessionView: View {
                                 Divider()
                                 VStack(alignment: .leading, spacing: 6) {
                                     Text(VocabTextHighlighter.highlightedSentence(frontEx.en, lemma: word.lemma, accent: EnglishPalette.logoBrown(for: colorScheme)))
-                                        .font(.system(size: 16, weight: .regular, design: .serif))
+                                        .font(dataStore.englishFontStyle.font(size: 16, weight: .regular))
                                         .lineSpacing(4)
                                         .foregroundStyle(EnglishPalette.ink)
                                 }
@@ -1708,7 +1708,7 @@ struct VocabStudySessionView: View {
                             Divider()
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(VocabTextHighlighter.maskedSentence(ex.en, lemma: word.lemma))
-                                    .font(.system(size: 15.5, design: .serif))
+                                    .font(dataStore.englishFontStyle.font(size: 15.5, weight: .regular))
                                     .lineSpacing(3.5)
                                     .foregroundStyle(EnglishPalette.ink.opacity(0.9))
                                 if !ex.zh.isEmpty {
@@ -1757,7 +1757,7 @@ struct VocabStudySessionView: View {
                         #else
                         TextField("在此拼写英文单词或短语...", text: $bindableSession.spellingInput)
                             .textFieldStyle(.plain)
-                            .font(.system(size: 22, weight: .bold, design: .serif))
+                            .font(dataStore.englishFontStyle.font(size: 22, weight: .bold))
                             .padding(.horizontal, 14)
                             .padding(.vertical, 12)
                             .background(EnglishPalette.subtleFill(for: colorScheme))
@@ -1777,7 +1777,7 @@ struct VocabStudySessionView: View {
                                 Image(systemName: "checkmark.circle.fill")
                                     .foregroundStyle(EnglishPalette.ink)
                                 Text("拼写正确：\(matched)")
-                                    .font(.system(size: 15, weight: .bold, design: .serif))
+                                    .font(dataStore.englishFontStyle.font(size: 15, weight: .bold))
                                     .foregroundStyle(EnglishPalette.ink)
                             }
                             .padding(.top, 2)
@@ -1789,7 +1789,7 @@ struct VocabStudySessionView: View {
                                         .font(.caption)
                                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                                     Text(typed)
-                                        .font(.system(size: 15, weight: .semibold, design: .serif))
+                                        .font(dataStore.englishFontStyle.font(size: 15, weight: .semibold))
                                         .strikethrough(true, color: EnglishPalette.logoBrown(for: colorScheme))
                                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                                 }
@@ -1798,7 +1798,7 @@ struct VocabStudySessionView: View {
                                         .font(.caption)
                                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                                     Text(expected)
-                                        .font(.system(size: 17, weight: .bold, design: .serif))
+                                        .font(dataStore.englishFontStyle.font(size: 17, weight: .bold))
                                         .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                                 }
                                 Text("已加入本组末尾重拼，请对照正确拼写再练一次。")
@@ -1947,6 +1947,7 @@ struct VocabStudySessionView: View {
 
 struct VocabSevenDimensionsDetailView: View {
     let word: VocabWord
+    @Environment(EnglishDataStore.self) private var dataStore
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
@@ -2012,7 +2013,7 @@ struct VocabSevenDimensionsDetailView: View {
                         ForEach(Array(word.collocations.enumerated()), id: \.element.id) { idx, col in
                             VStack(alignment: .leading, spacing: 2.5) {
                                 Text(col.word)
-                                    .font(.system(size: 15, weight: .semibold, design: .serif))
+                                    .font(dataStore.englishFontStyle.font(size: 15, weight: .semibold))
                                     .foregroundStyle(EnglishPalette.ink)
                                 Text(col.meaning)
                                     .font(.system(size: 13))
@@ -2038,7 +2039,7 @@ struct VocabSevenDimensionsDetailView: View {
                         ForEach(Array(allExamples.enumerated()), id: \.element.id) { idx, ex in
                             VStack(alignment: .leading, spacing: 5) {
                                 Text(VocabTextHighlighter.highlightedSentence(ex.en, lemma: word.lemma, accent: EnglishPalette.logoBrown(for: colorScheme)))
-                                    .font(.system(size: 15.5, weight: .regular, design: .serif))
+                                    .font(dataStore.englishFontStyle.font(size: 15.5, weight: .regular))
                                     .lineSpacing(4)
                                     .foregroundStyle(EnglishPalette.ink)
 
@@ -2076,7 +2077,7 @@ struct VocabSevenDimensionsDetailView: View {
                 ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
                         Text(item.word)
-                            .font(.system(size: 15, weight: .semibold, design: .serif))
+                            .font(dataStore.englishFontStyle.font(size: 15, weight: .semibold))
                             .foregroundStyle(EnglishPalette.ink)
                             .frame(minWidth: 94, alignment: .leading)
 

@@ -393,7 +393,7 @@ struct GrammarTopicDetailView: View {
                                         .font(.system(size: 12, weight: .bold))
                                         .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                                     Text(pair.wrong)
-                                        .font(.system(size: 14.5, design: .serif))
+                                        .font(dataStore.englishFontStyle.font(size: 14.5, weight: .regular))
                                         .strikethrough(true, color: EnglishPalette.logoBrown(for: colorScheme).opacity(0.75))
                                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                                 }
@@ -403,7 +403,7 @@ struct GrammarTopicDetailView: View {
                                         .font(.system(size: 12, weight: .bold))
                                         .foregroundStyle(EnglishPalette.ink)
                                     Text(pair.right)
-                                        .font(.system(size: 15.5, weight: .semibold, design: .serif))
+                                        .font(dataStore.englishFontStyle.font(size: 15.5, weight: .semibold))
                                         .lineSpacing(3)
                                         .foregroundStyle(EnglishPalette.ink)
                                 }
@@ -429,7 +429,7 @@ struct GrammarTopicDetailView: View {
                     ForEach(Array(topic.examples.enumerated()), id: \.offset) { idx, ex in
                         VStack(alignment: .leading, spacing: 7) {
                             Text(ex.en)
-                                .font(.system(size: 17, weight: .medium, design: .serif))
+                                .font(dataStore.englishFontStyle.font(size: 17, weight: .medium))
                                 .lineSpacing(4.5)
                                 .foregroundStyle(EnglishPalette.ink)
 
@@ -576,7 +576,7 @@ struct GrammarTopicDetailView: View {
                     }
 
                     Text(quiz.question)
-                        .font(.system(size: 15.5, weight: .medium, design: .serif))
+                        .font(dataStore.englishFontStyle.font(size: 15.5, weight: .medium))
                         .lineSpacing(4)
                         .foregroundStyle(EnglishPalette.ink)
 
@@ -794,7 +794,7 @@ struct GrammarMockDrillSessionView: View {
                         }
 
                         Text(entry.quiz.question)
-                            .font(.system(size: 17, weight: .medium, design: .serif))
+                            .font(dataStore.englishFontStyle.font(size: 17, weight: .medium))
                             .lineSpacing(4.5)
                             .foregroundStyle(EnglishPalette.ink)
 
