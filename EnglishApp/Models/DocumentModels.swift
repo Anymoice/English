@@ -20,7 +20,7 @@ enum DocumentSourceType: String, Codable, CaseIterable, Identifiable, Sendable {
         case .kaoyan2: return "考研英语（二）"
         case .cet4: return "大学英语四级"
         case .cet6: return "大学英语六级"
-        case .ielts: return "雅思学术阅读"
+        case .ielts: return "雅思学术真题"
         case .cetLegacy: return "四六级真题"
         }
     }

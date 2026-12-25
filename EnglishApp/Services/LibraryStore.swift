@@ -945,7 +945,7 @@ final class LibraryStore: ExamPackSyncReloadable {
         }
     }
 
-    // MARK: - Bundle & Multi-Paper Bank Loading
+    // MARK: - Bundle & Multi-Paper Bank Loading (with Private UserPacks & Figures Sync)
     private var userPacksDirectory: URL? {
         guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             return nil
@@ -955,38 +955,142 @@ final class LibraryStore: ExamPackSyncReloadable {
         return dir
     }
 
+    private func seedFromWorkspaceUserPacksIfPresent() {
+        let fm = FileManager.default
+        guard let targetDir = userPacksDirectory else { return }
+        let targetFiguresDir = targetDir.appendingPathComponent("Figures", isDirectory: true)
+        try? fm.createDirectory(at: targetFiguresDir, withIntermediateDirectories: true)
+
+        var candidateDirs: [URL] = []
+        if let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
+            candidateDirs.append(docs.appendingPathComponent("UserPacks", isDirectory: true))
+        }
+        #if os(macOS)
+        candidateDirs.append(URL(fileURLWithPath: "/Users/zuodehui/English/UserPacks", isDirectory: true))
+        candidateDirs.append(URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("UserPacks", isDirectory: true))
+        #endif
+
+        for srcDir in candidateDirs where fm.fileExists(atPath: srcDir.path) {
+            if let items = try? fm.contentsOfDirectory(at: srcDir, includingPropertiesForKeys: [.contentModificationDateKey]) {
+                for item in items where item.pathExtension.lowercased() == "json" {
+                    let dst = targetDir.appendingPathComponent(item.lastPathComponent)
+                    let srcMTime = (try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                    let dstMTime = (try? dst.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                    if !fm.fileExists(atPath: dst.path) || srcMTime > dstMTime {
+                        try? fm.removeItem(at: dst)
+                        try? fm.copyItem(at: item, to: dst)
+                    }
+                }
+            }
+            let srcFigDir = srcDir.appendingPathComponent("Figures", isDirectory: true)
+            if fm.fileExists(atPath: srcFigDir.path),
+               let figs = try? fm.contentsOfDirectory(at: srcFigDir, includingPropertiesForKeys: [.contentModificationDateKey]) {
+                for fig in figs {
+                    let ext = fig.pathExtension.lowercased()
+                    guard ext == "jpg" || ext == "jpeg" || ext == "png" else { continue }
+                    let dst = targetFiguresDir.appendingPathComponent(fig.lastPathComponent)
+                    let srcMTime = (try? fig.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                    let dstMTime = (try? dst.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                    if !fm.fileExists(atPath: dst.path) || srcMTime > dstMTime {
+                        try? fm.removeItem(at: dst)
+                        try? fm.copyItem(at: fig, to: dst)
+                    }
+                }
+            }
+        }
+    }
+
+    func ieltsBookNumber(forYear year: Int) -> Int? {
+        if let sample = papers(inYear: year).first,
+           sample.id.hasPrefix("cam"),
+           sample.id.count >= 5,
+           let b = Int(sample.id.dropFirst(3).prefix(2)) {
+            return b
+        }
+        return nil
+    }
+
+    func sidebarLabel(forYear year: Int) -> String {
+        if selectedExamSubject == .ielts, let b = ieltsBookNumber(forYear: year) {
+            return "剑\(b)"
+        }
+        return String(year)
+    }
+
+    func sidebarHeaderTitle(forYear year: Int) -> String {
+        if selectedExamSubject == .ielts, let b = ieltsBookNumber(forYear: year) {
+            return "剑桥雅思 \(b)"
+        }
+        return "\(String(year)) 年"
+    }
+
     func loadAllDocuments() {
-        var loaded: [ArticleDocument] = []
+        seedFromWorkspaceUserPacksIfPresent()
+
+        var externalLoaded: [ArticleDocument] = []
+        var bundledLoaded: [ArticleDocument] = []
         var seenIds: Set<String> = []
         let rootURLs = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
         let subURLs = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: "SampleBundles") ?? []
         var externalURLs: [URL] = []
         if let dir = userPacksDirectory,
            let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
-            externalURLs = items.filter { $0.pathExtension.lowercased() == "json" }
+            externalURLs = items.filter { $0.pathExtension.lowercased() == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
         }
 
         let skipNames: Set<String> = ["vocab_catalog.json", "vocab_packs.json", "grammar_compendium.json"]
         let decoder = JSONDecoder()
-        for url in (externalURLs + rootURLs + subURLs) {
+
+        for url in externalURLs {
             let fname = url.lastPathComponent
             if skipNames.contains(fname) { continue }
             guard let data = try? Data(contentsOf: url) else { continue }
             if let multiDocs = try? decoder.decode([ArticleDocument].self, from: data) {
                 for doc in multiDocs where !seenIds.contains(doc.id) {
                     seenIds.insert(doc.id)
-                    loaded.append(doc)
+                    externalLoaded.append(doc)
                 }
             } else if let singleDoc = try? decoder.decode(ArticleDocument.self, from: data),
                       !seenIds.contains(singleDoc.id) {
                 seenIds.insert(singleDoc.id)
-                loaded.append(singleDoc)
+                externalLoaded.append(singleDoc)
             }
         }
-        documents = loaded.sorted { lhs, rhs in
+
+        let hasExternalIELTS = externalLoaded.contains { $0.sourceType == .ielts }
+
+        for url in (rootURLs + subURLs) {
+            let fname = url.lastPathComponent
+            if skipNames.contains(fname) { continue }
+            guard let data = try? Data(contentsOf: url) else { continue }
+            if let multiDocs = try? decoder.decode([ArticleDocument].self, from: data) {
+                for doc in multiDocs where !seenIds.contains(doc.id) {
+                    if hasExternalIELTS && doc.sourceType == .ielts { continue }
+                    seenIds.insert(doc.id)
+                    bundledLoaded.append(doc)
+                }
+            } else if let singleDoc = try? decoder.decode(ArticleDocument.self, from: data),
+                      !seenIds.contains(singleDoc.id) {
+                if hasExternalIELTS && singleDoc.sourceType == .ielts { continue }
+                seenIds.insert(singleDoc.id)
+                bundledLoaded.append(singleDoc)
+            }
+        }
+
+        documents = (externalLoaded + bundledLoaded).sorted { lhs, rhs in
             if lhs.year != rhs.year { return lhs.year > rhs.year }
             return lhs.sectionOrder < rhs.sectionOrder
         }
+    }
+
+    @discardableResult
+    func importDocuments(from urls: [URL]) throws -> Int {
+        var count = 0
+        for u in urls {
+            _ = try importDocument(from: u)
+            count += 1
+        }
+        return count
     }
 
     func loadGrammarCompendium() {

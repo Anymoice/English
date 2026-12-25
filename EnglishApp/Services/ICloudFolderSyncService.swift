@@ -355,8 +355,12 @@ final class ICloudFolderSyncService {
         guard let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
         let localPacksDir = appSupport.appendingPathComponent("EnglishPacks", isDirectory: true)
         let cloudPacksDir = cloudFolder.appendingPathComponent(Self.packsSubfolderName, isDirectory: true)
+        let localFiguresDir = localPacksDir.appendingPathComponent("Figures", isDirectory: true)
+        let cloudFiguresDir = cloudPacksDir.appendingPathComponent("Figures", isDirectory: true)
         try? fm.createDirectory(at: localPacksDir, withIntermediateDirectories: true)
         try? fm.createDirectory(at: cloudPacksDir, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: localFiguresDir, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: cloudFiguresDir, withIntermediateDirectories: true)
 
         let localFiles = (try? fm.contentsOfDirectory(at: localPacksDir, includingPropertiesForKeys: nil))?
             .filter { $0.pathExtension.lowercased() == "json" } ?? []
@@ -364,6 +368,15 @@ final class ICloudFolderSyncService {
             let dst = cloudPacksDir.appendingPathComponent(lf.lastPathComponent)
             if !fm.fileExists(atPath: dst.path) {
                 try? fm.copyItem(at: lf, to: dst)
+            }
+        }
+
+        let localFigs = (try? fm.contentsOfDirectory(at: localFiguresDir, includingPropertiesForKeys: nil))?
+            .filter { ["jpg", "jpeg", "png"].contains($0.pathExtension.lowercased()) } ?? []
+        for fig in localFigs {
+            let dst = cloudFiguresDir.appendingPathComponent(fig.lastPathComponent)
+            if !fm.fileExists(atPath: dst.path) {
+                try? fm.copyItem(at: fig, to: dst)
             }
         }
 
@@ -379,6 +392,17 @@ final class ICloudFolderSyncService {
                 }
             }
         }
+
+        let cloudFigs = (try? fm.contentsOfDirectory(at: cloudFiguresDir, includingPropertiesForKeys: nil)) ?? []
+        for cfig in cloudFigs {
+            try? fm.startDownloadingUbiquitousItem(at: cfig)
+            guard ["jpg", "jpeg", "png"].contains(cfig.pathExtension.lowercased()) else { continue }
+            let dst = localFiguresDir.appendingPathComponent(cfig.lastPathComponent)
+            if !fm.fileExists(atPath: dst.path) {
+                try? fm.copyItem(at: cfig, to: dst)
+            }
+        }
+
         if importedNewFromCloud {
             libraryStore?.loadAllDocuments()
             libraryStore?.syncValidSidebarYear()

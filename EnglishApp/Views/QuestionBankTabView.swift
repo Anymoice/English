@@ -25,11 +25,11 @@ struct QuestionBankTabView: View {
         .fileImporter(
             isPresented: $bindableLibrary.showingImporter,
             allowedContentTypes: [.json],
-            allowsMultipleSelection: false
+            allowsMultipleSelection: true
         ) { result in
-            if case .success(let urls) = result, let first = urls.first {
+            if case .success(let urls) = result, !urls.isEmpty {
                 do {
-                    _ = try library.importDocument(from: first)
+                    _ = try library.importDocuments(from: urls)
                     if cloudSync.isConnected {
                         cloudSync.syncNow(dataStore: dataStore, libraryStore: library)
                     }
@@ -228,9 +228,11 @@ struct QuestionBankTabView: View {
         let yearTotalQs = activePapers.reduce(0) { $0 + $1.allQuestions.count }
         let scaledSummary = library.scaledYearScore(year: library.activeSidebarYear, dataStore: dataStore)
 
+        let isIELTS = library.selectedExamSubject == .ielts
+
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
-                Text("\(String(library.activeSidebarYear)) 年")
+                Text(library.sidebarHeaderTitle(forYear: library.activeSidebarYear))
                     .font(.system(size: 12, weight: .bold))
                     .monospacedDigit()
                     .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
@@ -239,13 +241,13 @@ struct QuestionBankTabView: View {
                     .monospacedDigit()
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 Spacer()
-                if let scaledSummary {
+                if let scaledSummary, !isIELTS {
                     Text(String(format: "套卷估分 %.1f / %.0f 分", scaledSummary.earnedPoints, scaledSummary.attemptedMaxPoints))
                         .font(.system(size: 11, weight: .bold))
                         .monospacedDigit()
                         .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
                 } else {
-                    Text("共 \(years.count) 年")
+                    Text(isIELTS ? "共 \(years.count) 册" : "共 \(years.count) 年")
                         .font(.system(size: 11, weight: .medium))
                         .monospacedDigit()
                         .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
@@ -297,7 +299,7 @@ struct QuestionBankTabView: View {
 
                         if doneInActiveYear > 0 {
                             HStack(spacing: 8) {
-                                Text("需要重刷本年真题？")
+                                Text(isIELTS ? "需要重刷本册真题？" : "需要重刷本年真题？")
                                     .font(.system(size: 11.5))
                                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
 
@@ -306,7 +308,7 @@ struct QuestionBankTabView: View {
                                     dataStore.clearAttempts(forDocumentIds: ids)
                                     library.resetSessions(forDocumentIds: ids)
                                 } label: {
-                                    Text("重置本年")
+                                    Text(isIELTS ? "重置本册" : "重置本年")
                                         .font(.system(size: 11.5, weight: .bold))
                                         .padding(.horizontal, 10)
                                         .padding(.vertical, 5)
@@ -339,8 +341,8 @@ struct QuestionBankTabView: View {
         } label: {
             VStack(spacing: 1.5) {
                 HStack(spacing: 2.5) {
-                    Text(String(year))
-                        .font(.system(size: 14, weight: .bold, design: .serif))
+                    Text(library.sidebarLabel(forYear: year))
+                        .font(.system(size: 13.5, weight: .bold, design: .serif))
                         .monospacedDigit()
                     if allDone {
                         Circle()
@@ -384,7 +386,7 @@ struct QuestionBankTabView: View {
                     }
 
                 VStack(alignment: .leading, spacing: 2.5) {
-                    Text(showYearPrefix ? "\(String(doc.year)) · \(doc.sectionName)" : doc.sectionName)
+                    Text(showYearPrefix ? "\(library.sidebarLabel(forYear: doc.year)) · \(doc.sectionName)" : doc.sectionName)
                         .font(.system(size: 14.5, weight: .bold))
                         .foregroundStyle(EnglishPalette.ink)
                         .lineLimit(1)

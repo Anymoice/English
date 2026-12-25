@@ -201,7 +201,15 @@ enum BundledExamFigureLoader {
         let base = ns.deletingPathExtension
         let ext = ns.pathExtension.isEmpty ? "jpg" : ns.pathExtension
 
+        let appSupportFig = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("EnglishPacks/Figures/\(filename)")
+        let docsFig = fm.urls(for: .documentDirectory, in: .userDomainMask).first?
+            .appendingPathComponent("UserPacks/Figures/\(filename)")
         let candidates: [URL?] = [
+            appSupportFig,
+            docsFig,
+            URL(fileURLWithPath: "/Users/zuodehui/English/UserPacks/Figures/\(filename)"),
+            URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("UserPacks/Figures/\(filename)"),
             Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "SampleBundles/ExamFigures"),
             Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "ExamFigures"),
             Bundle.main.url(forResource: base, withExtension: ext, subdirectory: "SampleBundles"),
@@ -348,7 +356,10 @@ struct ExamSplitWorkspaceView: View {
                 HStack(spacing: 3) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 14, weight: .bold))
-                    Text("\(String(document.year))·\(document.sectionName)")
+                    let prefixLabel = (document.id.hasPrefix("cam") && document.id.count >= 5)
+                        ? "剑\(Int(document.id.dropFirst(3).prefix(2)) ?? document.year)"
+                        : String(document.year)
+                    Text("\(prefixLabel)·\(document.sectionName)")
                         .font(.system(size: 14, weight: .bold))
                         .lineLimit(1)
                 }
@@ -1438,7 +1449,7 @@ struct ExamSplitWorkspaceView: View {
                 .split { $0.isWhitespace || $0.isNewline }
                 .filter { $0.contains(where: \.isASCII) }
                 .count
-            let isWritingSection = document.sectionName.contains("写作") || document.id.contains("writing")
+            let isWritingSection = document.sectionName.contains("写作") || document.sectionName.contains("Writing") || document.id.contains("writing") || document.sectionBadge == "W1" || document.sectionBadge == "W2"
 
             VStack(alignment: .leading, spacing: 8) {
                 TextField(
@@ -1965,7 +1976,7 @@ struct ExamSplitWorkspaceView: View {
     }
 
     private var writingWordTargetHint: String {
-        if document.sourceType == .ielts { return "不少于 250 词" }
+        if document.sourceType == .ielts { return document.sectionBadge == "W1" ? "不少于 150 词（建议 160–190 词）" : "不少于 250 词（建议 260–290 词）" }
         if document.sourceType == .cet4 { return "120–180 词" }
         if document.sourceType == .cet6 { return "150–200 词" }
         if document.sectionName.contains("Part A") { return "约 100 词（90–120 词佳）" }
