@@ -229,6 +229,7 @@ struct QuestionBankTabView: View {
         let scaledSummary = library.scaledYearScore(year: library.activeSidebarYear, dataStore: dataStore)
 
         let isIELTS = library.selectedExamSubject == .ielts
+        let isCET = (library.selectedExamSubject == .cet4 || library.selectedExamSubject == .cet6)
 
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 4) {
@@ -241,7 +242,7 @@ struct QuestionBankTabView: View {
                     .monospacedDigit()
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                 Spacer()
-                if let scaledSummary, !isIELTS {
+                if let scaledSummary, !isIELTS, !isCET {
                     Text(String(format: "套卷估分 %.1f / %.0f 分", scaledSummary.earnedPoints, scaledSummary.attemptedMaxPoints))
                         .font(.system(size: 11, weight: .bold))
                         .monospacedDigit()
@@ -302,6 +303,14 @@ struct QuestionBankTabView: View {
                                     sectionPaperRowCard(doc: doc, showYearPrefix: false)
                                 }
                             }
+                        } else if isCET {
+                            let setSummaries = library.cetSetScoreSummaries(year: library.activeSidebarYear, dataStore: dataStore)
+                            ForEach(Array(setSummaries.enumerated()), id: \.element.id) { idx, cSummary in
+                                cetSetHeaderAndScoreCard(summary: cSummary, isFirst: idx == 0)
+                                ForEach(cSummary.docs) { doc in
+                                    sectionPaperRowCard(doc: doc, showYearPrefix: false)
+                                }
+                            }
                         } else {
                             ForEach(activePapers) { doc in
                                 sectionPaperRowCard(doc: doc, showYearPrefix: false)
@@ -337,6 +346,56 @@ struct QuestionBankTabView: View {
             }
             .padding(.horizontal, 14)
         }
+    }
+
+    @ViewBuilder
+    private func cetSetHeaderAndScoreCard(summary: CETSetScoreSummary, isFirst: Bool) -> some View {
+        HStack(spacing: 7) {
+            Text(summary.displayTitle)
+                .font(.system(size: 12.5, weight: .bold, design: .serif))
+                .foregroundStyle(EnglishPalette.ink)
+
+            if let proj = summary.projected710 {
+                let isFull = summary.completedSections >= summary.totalSections && summary.totalSections >= 5
+                let finalScore = isFull ? summary.earned710 : proj
+                let passed = finalScore >= 425.0
+                let tag = finalScore >= 550.0 ? "优秀" : (passed ? "过级" : "待冲刺")
+                Text(
+                    isFull
+                        ? String(format: "总评 %.0f / 710 (%@)", finalScore, tag)
+                        : String(format: "预估 %.0f / 710 (%d/%d节)", finalScore, summary.completedSections, summary.totalSections)
+                )
+                .font(.system(size: 10.5, weight: .bold))
+                .monospacedDigit()
+                .padding(.horizontal, 7.5)
+                .padding(.vertical, 2.5)
+                .background(passed ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+                .foregroundStyle(passed ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+                .clipShape(Capsule())
+            }
+
+            Spacer(minLength: 4)
+
+            if let firstDoc = summary.docs.first, summary.completedSections == 0 {
+                Button {
+                    let sess = library.examSession(for: firstDoc, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
+                    sess.practiceMode = .timedMock
+                    library.activeExamDocument = firstDoc
+                } label: {
+                    HStack(spacing: 2.5) {
+                        Image(systemName: "timer")
+                            .font(.system(size: 9.5, weight: .bold))
+                        Text("整套连刷")
+                            .font(.system(size: 10.5, weight: .semibold))
+                    }
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6.5)
+        .padding(.top, isFirst ? 0 : 4)
     }
 
     @ViewBuilder

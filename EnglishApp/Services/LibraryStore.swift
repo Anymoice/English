@@ -103,6 +103,22 @@ struct IELTSTestBandSummary: Identifiable {
     }
 }
 
+struct CETSetScoreSummary: Identifiable {
+    let setKey: String
+    let month: Int
+    let setNumber: Int
+    let displayTitle: String
+    let earned710: Double
+    let attemptedMax710: Double
+    let fullMax710: Double
+    let projected710: Double?
+    let completedSections: Int
+    let totalSections: Int
+    let docs: [ArticleDocument]
+
+    var id: String { setKey }
+}
+
 enum VocabSessionPhase: Equatable {
     case memorizing
     case spelling
@@ -287,7 +303,6 @@ final class VocabStudySessionController: Identifiable {
     func checkCurrentSpelling(expectedLemma: String) -> Bool {
         let typed = Self.normalizeSpelling(spellingInput)
         let expected = Self.normalizeSpelling(expectedLemma)
-        // Also strip parenthetical placeholders like "sb." / "(sth.)" if present in phrasebooks
         let simplifiedExpected = Self.normalizeSpelling(
             expectedLemma.replacingOccurrences(of: "\\([^)]*\\)", with: " ", options: .regularExpression)
         )
@@ -695,6 +710,104 @@ final class LibraryStore: ExamPackSyncReloadable {
         )
     }
 
+    // MARK: - Official CET-4 / CET-6 710-Point Score Conversion & Set Grouping
+
+    static func cetSectionMaxPoints710(for doc: ArticleDocument) -> Double {
+        let badge = doc.sectionBadge
+        if badge == "听" { return 248.5 }
+        if badge == "选" || badge == "完" { return 35.5 }
+        if badge == "配" { return 71.0 }
+        if badge.hasPrefix("读") { return 71.0 }
+        if badge == "作" { return 106.5 }
+        if badge == "译" { return 106.5 }
+        return 71.0
+    }
+
+    static func cetSetIdentity(for doc: ArticleDocument) -> (key: String, month: Int, setNumber: Int, title: String) {
+        // Match IDs like cet4_2025_06_s1_... or cet6_2024_12_s3_...
+        let parts = doc.id.split(separator: "_").map(String.init)
+        if parts.count >= 4,
+           let mo = Int(parts[2]),
+           parts[3].hasPrefix("s"),
+           let sn = Int(parts[3].dropFirst()) {
+            let label = doc.sessionLabel.contains("组合卷")
+                ? "\(mo)月 · 组合卷"
+                : "\(mo)月 · 第 \(sn) 套"
+            return ("\(parts[0])_\(parts[1])_\(parts[2])_\(parts[3])", mo, sn, label)
+        }
+        // Fallback from sessionLabel ("2025年6月四级 · 第1套")
+        var mo = 6
+        if doc.sessionLabel.contains("12月") { mo = 12 }
+        else if doc.sessionLabel.contains("9月") { mo = 9 }
+        else if doc.sessionLabel.contains("7月") { mo = 7 }
+        else if doc.sessionLabel.contains("3月") { mo = 3 }
+        var sn = 1
+        if doc.sessionLabel.contains("2套") { sn = 2 }
+        else if doc.sessionLabel.contains("3套") { sn = 3 }
+        return ("\(doc.sourceType.rawValue)_\(doc.year)_\(mo)_s\(sn)", mo, sn, "\(mo)月 · 第 \(sn) 套")
+    }
+
+    func cetSetScoreSummaries(year: Int, dataStore: EnglishDataStore) -> [CETSetScoreSummary] {
+        let yearPapers = papers(inYear: year)
+        guard !yearPapers.isEmpty else { return [] }
+
+        var buckets: [String: (month: Int, setNum: Int, title: String, docs: [ArticleDocument])] = [:]
+        for doc in yearPapers {
+            let info = Self.cetSetIdentity(for: doc)
+            if var cur = buckets[info.key] {
+                cur.docs.append(doc)
+                buckets[info.key] = cur
+            } else {
+                buckets[info.key] = (info.month, info.setNumber, info.title, [doc])
+            }
+        }
+
+        let sortedKeys = buckets.keys.sorted { a, b in
+            let ia = buckets[a]!
+            let ib = buckets[b]!
+            if ia.month != ib.month { return ia.month > ib.month }
+            return ia.setNum < ib.setNum
+        }
+
+        return sortedKeys.compactMap { key in
+            guard let item = buckets[key] else { return nil }
+            let orderedDocs = item.docs.sorted {
+                if $0.sectionOrder != $1.sectionOrder { return $0.sectionOrder < $1.sectionOrder }
+                return $0.id < $1.id
+            }
+            let fullMax = orderedDocs.reduce(0.0) { $0 + Self.cetSectionMaxPoints710(for: $1) }
+            var earned = 0.0
+            var attMax = 0.0
+            var comp = 0
+            for d in orderedDocs {
+                if let best = dataStore.bestAttempt(forDocument: d.id) {
+                    let w = Self.cetSectionMaxPoints710(for: d)
+                    let ratio = Double(best.correctCount) / Double(max(1, best.totalCount))
+                    earned += w * ratio
+                    attMax += w
+                    comp += 1
+                }
+            }
+            let proj: Double? = (comp > 0 && attMax > 0)
+                ? min(710.0, (earned / attMax) * 710.0)
+                : nil
+
+            return CETSetScoreSummary(
+                setKey: key,
+                month: item.month,
+                setNumber: item.setNum,
+                displayTitle: item.title,
+                earned710: earned,
+                attemptedMax710: attMax,
+                fullMax710: fullMax,
+                projected710: proj,
+                completedSections: comp,
+                totalSections: orderedDocs.count,
+                docs: orderedDocs
+            )
+        }
+    }
+
     // MARK: - Official Cambridge IELTS 40-Question 9-Band Score Conversion & Full-Test Flow
 
     static func ieltsAcademicReadingBand(rawOutOf40 score: Int) -> Double {
@@ -799,11 +912,27 @@ final class LibraryStore: ExamPackSyncReloadable {
     }
 
     func nextSiblingSection(after document: ArticleDocument) -> ArticleDocument? {
+        if document.sourceType == .cet4 || document.sourceType == .cet6 {
+            let setKey = Self.cetSetIdentity(for: document).key
+            let siblings = documents
+                .filter {
+                    $0.sourceType == document.sourceType
+                        && $0.year == document.year
+                        && Self.cetSetIdentity(for: $0).key == setKey
+                }
+                .sorted { $0.sectionOrder < $1.sectionOrder }
+            guard let idx = siblings.firstIndex(where: { $0.id == document.id }),
+                  idx + 1 < siblings.count else {
+                return nil
+            }
+            return siblings[idx + 1]
+        }
+
         guard document.sourceType == .ielts,
               let tNum = Self.ieltsTestNumber(for: document) else {
             return nil
         }
-        let prefix = String(document.sectionBadge.prefix(1)) // "P" or "L" or "W"
+        let prefix = String(document.sectionBadge.prefix(1))
         guard prefix == "P" || prefix == "L" || prefix == "W" else { return nil }
         let siblings = documents
             .filter {
@@ -823,7 +952,6 @@ final class LibraryStore: ExamPackSyncReloadable {
     // MARK: - Wrong Questions Book & Bookmarked Questions Aggregators
 
     func wrongQuestionItems(dataStore: EnglishDataStore) -> [AggregatedExamQuestionItem] {
-        // Use latest attempt per document
         var latestByDoc: [String: AttemptRecord] = [:]
         for att in dataStore.attempts {
             if latestByDoc[att.documentId] == nil {
@@ -1094,7 +1222,7 @@ final class LibraryStore: ExamPackSyncReloadable {
         }
     }
 
-    // MARK: - Bundle & Multi-Paper Bank Loading (with Private UserPacks & Figures Sync)
+    // MARK: - Bundle & Multi-Paper Bank Loading (with Private UserPacks, Figures & Audio Sync)
     private var userPacksDirectory: URL? {
         guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
             return nil
@@ -1108,7 +1236,9 @@ final class LibraryStore: ExamPackSyncReloadable {
         let fm = FileManager.default
         guard let targetDir = userPacksDirectory else { return }
         let targetFiguresDir = targetDir.appendingPathComponent("Figures", isDirectory: true)
+        let targetAudioDir = targetDir.appendingPathComponent("Audio", isDirectory: true)
         try? fm.createDirectory(at: targetFiguresDir, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: targetAudioDir, withIntermediateDirectories: true)
 
         var candidateDirs: [URL] = []
         if let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
@@ -1143,6 +1273,21 @@ final class LibraryStore: ExamPackSyncReloadable {
                     if !fm.fileExists(atPath: dst.path) || srcMTime > dstMTime {
                         try? fm.removeItem(at: dst)
                         try? fm.copyItem(at: fig, to: dst)
+                    }
+                }
+            }
+            let srcAudDir = srcDir.appendingPathComponent("Audio", isDirectory: true)
+            if fm.fileExists(atPath: srcAudDir.path),
+               let auds = try? fm.contentsOfDirectory(at: srcAudDir, includingPropertiesForKeys: [.contentModificationDateKey]) {
+                for aud in auds {
+                    let ext = aud.pathExtension.lowercased()
+                    guard ext == "mp3" || ext == "m4a" || ext == "wav" || ext == "aac" else { continue }
+                    let dst = targetAudioDir.appendingPathComponent(aud.lastPathComponent)
+                    let srcMTime = (try? aud.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                    let dstMTime = (try? dst.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                    if !fm.fileExists(atPath: dst.path) || srcMTime > dstMTime {
+                        try? fm.removeItem(at: dst)
+                        try? fm.copyItem(at: aud, to: dst)
                     }
                 }
             }
@@ -1207,6 +1352,15 @@ final class LibraryStore: ExamPackSyncReloadable {
         }
 
         let hasExternalIELTS = externalLoaded.contains { $0.sourceType == .ielts }
+        let hasExternalCET4 = externalLoaded.contains { $0.sourceType == .cet4 }
+        let hasExternalCET6 = externalLoaded.contains { $0.sourceType == .cet6 }
+
+        func shouldSkipBundledDemo(_ doc: ArticleDocument) -> Bool {
+            if hasExternalIELTS && doc.sourceType == .ielts { return true }
+            if hasExternalCET4 && (doc.sourceType == .cet4 || doc.sourceType == .cetLegacy) { return true }
+            if hasExternalCET6 && doc.sourceType == .cet6 { return true }
+            return false
+        }
 
         for url in (rootURLs + subURLs) {
             let fname = url.lastPathComponent
@@ -1214,13 +1368,13 @@ final class LibraryStore: ExamPackSyncReloadable {
             guard let data = try? Data(contentsOf: url) else { continue }
             if let multiDocs = try? decoder.decode([ArticleDocument].self, from: data) {
                 for doc in multiDocs where !seenIds.contains(doc.id) {
-                    if hasExternalIELTS && doc.sourceType == .ielts { continue }
+                    if shouldSkipBundledDemo(doc) { continue }
                     seenIds.insert(doc.id)
                     bundledLoaded.append(doc)
                 }
             } else if let singleDoc = try? decoder.decode(ArticleDocument.self, from: data),
                       !seenIds.contains(singleDoc.id) {
-                if hasExternalIELTS && singleDoc.sourceType == .ielts { continue }
+                if shouldSkipBundledDemo(singleDoc) { continue }
                 seenIds.insert(singleDoc.id)
                 bundledLoaded.append(singleDoc)
             }
