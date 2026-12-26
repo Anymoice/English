@@ -35,6 +35,7 @@ struct MainTabRootView: View {
         .tint(EnglishPalette.ink)
         .background {
             Button("") {
+                library.ensureAllSubjectsHydratedIfNeeded()
                 library.showingGlobalSpotlight = true
             }
             .keyboardShortcut("k", modifiers: [.command])
@@ -46,6 +47,7 @@ struct MainTabRootView: View {
             GlobalCorpusSpotlightSheet(controller: library.spotlightController) {
                 library.showingGlobalSpotlight = false
             }
+            .onAppear { library.ensureAllSubjectsHydratedIfNeeded() }
             #if os(macOS)
             .frame(minWidth: 720, minHeight: 540)
             #endif
@@ -54,6 +56,7 @@ struct MainTabRootView: View {
             ParaphraseHubSheetView(controller: library.paraphraseController) {
                 library.showingParaphraseHub = false
             }
+            .onAppear { library.ensureAllSubjectsHydratedIfNeeded() }
             #if os(macOS)
             .frame(minWidth: 720, minHeight: 540)
             #endif

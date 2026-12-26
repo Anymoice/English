@@ -119,6 +119,7 @@ struct QuestionBankTabView: View {
 
             HStack {
                 Button {
+                    library.ensureAllSubjectsHydratedIfNeeded()
                     library.showingGlobalSpotlight = true
                 } label: {
                     Image(systemName: "magnifyingglass")
@@ -195,6 +196,7 @@ struct QuestionBankTabView: View {
                     count: wrongCount,
                     highlight: wrongCount > 0
                 ) {
+                    library.ensureAllSubjectsHydratedIfNeeded()
                     library.notebookPracticeSelections.removeAll()
                     library.notebookPracticeRevealedKeys.removeAll()
                     library.activeExamNotebookSheet = .wrongQuestions
@@ -206,6 +208,7 @@ struct QuestionBankTabView: View {
                     count: bookmarkCount,
                     highlight: false
                 ) {
+                    library.ensureAllSubjectsHydratedIfNeeded()
                     library.notebookPracticeSelections.removeAll()
                     library.notebookPracticeRevealedKeys.removeAll()
                     library.activeExamNotebookSheet = .bookmarkedQuestions
@@ -217,6 +220,7 @@ struct QuestionBankTabView: View {
                     count: sentenceCount,
                     highlight: false
                 ) {
+                    library.ensureAllSubjectsHydratedIfNeeded()
                     library.activeExamNotebookSheet = .savedSentences
                 }
 
@@ -226,6 +230,7 @@ struct QuestionBankTabView: View {
                     count: dataStore.starredParaphraseIds.count,
                     highlight: false
                 ) {
+                    library.ensureAllSubjectsHydratedIfNeeded()
                     library.showingParaphraseHub = true
                 }
 
@@ -315,7 +320,7 @@ struct QuestionBankTabView: View {
 
             HStack(alignment: .top, spacing: 9) {
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 6) {
+                    LazyVStack(spacing: 6) {
                         ForEach(years, id: \.self) { yr in
                             yearSidebarPill(year: yr)
                         }
@@ -325,7 +330,7 @@ struct QuestionBankTabView: View {
                 .frame(width: 60)
 
                 ScrollView(showsIndicators: false) {
-                    VStack(spacing: 6.5) {
+                    LazyVStack(spacing: 6.5) {
                         if let scaledSummary,
                            (library.selectedExamSubject == .kaoyan || library.selectedExamSubject == .kaoyan2) {
                             HStack(spacing: 8) {
@@ -737,17 +742,15 @@ struct QuestionBankTabView: View {
         let groups = library.papersGroupedByQuestionType
 
         return ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 ForEach(groups) { group in
-                    VStack(alignment: .leading, spacing: 7) {
+                    LazyVStack(alignment: .leading, spacing: 7) {
                         HStack {
                             Text(group.groupTitle)
                                 .font(.system(size: 14, weight: .bold))
                                 .foregroundStyle(EnglishPalette.ink)
                             Spacer()
-                            Text("\(group.papers.count) 篇")
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                            EnglishPlainMetaText(text: "\(group.papers.count) 篇")
                         }
                         .padding(.horizontal, 4)
 
@@ -779,7 +782,7 @@ struct ExamNotebookSheetView: View {
 
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 12) {
+                LazyVStack(alignment: .leading, spacing: 12) {
                     switch kind {
                     case .wrongQuestions:
                         let items = library.wrongQuestionItems(dataStore: dataStore)

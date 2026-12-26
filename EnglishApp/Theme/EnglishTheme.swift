@@ -4,11 +4,28 @@ import UIKit
 #endif
 
 enum AppVersion {
-    static let current = "1.3.0"
-    static let build = "17"
+    static let current = "1.4.0"
+    static let build = "18"
     static let repoSlug = "Anymoice/English"
     static let releasesPageURL = URL(string: "https://github.com/Anymoice/English/releases")!
     static let latestDirectIPAURL = URL(string: "https://github.com/Anymoice/English/releases/latest/download/English.ipa")!
+}
+
+/// Unified 4-tier corner-radius & editorial layout tokens (v1.4.0 Design System)
+enum EnglishRadius {
+    /// 5pt — inline badges, speaker tags, micro grammatical markers
+    static let xs: CGFloat = 5
+    /// 8pt — text fields, option rows, inner surface blocks, compact pills
+    static let sm: CGFloat = 8
+    /// 12pt — passage paragraph cards, question docks, list row cards
+    static let md: CGFloat = 12
+    /// 16pt — top-level dashboard cards, sheets, hero containers
+    static let lg: CGFloat = 16
+}
+
+enum EnglishMotion {
+    static let snappy: Animation = .snappy(duration: 0.22, extraBounce: 0)
+    static let micro: Animation = .easeOut(duration: 0.15)
 }
 
 enum EnglishFontStyle: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -173,6 +190,9 @@ enum EnglishFontSizeScale: String, Codable, CaseIterable, Identifiable, Sendable
 }
 
 enum EnglishPalette {
+    /// Optimal academic English reading measure (65–75 chars per line on wide Mac/iPad panes)
+    static let editorialMaxMeasure: CGFloat = 680
+
     /// Monochrome page canvas (#F5F5F7 Light / #000000 Dark)
     static var canvas: Color {
         #if os(iOS)
@@ -191,11 +211,11 @@ enum EnglishPalette {
         #endif
     }
 
-    /// Subtle nested block fill (#EFEFF2 Light / #1F1F23 Dark)
+    /// Subtle nested block fill (#EFEFF2 Light / #1F1F23 Dark) — borderless inner hierarchy
     static func subtleFill(for scheme: ColorScheme) -> Color {
         scheme == .dark
-            ? Color.white.opacity(0.068)
-            : Color.black.opacity(0.044)
+            ? Color.white.opacity(0.064)
+            : Color.black.opacity(0.038)
     }
 
     /// Primary monochrome ink (Black in Light / White in Dark)
@@ -217,11 +237,11 @@ enum EnglishPalette {
             : Color(white: 0.44)
     }
 
-    /// Hairline monochrome border (0.5pt)
+    /// Hairline monochrome border (0.5pt) — reserved strictly for outermost cards
     static func border(for scheme: ColorScheme) -> Color {
         scheme == .dark
             ? Color.white.opacity(0.09)
-            : Color.black.opacity(0.075)
+            : Color.black.opacity(0.072)
     }
 
     /// Restrained Logo terracotta-cognac brown micro-accent (#A85D42 Light / #CC7D60 Dark)
@@ -232,12 +252,12 @@ enum EnglishPalette {
     }
 
     static func logoBrownSoft(for scheme: ColorScheme) -> Color {
-        logoBrown(for: scheme).opacity(scheme == .dark ? 0.17 : 0.105)
+        logoBrown(for: scheme).opacity(scheme == .dark ? 0.16 : 0.10)
     }
 }
 
 struct EnglishFlatCardModifier: ViewModifier {
-    var cornerRadius: CGFloat = 16
+    var cornerRadius: CGFloat = EnglishRadius.lg
     var highlightBorder: Bool = false
     @Environment(\.colorScheme) private var colorScheme
 
@@ -251,11 +271,63 @@ struct EnglishFlatCardModifier: ViewModifier {
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(
                         highlightBorder
-                            ? EnglishPalette.logoBrown(for: colorScheme).opacity(0.55)
+                            ? EnglishPalette.logoBrown(for: colorScheme).opacity(0.52)
                             : EnglishPalette.border(for: colorScheme),
-                        lineWidth: highlightBorder ? 1.0 : 0.5
+                        lineWidth: highlightBorder ? 0.9 : 0.5
                     )
             )
+    }
+}
+
+/// Borderless inner surface modifier — replaces nested box-in-box borders with clean tonal depth
+struct EnglishInnerSurfaceModifier: ViewModifier {
+    var cornerRadius: CGFloat = EnglishRadius.sm
+    var tintBrown: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .fill(tintBrown ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+            )
+    }
+}
+
+/// Book-margin 2pt vertical rule for translations, model essay stages, and margin annotations (zero surrounding box border)
+struct EnglishEditorialLeftRuleModifier: ViewModifier {
+    var useAccent: Bool = true
+    var fillBackground: Bool = true
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .padding(.leading, 11)
+            .padding(.trailing, fillBackground ? 10 : 2)
+            .padding(.vertical, fillBackground ? 8.5 : 3)
+            .background(
+                RoundedRectangle(cornerRadius: EnglishRadius.sm, style: .continuous)
+                    .fill(fillBackground ? EnglishPalette.subtleFill(for: colorScheme).opacity(0.72) : Color.clear)
+            )
+            .overlay(alignment: .leading) {
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(useAccent ? EnglishPalette.logoBrown(for: colorScheme).opacity(0.78) : EnglishPalette.border(for: colorScheme))
+                    .frame(width: 2.2)
+                    .padding(.vertical, fillBackground ? 6 : 2)
+            }
+    }
+}
+
+/// Plain unboxed monospaced metadata text so static stats never compete visually with clickable buttons
+struct EnglishPlainMetaText: View {
+    let text: String
+    var highlight: Bool = false
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: 11, weight: highlight ? .bold : .medium, design: .monospaced))
+            .foregroundStyle(highlight ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
     }
 }
 
@@ -264,7 +336,7 @@ struct EnglishPressButtonStyle: ButtonStyle {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.986 : 1.0)
             .opacity(configuration.isPressed ? 0.88 : 1.0)
-            .animation(.easeOut(duration: 0.14), value: configuration.isPressed)
+            .animation(EnglishMotion.micro, value: configuration.isPressed)
     }
 }
 
@@ -289,7 +361,7 @@ struct EnglishSettingIconBadge: View {
     var body: some View {
         let fg = useLogoBrown ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink
         let bg = useLogoBrown ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme)
-        RoundedRectangle(cornerRadius: 7, style: .continuous)
+        RoundedRectangle(cornerRadius: EnglishRadius.sm, style: .continuous)
             .fill(bg)
             .frame(width: 28, height: 28)
             .overlay {
@@ -301,7 +373,15 @@ struct EnglishSettingIconBadge: View {
 }
 
 extension View {
-    func englishFlatCard(cornerRadius: CGFloat = 16, highlightBorder: Bool = false) -> some View {
+    func englishFlatCard(cornerRadius: CGFloat = EnglishRadius.lg, highlightBorder: Bool = false) -> some View {
         modifier(EnglishFlatCardModifier(cornerRadius: cornerRadius, highlightBorder: highlightBorder))
+    }
+
+    func englishInnerSurface(cornerRadius: CGFloat = EnglishRadius.sm, tintBrown: Bool = false) -> some View {
+        modifier(EnglishInnerSurfaceModifier(cornerRadius: cornerRadius, tintBrown: tintBrown))
+    }
+
+    func englishEditorialLeftRule(useAccent: Bool = true, fillBackground: Bool = true) -> some View {
+        modifier(EnglishEditorialLeftRuleModifier(useAccent: useAccent, fillBackground: fillBackground))
     }
 }

@@ -81,6 +81,8 @@ struct EnglishMainApp: App {
                         if let pending = SpotlightAndShortcutsBridge.consumePendingDeepLink() {
                             libraryStore.handleDeepLinkCommand(pending, dataStore: dataStore)
                         }
+                    } else {
+                        dataStore.flushPendingSave(pushToCloud: true)
                     }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: NSUbiquitousKeyValueStore.didChangeExternallyNotification)) { _ in
@@ -91,6 +93,9 @@ struct EnglishMainApp: App {
                     if cloudSync.isConnected {
                         cloudSync.checkAndPullIfRemoteNewer(dataStore: dataStore, libraryStore: libraryStore)
                     }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: NSApplication.willResignActiveNotification)) { _ in
+                    dataStore.flushPendingSave(pushToCloud: true)
                 }
                 #endif
         }

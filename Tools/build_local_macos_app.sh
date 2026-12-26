@@ -11,7 +11,7 @@ PLUGIN_DIR="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$RES_DIR/SampleBundles"
 
-echo "[1/3] Compiling native macOS arm64 binary (English v1.3.0 Build 17)..."
+echo "[1/3] Compiling native macOS arm64 binary (English v1.4.0 Build 18)..."
 SDK_PATH="$(xcrun --show-sdk-path)"
 SWIFT_FILES=()
 while IFS= read -r -d '' file; do
@@ -93,9 +93,9 @@ cat << 'EOF' > "$APP_BUNDLE/Contents/Info.plist"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.3.0</string>
+    <string>1.4.0</string>
     <key>CFBundleVersion</key>
-    <string>17</string>
+    <string>18</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.education</string>
     <key>LSMinimumSystemVersion</key>

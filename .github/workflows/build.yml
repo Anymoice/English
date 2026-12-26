@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v1.3.0 Acoustic VAD Sync, 18-Book IELTS Grand Slam, FSRS-5 4-Grade & Schema v11)
+    name: Build Unsigned English.ipa (v1.4.0 120Hz AttributedString Engine, Unified Exam Core, Debounced Storage & Schema v12)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,7 +49,7 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles & v1.3.0 Suite (48-Pack 2,183-Section Manifest, FSRS-5, Phrase Lookup & Schema v11)
+      - name: Verify Core Bundles & v1.4.0 Suite (120Hz Engine, Debounced Schema v12, Phrase Lookup & 48-Pack Manifest)
         run: |
           swiftc \
             EnglishApp/Theme/EnglishTheme.swift \
@@ -61,9 +61,10 @@ jobs:
             EnglishApp/Services/DictionaryLookupService.swift \
             EnglishApp/Services/GitHubUpdateChecker.swift \
             EnglishApp/Services/ExamIntelligenceService.swift \
+            EnglishApp/Services/ExamResourceAndAudioEngine.swift \
             EnglishApp/Services/CorpusSearchAndPDFService.swift \
             Tools/verify_core.swift \
-            -framework SwiftUI -framework AppKit -framework AVFoundation -framework Speech -framework CoreSpotlight -framework AppIntents -framework NaturalLanguage -lsqlite3 \
+            -framework SwiftUI -framework AppKit -framework AVFoundation -framework MediaPlayer -framework Speech -framework CoreSpotlight -framework AppIntents -framework NaturalLanguage -lsqlite3 \
             -o /tmp/verify_core
           /tmp/verify_core
 
@@ -138,18 +139,18 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v1.3.0) to GitHub Releases
+      - name: Publish English.ipa (v1.4.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v1.3.0"
+            TAG_NAME="v1.4.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
             gh release create "$TAG_NAME" English.ipa \
-              --title "English ${TAG_NAME} — Acoustic Speech-Island Sync, 18-Book IELTS Grand Slam, Authentic Note Sheet, FSRS-5 4-Grade & Analytics" \
-              --notes "English v1.3.0 正式版（全量 14 项声学对齐、语料大满贯与智能交互升级，Build 17，Schema v11）：1) 声学语音岛精准对齐与 1:1 真实时钟修复：基于 269 条官方录音比特流能量包络自动跳过片头指示、Example 预播与 15–55s 读题静音段，消除尾段检查静音拉伸导致的 18–60 秒句级漂移；2) 剑桥雅思 4–21 全部 18 册四科全满贯：补齐剑 4–13 与剑 18 全部 176 节听力真题，修复剑 20–21 跨页录音原文截断与 OCR 噪点，全库达 48 包、2,183 节、16,663 题、29,145 句带时间戳听力原句；3) 真实考场交互升级：雅思听力左栏原卷 Note/Form 笔记填空卷与双语精听双模切换、四六级听力全卷选项预读页、雅思阅读 List of Headings 段落内联选标题与自动划线消去栏、Summary 摘要连贯填空卡、全真模考听说读写自动连播切节与整卷全局答题卡抽屉；4) 写译与词汇记忆闭环：写作本地离线实时拼写纠错（NSSpellChecker/UITextChecker）与高分范文四段式结构衔接词拆解、交卷错题盲区词与同义替换一键收获卡、FSRS-5 四档记忆曲线（忘记/困难/良好/简单）与未来 7 日复习负荷预测图、正文 2–4 词短语上下文联查与形近易混词差异字母高亮对比表；5) 零漂移段落锚定手写圈画（字号缩放或译文展开绝不错位）、证据句反向 [Q#] 跳题徽章、按题型记忆分栏比例，以及「我的」模考正确率走势折线图与分题型短板诊断面板。"
+              --title "English ${TAG_NAME} — 120Hz AttributedString Reader, Unified Exam Core, Debounced Storage & Editorial UI" \
+              --notes "English v1.4.0 正式版（流畅度、架构解耦、交互与极简排版全面升级，Build 18，Schema v12）：1) 120Hz 极速渲染与性能热路径重构：剥离 1Hz 独立时钟 ExamClockState 与进度条状态，音频引擎仅在跨句切换瞬间触发局部更新；正文段落升级为原生 AttributedString 链接命中渲染（单篇视图节点从 ~3,000 个精简至 ~15 个）；500ms 后台异步防抖落盘与手写笔迹独立 .stroke 分文件存储，搭配按科目按需懒加载（冷启动内存占用下降约 70%）与 NSCache 原卷插图缓存；2) 架构解耦与双模统一内核：将原 5,036 行巨石视图拆分为 5 个高内聚模块，统一单篇精练与全真模考渲染内核（砍掉约 550 行重复 UI，模考交卷后直接解锁完整点词查词、双下划线同义替换定位、四段式范文拆解与盲区词收获）；3) 交互顺手度升级：精简 4 锚点防误触顶栏 + 阅读工具面板、无痕重刷 6 秒一键撤销保护、软键盘上方『上一题/下一题/定位/收起』快捷栏、精听原文句首 ▶ 一键单句点读与再点 AB 循环、查词弹窗连续左右扩词（2–6 词短语一键入库），以及『仅看严格模考 / 全部练习』成绩隔离看板；4) 极简书卷 UI 秩序：消除多层嵌套描边（推行外框 0.5pt 发丝线 + 内层无框色块 + 左侧 2.2pt 陶土棕书卷竖线）、静态元数据去胶囊化、宽屏 680pt 最佳学术阅读版心与全局 4 级圆角规范。"
           fi

@@ -741,31 +741,59 @@ struct ProfileTabView: View {
         .englishFlatCard(cornerRadius: 16)
     }
 
-    // MARK: - v1.3.0 Item 14: Mock Score Trend Polyline Chart & Per-Question-Type Accuracy Analytics Dashboard
+    // MARK: - v1.4.0 Mock Score Trend Polyline Chart & Per-Question-Type Accuracy Analytics (with Strict-Mock vs All Filter)
     private var mockTrendAndAccuracyAnalyticsCard: some View {
-        let recentChronological = Array(dataStore.attempts.filter { $0.totalCount > 0 }.prefix(12).reversed())
-        let typeStats = Array(library.wrongQuestionTypeStats(dataStore: dataStore).sorted { $0.accuracyPercentage < $1.accuracyPercentage }.prefix(6))
+        let scope = dataStore.analyticsAttemptScope
+        let filteredAttempts = dataStore.attempts.filter {
+            $0.totalCount > 0 && (scope == .allAttempts || $0.practiceKind == .strictTimedMock)
+        }
+        let recentChronological = Array(filteredAttempts.prefix(12).reversed())
+        let typeStats = Array(
+            library.wrongQuestionTypeStats(dataStore: dataStore, scope: scope)
+                .sorted { $0.accuracyPercentage < $1.accuracyPercentage }
+                .prefix(6)
+        )
         let accent = EnglishPalette.logoBrown(for: colorScheme)
 
         return VStack(alignment: .leading, spacing: 13) {
-            HStack {
-                Text("模考正确率走势与分题型诊断面板")
+            HStack(spacing: 8) {
+                Text("正确率走势与分题型诊断")
                     .font(.subheadline.weight(.bold))
                     .foregroundStyle(EnglishPalette.ink)
                 Spacer()
-                if let latest = recentChronological.last {
-                    let pct = Int((Double(latest.correctCount) / Double(max(1, latest.totalCount)) * 100.0).rounded())
-                    Text("最近一次 \(pct)%")
-                        .font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundStyle(accent)
+                HStack(spacing: 3) {
+                    ForEach(AnalyticsAttemptScope.allCases) { item in
+                        let active = (scope == item)
+                        Button {
+                            withAnimation(EnglishMotion.snappy) {
+                                dataStore.analyticsAttemptScope = item
+                            }
+                        } label: {
+                            Text(item.rawValue)
+                                .font(.system(size: 10.5, weight: active ? .bold : .medium))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3.5)
+                                .background(active ? EnglishPalette.ink : Color.clear)
+                                .foregroundStyle(active ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                    }
                 }
+                .padding(2.5)
+                .englishInnerSurface(cornerRadius: EnglishRadius.lg)
             }
 
             if recentChronological.count >= 2 {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("近 \(recentChronological.count) 次交卷正确率曲线")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    HStack {
+                        EnglishPlainMetaText(text: "近 \(recentChronological.count) 次交卷正确率曲线")
+                        Spacer()
+                        if let latest = recentChronological.last {
+                            let pct = Int((Double(latest.correctCount) / Double(max(1, latest.totalCount)) * 100.0).rounded())
+                            EnglishPlainMetaText(text: "最近一次 \(pct)%", highlight: true)
+                        }
+                    }
 
                     Canvas { ctx, size in
                         let w = size.width
@@ -807,11 +835,10 @@ struct ProfileTabView: View {
                         }
                     }
                     .frame(height: 88)
-                    .background(EnglishPalette.subtleFill(for: colorScheme).opacity(0.6))
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .englishInnerSurface(cornerRadius: EnglishRadius.sm)
                 }
             } else {
-                Text("完成 2 次及以上真题或全真模考交卷后，此处将自动绘制个人正确率与分数段进化折线图。")
+                Text(scope == .strictOnly ? "暂无满 2 次严格闭卷模考记录（可切换右上角「全部练习」查看全量轨迹）。" : "完成 2 次及以上真题或全真模考交卷后，此处将自动绘制个人正确率与分数段进化折线图。")
                     .font(.caption)
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
             }
@@ -819,9 +846,7 @@ struct ProfileTabView: View {
             if !typeStats.isEmpty {
                 Divider()
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("各题型正确率短板透视（按薄弱度排序）")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    EnglishPlainMetaText(text: "各题型正确率短板透视（按薄弱度排序）")
 
                     ForEach(typeStats) { item in
                         VStack(alignment: .leading, spacing: 4) {
@@ -830,9 +855,10 @@ struct ProfileTabView: View {
                                     .font(.system(size: 12, weight: .semibold))
                                     .foregroundStyle(EnglishPalette.ink)
                                 Spacer()
-                                Text("\(item.correctCount)/\(item.attemptedCount) (\(item.accuracyPercentage)%)")
-                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
-                                    .foregroundStyle(item.accuracyPercentage < 70 ? accent : EnglishPalette.ink)
+                                EnglishPlainMetaText(
+                                    text: "\(item.correctCount)/\(item.attemptedCount) (\(item.accuracyPercentage)%)",
+                                    highlight: item.accuracyPercentage < 70
+                                )
                             }
                             GeometryReader { geo in
                                 ZStack(alignment: .leading) {
@@ -849,7 +875,7 @@ struct ProfileTabView: View {
             }
         }
         .padding(16)
-        .englishFlatCard(cornerRadius: 16)
+        .englishFlatCard(cornerRadius: EnglishRadius.lg)
     }
 
     private var kpiGrid: some View {
@@ -1064,7 +1090,7 @@ struct ProfileTabView: View {
                                 .font(.subheadline.weight(.semibold))
                                 .foregroundStyle(EnglishPalette.ink)
                                 .lineLimit(1)
-                            Text("\(record.sourceRaw) · 用时 \(record.elapsedSeconds / 60)m \(record.elapsedSeconds % 60)s")
+                            Text("\(record.sourceRaw) · \(record.practiceKind.displayLabel) · 用时 \(record.elapsedSeconds / 60)m \(record.elapsedSeconds % 60)s")
                                 .font(.caption2)
                                 .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
                         }

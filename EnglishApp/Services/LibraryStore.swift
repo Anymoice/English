@@ -192,33 +192,47 @@ final class MockExamSessionController: Identifiable {
     let totalMinutes: Int
 
     var activeDocIndex: Int = 0
-    var currentQuestionByDoc: [String: Int] = [:]
-    var answersByDoc: [String: [Int: String]] = [:]
-    var draftsByDoc: [String: [Int: String]] = [:]
-    var flaggedByDoc: [String: Set<Int>] = [:]
     var elapsedByDoc: [String: Int] = [:]
-
-    var remainingSeconds: Int
-    var totalElapsedSeconds: Int = 0
-    var timerActive: Bool = true
     var isSubmitted: Bool = false
     var showingReportSheet: Bool = false
     var showingAnswerSheetMatrix: Bool = false
-    var audioPlayer = ExamAudioPlayerController()
+
+    /// Isolated 1Hz countdown clock — prevents 1s timer ticks from re-rendering the passage & question panes!
+    let clock: ExamClockState
+
+    /// Shared per-section ExamSessionController pool so Full-Mock reuses the exact single-paper workspace core!
+    private var sectionSessions: [String: ExamSessionController] = [:]
 
     init(title: String, subtitle: String, docs: [ArticleDocument], totalMinutes: Int) {
         self.title = title
         self.subtitle = subtitle
         self.docs = docs
         self.totalMinutes = totalMinutes
-        self.remainingSeconds = totalMinutes * 60
-        for d in docs {
-            currentQuestionByDoc[d.id] = d.allQuestions.first?.number ?? 1
-        }
+        self.clock = ExamClockState(recommendedMinutes: totalMinutes)
     }
 
     var activeDocument: ArticleDocument {
         docs[min(max(0, activeDocIndex), docs.count - 1)]
+    }
+
+    func sectionSession(for doc: ArticleDocument, useSerif: Bool = true) -> ExamSessionController {
+        if let existing = sectionSessions[doc.id] {
+            return existing
+        }
+        let created = ExamSessionController(document: doc, useSerif: useSerif)
+        created.practiceMode = .timedMock
+        created.translationMode = isSubmitted ? .visible : .hidden
+        created.isSubmitted = isSubmitted
+        sectionSessions[doc.id] = created
+        return created
+    }
+
+    func answeredCount(for doc: ArticleDocument) -> Int {
+        guard let sess = sectionSessions[doc.id] else { return 0 }
+        return doc.allQuestions.filter {
+            !(sess.userAnswers[$0.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                || !(sess.subjectiveDrafts[$0.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        }.count
     }
 
     var totalQuestionCount: Int {
@@ -226,64 +240,66 @@ final class MockExamSessionController: Identifiable {
     }
 
     var answeredQuestionCount: Int {
-        var cnt = 0
-        for d in docs {
-            let ansMap = answersByDoc[d.id] ?? [:]
-            let drMap = draftsByDoc[d.id] ?? [:]
-            for q in d.allQuestions {
-                let a = (ansMap[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                let dr = (drMap[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-                if !a.isEmpty || !dr.isEmpty {
-                    cnt += 1
-                }
-            }
-        }
-        return cnt
+        docs.reduce(0) { $0 + answeredCount(for: $1) }
     }
 
-    func prepareAudioForActiveSection(autoPlayIfListening: Bool = false) {
+    func stopAllAudio() {
+        for s in sectionSessions.values {
+            s.audioPlayer.stop()
+            s.speakingStudio.stopAll()
+        }
+    }
+
+    func switchSection(to newIndex: Int, autoPlayIfListening: Bool, useSerif: Bool = true) {
+        let clamped = min(max(0, newIndex), max(0, docs.count - 1))
+        if clamped != activeDocIndex {
+            sectionSessions[activeDocument.id]?.audioPlayer.stop()
+            activeDocIndex = clamped
+        }
+        prepareAudioForActiveSection(autoPlayIfListening: autoPlayIfListening, useSerif: useSerif)
+    }
+
+    func prepareAudioForActiveSection(autoPlayIfListening: Bool = false, useSerif: Bool = true) {
         let doc = activeDocument
+        let sess = sectionSession(for: doc, useSerif: useSerif)
         if let audioFile = doc.audioFilename, !audioFile.isEmpty {
-            audioPlayer.prepareIfNeeded(
+            sess.audioPlayer.prepareIfNeeded(
                 filename: audioFile,
                 paperTitle: "\(doc.displayYearOrBookLabel) · \(doc.sectionName)"
             )
-            audioPlayer.didFinishTrackNaturally = false
-            if autoPlayIfListening && audioPlayer.isAvailable && !audioPlayer.isPlaying && !isSubmitted {
-                audioPlayer.togglePlayPause()
+            sess.audioPlayer.didFinishTrackNaturally = false
+            if autoPlayIfListening && sess.audioPlayer.isAvailable && !sess.audioPlayer.isPlaying && !isSubmitted {
+                sess.audioPlayer.togglePlayPause(in: doc)
             }
         } else {
-            audioPlayer.stop()
+            sess.audioPlayer.stop()
         }
     }
 
-    func tickOneSecond() {
-        audioPlayer.refreshProgress()
-        // Auto-sequence Listening -> Next Listening / Reading section when audio track finishes naturally during Mock Exam!
-        if !isSubmitted && audioPlayer.didFinishTrackNaturally {
-            audioPlayer.didFinishTrackNaturally = false
+    func tickOneSecond(useSerif: Bool = true) {
+        let doc = activeDocument
+        let sess = sectionSession(for: doc, useSerif: useSerif)
+        sess.audioPlayer.refreshProgress(in: doc)
+        if !isSubmitted && sess.audioPlayer.didFinishTrackNaturally {
+            sess.audioPlayer.didFinishTrackNaturally = false
             if activeDocIndex + 1 < docs.count {
-                activeDocIndex += 1
-                prepareAudioForActiveSection(autoPlayIfListening: activeDocument.audioFilename != nil)
+                switchSection(to: activeDocIndex + 1, autoPlayIfListening: docs[activeDocIndex + 1].audioFilename != nil, useSerif: useSerif)
             }
         }
-        guard !isSubmitted, timerActive else { return }
-        totalElapsedSeconds += 1
-        let activeId = activeDocument.id
-        elapsedByDoc[activeId, default: 0] += 1
-        if remainingSeconds > 0 {
-            remainingSeconds -= 1
-        }
+        guard !isSubmitted, clock.timerActive else { return }
+        clock.tickOneSecond(isSubmitted: false)
+        elapsedByDoc[doc.id, default: 0] += 1
     }
 
     func submitAll(dataStore: EnglishDataStore, library: LibraryStore) {
         guard !isSubmitted else { return }
-        audioPlayer.stop()
-        timerActive = false
+        stopAllAudio()
+        clock.timerActive = false
         isSubmitted = true
         for d in docs {
-            var secAnswers = answersByDoc[d.id] ?? [:]
-            let secDrafts = draftsByDoc[d.id] ?? [:]
+            let sess = sectionSession(for: d, useSerif: dataStore.preferSerifPassageFont)
+            var secAnswers = sess.userAnswers
+            let secDrafts = sess.subjectiveDrafts
             for g in d.questionGroups where g.type == .subjective {
                 for q in g.questions {
                     if (secAnswers[q.number] ?? "").isEmpty,
@@ -292,7 +308,13 @@ final class MockExamSessionController: Identifiable {
                     }
                 }
             }
-            answersByDoc[d.id] = secAnswers
+            sess.userAnswers = secAnswers
+            sess.isSubmitted = true
+            sess.translationMode = .visible
+            if let curQ = d.allQuestions.first(where: { $0.number == sess.currentQuestionNumber }) {
+                sess.locateEvidence(for: curQ, in: d)
+            }
+
             let qs = d.allQuestions
             let corr = qs.filter {
                 AnswerEvaluator.isCorrect(userAnswer: secAnswers[$0.number] ?? "", acceptedAnswers: $0.acceptedAnswers)
@@ -304,7 +326,8 @@ final class MockExamSessionController: Identifiable {
                 elapsedSeconds: max(1, elapsedByDoc[d.id] ?? 1),
                 correctCount: corr,
                 totalCount: qs.count,
-                answers: secAnswers
+                answers: secAnswers,
+                practiceKind: .strictTimedMock
             )
             dataStore.recordAttempt(rec)
         }
@@ -314,7 +337,7 @@ final class MockExamSessionController: Identifiable {
     func sectionBreakdowns(library: LibraryStore) -> [MockSectionBreakdownRow] {
         docs.map { d in
             let qs = d.allQuestions
-            let secAns = answersByDoc[d.id] ?? [:]
+            let secAns = sectionSessions[d.id]?.userAnswers ?? [:]
             let corr = qs.filter {
                 AnswerEvaluator.isCorrect(userAnswer: secAns[$0.number] ?? "", acceptedAnswers: $0.acceptedAnswers)
             }.count
@@ -733,6 +756,8 @@ final class LibraryStore: ExamPackSyncReloadable {
     var pendingWritingInsertCallback: ((String) -> Void)?
 
     private var examSessions: [String: ExamSessionController] = [:]
+    private var deferredPackURLs: [URL] = []
+    private var hydratedSubjects: Set<DocumentSourceType> = []
 
     init() {
         if let savedRaw = UserDefaults.standard.string(forKey: Self.subjectDefaultsKey),
@@ -795,6 +820,7 @@ final class LibraryStore: ExamPackSyncReloadable {
     // MARK: - Full-Corpus Real Exam Concordance Search ("这个词在哪年真题考过")
 
     func examCorpusHits(forLemma rawQuery: String, limit: Int = 8) -> [ExamCorpusHit] {
+        ensureAllSubjectsHydratedIfNeeded()
         let base = rawQuery
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
@@ -931,6 +957,7 @@ final class LibraryStore: ExamPackSyncReloadable {
     func selectExamSubject(_ subject: DocumentSourceType) {
         selectedExamSubject = subject
         UserDefaults.standard.set(subject.rawValue, forKey: Self.subjectDefaultsKey)
+        ensureSubjectHydrated(subject)
         syncValidSidebarYear()
     }
 
@@ -1532,12 +1559,11 @@ final class LibraryStore: ExamPackSyncReloadable {
     }
 
     private func seedFromWorkspaceUserPacksIfPresent() {
+        // v1.4.0 Fast-Launch Optimization: Figures & Audio are resolved directly in-place by ExamResourceLocator.
+        // Only sync lightweight JSON pack files from Documents/UserPacks (or workspace UserPacks if not already bundled).
         let fm = FileManager.default
         guard let targetDir = userPacksDirectory else { return }
-        let targetFiguresDir = targetDir.appendingPathComponent("Figures", isDirectory: true)
-        let targetAudioDir = targetDir.appendingPathComponent("Audio", isDirectory: true)
-        try? fm.createDirectory(at: targetFiguresDir, withIntermediateDirectories: true)
-        try? fm.createDirectory(at: targetAudioDir, withIntermediateDirectories: true)
+        let bundledNames = Set((Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: "SampleBundles") ?? []).map(\.lastPathComponent))
 
         var candidateDirs: [URL] = []
         if let docs = fm.urls(for: .documentDirectory, in: .userDomainMask).first {
@@ -1545,49 +1571,20 @@ final class LibraryStore: ExamPackSyncReloadable {
         }
         #if os(macOS)
         candidateDirs.append(URL(fileURLWithPath: "/Users/zuodehui/English/UserPacks", isDirectory: true))
-        candidateDirs.append(URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("UserPacks", isDirectory: true))
         #endif
 
         for srcDir in candidateDirs where fm.fileExists(atPath: srcDir.path) {
-            if let items = try? fm.contentsOfDirectory(at: srcDir, includingPropertiesForKeys: [.contentModificationDateKey]) {
-                for item in items where item.pathExtension.lowercased() == "json" {
-                    let dst = targetDir.appendingPathComponent(item.lastPathComponent)
-                    let srcMTime = (try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                    let dstMTime = (try? dst.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                    if !fm.fileExists(atPath: dst.path) || srcMTime > dstMTime {
-                        try? fm.removeItem(at: dst)
-                        try? fm.copyItem(at: item, to: dst)
-                    }
+            guard let items = try? fm.contentsOfDirectory(at: srcDir, includingPropertiesForKeys: [.contentModificationDateKey]) else { continue }
+            for item in items where item.pathExtension.lowercased() == "json" && item.lastPathComponent != "pack_manifest.json" {
+                if bundledNames.contains(item.lastPathComponent) && srcDir.path.hasPrefix("/Users/") {
+                    continue
                 }
-            }
-            let srcFigDir = srcDir.appendingPathComponent("Figures", isDirectory: true)
-            if fm.fileExists(atPath: srcFigDir.path),
-               let figs = try? fm.contentsOfDirectory(at: srcFigDir, includingPropertiesForKeys: [.contentModificationDateKey]) {
-                for fig in figs {
-                    let ext = fig.pathExtension.lowercased()
-                    guard ext == "jpg" || ext == "jpeg" || ext == "png" else { continue }
-                    let dst = targetFiguresDir.appendingPathComponent(fig.lastPathComponent)
-                    let srcMTime = (try? fig.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                    let dstMTime = (try? dst.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                    if !fm.fileExists(atPath: dst.path) || srcMTime > dstMTime {
-                        try? fm.removeItem(at: dst)
-                        try? fm.copyItem(at: fig, to: dst)
-                    }
-                }
-            }
-            let srcAudDir = srcDir.appendingPathComponent("Audio", isDirectory: true)
-            if fm.fileExists(atPath: srcAudDir.path),
-               let auds = try? fm.contentsOfDirectory(at: srcAudDir, includingPropertiesForKeys: [.contentModificationDateKey]) {
-                for aud in auds {
-                    let ext = aud.pathExtension.lowercased()
-                    guard ext == "mp3" || ext == "m4a" || ext == "wav" || ext == "aac" else { continue }
-                    let dst = targetAudioDir.appendingPathComponent(aud.lastPathComponent)
-                    let srcMTime = (try? aud.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                    let dstMTime = (try? dst.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-                    if !fm.fileExists(atPath: dst.path) || srcMTime > dstMTime {
-                        try? fm.removeItem(at: dst)
-                        try? fm.copyItem(at: aud, to: dst)
-                    }
+                let dst = targetDir.appendingPathComponent(item.lastPathComponent)
+                let srcMTime = (try? item.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                let dstMTime = (try? dst.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+                if !fm.fileExists(atPath: dst.path) || srcMTime > dstMTime {
+                    try? fm.removeItem(at: dst)
+                    try? fm.copyItem(at: item, to: dst)
                 }
             }
         }
@@ -1634,9 +1631,13 @@ final class LibraryStore: ExamPackSyncReloadable {
         )
     }
 
-    func wrongQuestionTypeStats(dataStore: EnglishDataStore) -> [QuestionTypeWeaknessStat] {
+    func wrongQuestionTypeStats(dataStore: EnglishDataStore, scope: AnalyticsAttemptScope = .allAttempts) -> [QuestionTypeWeaknessStat] {
+        ensureAllSubjectsHydratedIfNeeded()
+        let sourceAttempts = (scope == .strictOnly)
+            ? dataStore.attempts.filter { $0.practiceKind == .strictTimedMock }
+            : dataStore.attempts
         var latestByDoc: [String: AttemptRecord] = [:]
-        for att in dataStore.attempts where latestByDoc[att.documentId] == nil {
+        for att in sourceAttempts where latestByDoc[att.documentId] == nil {
             latestByDoc[att.documentId] = att
         }
         struct Bucket {
@@ -1892,11 +1893,12 @@ final class LibraryStore: ExamPackSyncReloadable {
         let cleanBundled = bundledExamURLs.filter { !isDemoFile($0) }
         let activeSubj = selectedExamSubject
 
-        // 1. Decode ONLY the active subject's packs synchronously so cold launch finishes in milliseconds!
+        // v1.4.0 True On-Demand Subject Hydration: decode ONLY the active subject at cold launch (~70% lower startup RAM!),
+        // keeping other subjects' JSON pack URLs on disk until the user switches subjects or triggers cross-corpus search.
         let decoder = JSONDecoder()
         var immediateDocs: [ArticleDocument] = []
         var seenIds: Set<String> = []
-        var deferredURLs: [URL] = []
+        var remainingURLs: [URL] = []
 
         for url in (cleanExternal + cleanBundled) {
             if Self.matchesFilenameSubject(url.lastPathComponent, subject: activeSubj) {
@@ -1911,56 +1913,81 @@ final class LibraryStore: ExamPackSyncReloadable {
                     immediateDocs.append(single)
                 }
             } else {
-                deferredURLs.append(url)
+                remainingURLs.append(url)
             }
         }
 
+        self.hydratedSubjects = [activeSubj]
+        self.deferredPackURLs = remainingURLs
         self.documents = immediateDocs.sorted { lhs, rhs in
             if lhs.year != rhs.year { return lhs.year > rhs.year }
             return lhs.sectionOrder < rhs.sectionOrder
         }
+    }
 
-        // 2. Hydrate remaining subject packs off the main thread asynchronously
-        guard !deferredURLs.isEmpty else {
-            CorpusFTSIndexService.shared.indexDocumentsInBackgroundIfNeeded(self.documents)
-            return
-        }
-        isHydratingBackgroundPacks = true
-        let initialSeen = seenIds
-        Task.detached(priority: .userInitiated) {
-            let bgDecoder = JSONDecoder()
-            var bgDocs: [ArticleDocument] = []
-            var localSeen = initialSeen
-            for url in deferredURLs {
-                guard let data = try? Data(contentsOf: url) else { continue }
-                if let arr = try? bgDecoder.decode([ArticleDocument].self, from: data) {
-                    for d in arr where !localSeen.contains(d.id) {
-                        localSeen.insert(d.id)
-                        bgDocs.append(d)
+    /// Decodes a single subject's deferred packs on demand when the user selects that subject.
+    func ensureSubjectHydrated(_ subject: DocumentSourceType) {
+        guard !hydratedSubjects.contains(subject), !deferredPackURLs.isEmpty else { return }
+        let decoder = JSONDecoder()
+        var existingIds = Set(documents.map(\.id))
+        var newlyLoaded: [ArticleDocument] = []
+        var stillDeferred: [URL] = []
+
+        for url in deferredPackURLs {
+            if Self.matchesFilenameSubject(url.lastPathComponent, subject: subject) {
+                if let data = try? Data(contentsOf: url) {
+                    if let arr = try? decoder.decode([ArticleDocument].self, from: data) {
+                        for d in arr where !existingIds.contains(d.id) {
+                            existingIds.insert(d.id)
+                            newlyLoaded.append(d)
+                        }
+                    } else if let single = try? decoder.decode(ArticleDocument.self, from: data), !existingIds.contains(single.id) {
+                        existingIds.insert(single.id)
+                        newlyLoaded.append(single)
                     }
-                } else if let single = try? bgDecoder.decode(ArticleDocument.self, from: data), !localSeen.contains(single.id) {
-                    localSeen.insert(single.id)
-                    bgDocs.append(single)
                 }
-            }
-            let captured = bgDocs
-            await MainActor.run { [weak self] in
-                guard let self else { return }
-                var existingIds = Set(self.documents.map(\.id))
-                var merged = self.documents
-                for d in captured where !existingIds.contains(d.id) {
-                    existingIds.insert(d.id)
-                    merged.append(d)
-                }
-                self.documents = merged.sorted { lhs, rhs in
-                    if lhs.year != rhs.year { return lhs.year > rhs.year }
-                    return lhs.sectionOrder < rhs.sectionOrder
-                }
-                self.isHydratingBackgroundPacks = false
-                self.syncValidSidebarYear()
-                CorpusFTSIndexService.shared.indexDocumentsInBackgroundIfNeeded(self.documents)
+            } else {
+                stillDeferred.append(url)
             }
         }
+
+        hydratedSubjects.insert(subject)
+        deferredPackURLs = stillDeferred
+        if !newlyLoaded.isEmpty {
+            documents = (documents + newlyLoaded).sorted { lhs, rhs in
+                if lhs.year != rhs.year { return lhs.year > rhs.year }
+                return lhs.sectionOrder < rhs.sectionOrder
+            }
+        }
+    }
+
+    /// Hydrates any remaining subjects on demand for cross-corpus search, wrong-question notebooks, or Spotlight.
+    func ensureAllSubjectsHydratedIfNeeded() {
+        guard !deferredPackURLs.isEmpty else { return }
+        let decoder = JSONDecoder()
+        var existingIds = Set(documents.map(\.id))
+        var newlyLoaded: [ArticleDocument] = []
+        for url in deferredPackURLs {
+            guard let data = try? Data(contentsOf: url) else { continue }
+            if let arr = try? decoder.decode([ArticleDocument].self, from: data) {
+                for d in arr where !existingIds.contains(d.id) {
+                    existingIds.insert(d.id)
+                    newlyLoaded.append(d)
+                }
+            } else if let single = try? decoder.decode(ArticleDocument.self, from: data), !existingIds.contains(single.id) {
+                existingIds.insert(single.id)
+                newlyLoaded.append(single)
+            }
+        }
+        deferredPackURLs = []
+        hydratedSubjects = Set(DocumentSourceType.selectableSubjects)
+        if !newlyLoaded.isEmpty {
+            documents = (documents + newlyLoaded).sorted { lhs, rhs in
+                if lhs.year != rhs.year { return lhs.year > rhs.year }
+                return lhs.sectionOrder < rhs.sectionOrder
+            }
+        }
+        CorpusFTSIndexService.shared.indexDocumentsInBackgroundIfNeeded(documents)
     }
 
     @discardableResult

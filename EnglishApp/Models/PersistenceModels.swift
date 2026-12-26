@@ -256,6 +256,27 @@ struct SavedExamSentence: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+enum ExamPracticeKind: String, Codable, CaseIterable, Identifiable, Sendable {
+    case strictTimedMock = "strict_mock"
+    case instantStudy = "instant_study"
+
+    var id: String { rawValue }
+
+    var displayLabel: String {
+        switch self {
+        case .strictTimedMock: return "严格模考"
+        case .instantStudy: return "边做边析"
+        }
+    }
+}
+
+enum AnalyticsAttemptScope: String, Codable, CaseIterable, Identifiable, Sendable {
+    case strictOnly = "仅看模考"
+    case allAttempts = "全部练习"
+
+    var id: String { rawValue }
+}
+
 struct AttemptRecord: Codable, Identifiable, Hashable, Sendable {
     var id: UUID
     var documentId: String
@@ -266,6 +287,11 @@ struct AttemptRecord: Codable, Identifiable, Hashable, Sendable {
     var correctCount: Int
     var totalCount: Int
     var answers: [Int: String]
+    var practiceKind: ExamPracticeKind
+
+    enum CodingKeys: String, CodingKey {
+        case id, documentId, documentTitle, sourceRaw, completedAt, elapsedSeconds, correctCount, totalCount, answers, practiceKind
+    }
 
     init(
         id: UUID = UUID(),
@@ -276,7 +302,8 @@ struct AttemptRecord: Codable, Identifiable, Hashable, Sendable {
         elapsedSeconds: Int,
         correctCount: Int,
         totalCount: Int,
-        answers: [Int: String]
+        answers: [Int: String],
+        practiceKind: ExamPracticeKind = .instantStudy
     ) {
         self.id = id
         self.documentId = documentId
@@ -287,6 +314,26 @@ struct AttemptRecord: Codable, Identifiable, Hashable, Sendable {
         self.correctCount = correctCount
         self.totalCount = totalCount
         self.answers = answers
+        self.practiceKind = practiceKind
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decodeIfPresent(UUID.self, forKey: .id) ?? UUID()
+        documentId = try c.decode(String.self, forKey: .documentId)
+        let title = try c.decodeIfPresent(String.self, forKey: .documentTitle) ?? documentId
+        documentTitle = title
+        sourceRaw = try c.decodeIfPresent(String.self, forKey: .sourceRaw) ?? ""
+        completedAt = try c.decodeIfPresent(Date.self, forKey: .completedAt) ?? .now
+        elapsedSeconds = try c.decodeIfPresent(Int.self, forKey: .elapsedSeconds) ?? 1
+        correctCount = try c.decodeIfPresent(Int.self, forKey: .correctCount) ?? 0
+        totalCount = try c.decodeIfPresent(Int.self, forKey: .totalCount) ?? 0
+        answers = try c.decodeIfPresent([Int: String].self, forKey: .answers) ?? [:]
+        if let kind = try c.decodeIfPresent(ExamPracticeKind.self, forKey: .practiceKind) {
+            practiceKind = kind
+        } else {
+            practiceKind = title.contains("模考") ? .strictTimedMock : .instantStudy
+        }
     }
 }
 
@@ -559,7 +606,7 @@ struct ReviewForecastDayPoint: Identifiable, Hashable, Sendable {
 }
 
 struct EnglishPersistedSnapshot: Codable, Sendable {
-    var schemaVersion: Int = 11
+    var schemaVersion: Int = 12
     var preferencesUpdatedAt: Date = .now
     var activeWordBookId: String = "ky_core"
     var smartWordOrderEnabled: Bool = true
@@ -610,7 +657,7 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
     }
 
     init(
-        schemaVersion: Int = 11,
+        schemaVersion: Int = 12,
         preferencesUpdatedAt: Date = .now,
         activeWordBookId: String = "ky_core",
         smartWordOrderEnabled: Bool = true,
@@ -765,7 +812,7 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(11, forKey: .schemaVersion)
+        try c.encode(12, forKey: .schemaVersion)
         try c.encode(preferencesUpdatedAt, forKey: .preferencesUpdatedAt)
         try c.encode(activeWordBookId, forKey: .activeWordBookId)
         try c.encode(smartWordOrderEnabled, forKey: .smartWordOrderEnabled)
@@ -862,23 +909,32 @@ final class EnglishDataStore {
     var cetAudioMirrorBaseURL: String = ""
     var starredParaphraseIds: Set<String> = []
     var splitRatioBySectionKind: [String: Double] = [:]
+    var analyticsAttemptScope: AnalyticsAttemptScope = .allAttempts
 
     /// Attached iCloud Drive Folder Sync Service (pushes automatically on study mutations)
     weak var cloudSyncService: ICloudFolderSyncService?
 
     private let storageURL: URL
+    private let strokesDirectoryURL: URL
     private let lexicon = SyllabusLexiconService.shared
+    private var pendingSaveTask: Task<Void, Never>?
+    private var hasUnflushedLocalChanges: Bool = false
+    private var pendingCloudPush: Bool = false
 
     init(customStorageURL: URL? = nil, seedFromBundle: Bool = true) {
         if let customStorageURL {
             self.storageURL = customStorageURL
+            self.strokesDirectoryURL = customStorageURL.deletingLastPathComponent()
+                .appendingPathComponent("EnglishStrokes_" + customStorageURL.deletingPathExtension().lastPathComponent, isDirectory: true)
         } else {
             let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
                 ?? FileManager.default.temporaryDirectory
             let folder = base.appendingPathComponent("English", isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             self.storageURL = folder.appendingPathComponent("english_store_v2.json")
+            self.strokesDirectoryURL = folder.appendingPathComponent("EnglishStrokes", isDirectory: true)
         }
+        try? FileManager.default.createDirectory(at: self.strokesDirectoryURL, withIntermediateDirectories: true)
         loadFromDisk()
         if seedFromBundle {
             loadBundledVocabCatalog()
@@ -1371,13 +1427,17 @@ final class EnglishDataStore {
         saveToDisk()
     }
 
-    func saveInProgressExam(documentId: String, draft: InProgressExamDraft?) {
+    func saveInProgressExam(documentId: String, draft: InProgressExamDraft?, immediate: Bool = false) {
         if let draft, (!draft.userAnswers.isEmpty || !draft.subjectiveDrafts.isEmpty || !draft.flaggedQuestions.isEmpty || !draft.wordBankPOSTags.isEmpty) {
             inProgressExams[documentId] = draft
         } else {
             inProgressExams.removeValue(forKey: documentId)
         }
-        saveToDisk()
+        if immediate {
+            saveToDisk()
+        } else {
+            scheduleDebouncedSave()
+        }
     }
 
     func bestAttempt(forDocument documentId: String) -> AttemptRecord? {
@@ -1660,7 +1720,7 @@ final class EnglishDataStore {
         } else {
             sentenceMarginNotes[key] = trimmed
         }
-        saveToDisk()
+        scheduleDebouncedSave()
     }
 
     /// Records a retry answer in Wrong-Questions Drill; 2 consecutive correct retries automatically archive the question!
@@ -1710,7 +1770,7 @@ final class EnglishDataStore {
             customWritingImitations[templateId] = trimmed
             bumpTodayActivity(by: 1)
         }
-        saveToDisk()
+        scheduleDebouncedSave()
     }
 
     func toggleStarredParaphrase(_ entryId: String) {
@@ -1723,25 +1783,56 @@ final class EnglishDataStore {
         saveToDisk()
     }
 
+    private func strokeFileURL(forKey key: String) -> URL {
+        let safe = Data(key.utf8).base64EncodedString()
+            .replacingOccurrences(of: "/", with: "_")
+            .replacingOccurrences(of: "+", with: "-")
+            .replacingOccurrences(of: "=", with: "")
+        return strokesDirectoryURL.appendingPathComponent(safe + ".stroke")
+    }
+
     func freehandStrokeData(forDocument documentId: String) -> Data? {
-        passageFreehandStrokes[documentId]
+        if let mem = passageFreehandStrokes[documentId] {
+            return mem
+        }
+        let url = strokeFileURL(forKey: documentId)
+        if let disk = try? Data(contentsOf: url), !disk.isEmpty {
+            passageFreehandStrokes[documentId] = disk
+            return disk
+        }
+        return nil
     }
 
     func setFreehandStrokeData(forDocument documentId: String, data: Data?) {
+        let url = strokeFileURL(forKey: documentId)
         if let data, !data.isEmpty {
             passageFreehandStrokes[documentId] = data
+            try? data.write(to: url, options: .atomic)
         } else {
             passageFreehandStrokes.removeValue(forKey: documentId)
+            try? FileManager.default.removeItem(at: url)
         }
-        saveToDisk()
     }
 
     func clearFreehandStrokes(forDocumentPrefix documentId: String) {
         let prefix = documentId + "|"
         for k in Array(passageFreehandStrokes.keys) where k == documentId || k.hasPrefix(prefix) {
             passageFreehandStrokes.removeValue(forKey: k)
+            try? FileManager.default.removeItem(at: strokeFileURL(forKey: k))
         }
-        saveToDisk()
+        if let files = try? FileManager.default.contentsOfDirectory(at: strokesDirectoryURL, includingPropertiesForKeys: nil) {
+            for f in files where f.pathExtension == "stroke" {
+                let b64 = f.deletingPathExtension().lastPathComponent
+                    .replacingOccurrences(of: "_", with: "/")
+                    .replacingOccurrences(of: "-", with: "+")
+                let padded = b64 + String(repeating: "=", count: (4 - b64.count % 4) % 4)
+                if let d = Data(base64Encoded: padded),
+                   let decodedKey = String(data: d, encoding: .utf8),
+                   (decodedKey == documentId || decodedKey.hasPrefix(prefix)) {
+                    try? FileManager.default.removeItem(at: f)
+                }
+            }
+        }
     }
 
     func splitRatio(forKey key: String, defaultValue: Double) -> Double {
@@ -2120,9 +2211,9 @@ final class EnglishDataStore {
         }
     }
 
-    func currentPersistedSnapshot() -> EnglishPersistedSnapshot {
+    func currentPersistedSnapshot(includeStrokes: Bool = true) -> EnglishPersistedSnapshot {
         EnglishPersistedSnapshot(
-            schemaVersion: 11,
+            schemaVersion: 12,
             preferencesUpdatedAt: preferencesUpdatedAt,
             activeWordBookId: activeWordBookId,
             smartWordOrderEnabled: smartWordOrderEnabled,
@@ -2154,7 +2245,7 @@ final class EnglishDataStore {
             examCountdownDate: examCountdownDate,
             savedWritingTemplateIds: savedWritingTemplateIds,
             customWritingImitations: customWritingImitations,
-            passageFreehandStrokes: passageFreehandStrokes,
+            passageFreehandStrokes: includeStrokes ? passageFreehandStrokes : [:],
             cetAudioMirrorBaseURL: cetAudioMirrorBaseURL,
             starredParaphraseIds: starredParaphraseIds,
             splitRatioBySectionKind: splitRatioBySectionKind
@@ -2198,16 +2289,69 @@ final class EnglishDataStore {
             self.savedWritingTemplateIds = snapshot.savedWritingTemplateIds
             self.customWritingImitations = snapshot.customWritingImitations
             self.passageFreehandStrokes = snapshot.passageFreehandStrokes
+            for (k, blob) in snapshot.passageFreehandStrokes where !blob.isEmpty {
+                let fURL = strokeFileURL(forKey: k)
+                if !FileManager.default.fileExists(atPath: fURL.path) {
+                    try? blob.write(to: fURL, options: .atomic)
+                }
+            }
             self.cetAudioMirrorBaseURL = snapshot.cetAudioMirrorBaseURL
             self.starredParaphraseIds = snapshot.starredParaphraseIds
             self.splitRatioBySectionKind = snapshot.splitRatioBySectionKind
         }
     }
 
+    /// Coalesces rapid typing / draft mutations onto a background encoder after 500ms idle.
+    func scheduleDebouncedSave(delayNanoseconds: UInt64 = 500_000_000, pushToCloud: Bool = false) {
+        hasUnflushedLocalChanges = true
+        if pushToCloud { pendingCloudPush = true }
+        pendingSaveTask?.cancel()
+        pendingSaveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: delayNanoseconds)
+            guard !Task.isCancelled, let self else { return }
+            self.performAsyncBackgroundWrite()
+        }
+    }
+
+    private func performAsyncBackgroundWrite() {
+        let snapshot = currentPersistedSnapshot(includeStrokes: false)
+        let targetURL = storageURL
+        let shouldPush = pendingCloudPush
+        hasUnflushedLocalChanges = false
+        pendingCloudPush = false
+        pendingSaveTask = nil
+        WidgetAndKVSSyncBridge.publishFromDataStore(self)
+        if shouldPush {
+            cloudSyncService?.pushLocalChangesIfConnected(dataStore: self)
+        }
+        Task.detached(priority: .utility) {
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            if let data = try? encoder.encode(snapshot) {
+                try? data.write(to: targetURL, options: .atomic)
+            }
+        }
+    }
+
+    func flushPendingSave(pushToCloud: Bool = false) {
+        let needed = hasUnflushedLocalChanges || pendingSaveTask != nil
+        let shouldPush = pushToCloud || pendingCloudPush
+        pendingSaveTask?.cancel()
+        pendingSaveTask = nil
+        if needed || pushToCloud {
+            hasUnflushedLocalChanges = false
+            pendingCloudPush = false
+            saveToDisk(pushToCloud: shouldPush)
+        }
+    }
+
     func saveToDisk(pushToCloud: Bool = true) {
-        let snapshot = currentPersistedSnapshot()
+        pendingSaveTask?.cancel()
+        pendingSaveTask = nil
+        hasUnflushedLocalChanges = false
+        pendingCloudPush = false
+        let snapshot = currentPersistedSnapshot(includeStrokes: false)
         let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .iso8601
         if let data = try? encoder.encode(snapshot) {
             try? data.write(to: storageURL, options: .atomic)
