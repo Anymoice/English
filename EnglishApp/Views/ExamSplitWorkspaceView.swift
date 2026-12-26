@@ -96,6 +96,13 @@ final class ExamSessionController {
     var showingSystemTranslationSheet: Bool = false
     var systemTranslationText: String = ""
 
+    // v1.1.0 Retake, Word-Bank POS, Margin Note, Speaking Recorder & Writing Critique state
+    var cleanRetakeMode: Bool = false
+    var wordBankPOSTags: [String: String] = [:]
+    var marginNoteDraft: String = ""
+    var speakingStudio = SpeakingRecorderController()
+    var aiCritique = WritingAICritiqueController()
+
     private let recommendedMinutes: Int
 
     init(document: ArticleDocument, useSerif: Bool = true, restoredDraft: InProgressExamDraft? = nil) {
@@ -108,6 +115,7 @@ final class ExamSessionController {
             self.userAnswers = restoredDraft.userAnswers
             self.subjectiveDrafts = restoredDraft.subjectiveDrafts
             self.flaggedQuestions = restoredDraft.flaggedQuestions
+            self.wordBankPOSTags = restoredDraft.wordBankPOSTags
         }
         let firstQ = document.allQuestions.first?.number ?? 1
         self.currentQuestionNumber = firstQ
@@ -123,13 +131,14 @@ final class ExamSessionController {
 
     func currentDraftSnapshot() -> InProgressExamDraft? {
         guard !isSubmitted else { return nil }
-        if userAnswers.isEmpty && subjectiveDrafts.isEmpty && flaggedQuestions.isEmpty {
+        if userAnswers.isEmpty && subjectiveDrafts.isEmpty && flaggedQuestions.isEmpty && wordBankPOSTags.isEmpty {
             return nil
         }
         return InProgressExamDraft(
             userAnswers: userAnswers,
             subjectiveDrafts: subjectiveDrafts,
             flaggedQuestions: flaggedQuestions,
+            wordBankPOSTags: wordBankPOSTags,
             elapsedSeconds: elapsedSeconds,
             updatedAt: .now
         )
@@ -202,6 +211,18 @@ final class ExamSessionController {
         }
     }
 
+    func cycleWordBankPOS(forKey key: String) {
+        let order = ["", "n.", "v.", "adj.", "adv."]
+        let cur = wordBankPOSTags[key] ?? ""
+        let idx = order.firstIndex(of: cur) ?? 0
+        let next = order[(idx + 1) % order.count]
+        if next.isEmpty {
+            wordBankPOSTags.removeValue(forKey: key)
+        } else {
+            wordBankPOSTags[key] = next
+        }
+    }
+
     func clearWordSelection() {
         selectedWordEntry = nil
         selectedWordTokenKey = nil
@@ -250,6 +271,8 @@ enum BundledExamFigureLoader {
 }
 
 enum BundledExamAudioLoader {
+    nonisolated(unsafe) static var mountedExternalAudioFolderURL: URL?
+
     static func locateAudioURL(filename: String) -> URL? {
         let fm = FileManager.default
         let ns = filename as NSString
@@ -265,6 +288,8 @@ enum BundledExamAudioLoader {
         for ext in tryExts {
             let fname = "\(base).\(ext)"
             let candidates: [URL?] = [
+                mountedExternalAudioFolderURL?.appendingPathComponent(fname),
+                mountedExternalAudioFolderURL?.appendingPathComponent("Audio/\(fname)"),
                 appSupportDir?.appendingPathComponent(fname),
                 docsDir?.appendingPathComponent(fname),
                 URL(fileURLWithPath: "/Users/zuodehui/English/UserPacks/Audio/\(fname)"),
@@ -362,10 +387,57 @@ final class ExamAudioPlayerController {
         }
     }
 
+    var abLoopRange: (start: Double, end: Double)? = nil
+    var abLoopSentenceId: String? = nil
+
+    func scaledRange(for sentence: ArticleSentence, theoreticalMax: Double) -> (start: Double, end: Double)? {
+        guard let s0 = sentence.audioStart, let e0 = sentence.audioEnd, e0 > s0 else { return nil }
+        let scale = (theoreticalMax > 10 && duration > 10) ? (duration / theoreticalMax) : 1.0
+        let st = max(0, min(duration, s0 * scale))
+        let en = max(st + 0.8, min(duration, e0 * scale))
+        return (st, en)
+    }
+
+    func playSentence(_ sentence: ArticleSentence, theoreticalMax: Double, enableLoop: Bool) {
+        guard let player, let rng = scaledRange(for: sentence, theoreticalMax: theoreticalMax) else { return }
+        abLoopRange = enableLoop ? rng : nil
+        abLoopSentenceId = enableLoop ? sentence.id : nil
+        player.currentTime = rng.start
+        currentTime = rng.start
+        player.enableRate = true
+        player.rate = playbackRate
+        player.play()
+        isPlaying = true
+    }
+
+    func clearABLoop() {
+        abLoopRange = nil
+        abLoopSentenceId = nil
+    }
+
+    func activeSpokenSentenceId(in document: ArticleDocument) -> String? {
+        guard isAvailable, isPlaying else { return abLoopSentenceId }
+        let theo = document.theoreticalAudioDuration
+        guard theo > 10 else { return nil }
+        for p in document.paragraphs {
+            for s in p.sentences {
+                if let rng = scaledRange(for: s, theoreticalMax: theo),
+                   currentTime >= rng.start && currentTime <= rng.end + 0.35 {
+                    return s.id
+                }
+            }
+        }
+        return nil
+    }
+
     func refreshProgress() {
         guard let player else { return }
         currentTime = player.currentTime
         duration = max(0.1, player.duration)
+        if let loop = abLoopRange, player.isPlaying, currentTime >= loop.end {
+            player.currentTime = loop.start
+            currentTime = loop.start
+        }
         if isPlaying && !player.isPlaying {
             isPlaying = false
         }
@@ -374,6 +446,8 @@ final class ExamAudioPlayerController {
     func stop() {
         player?.stop()
         isPlaying = false
+        abLoopRange = nil
+        abLoopSentenceId = nil
     }
 }
 
@@ -463,6 +537,9 @@ struct ExamSplitWorkspaceView: View {
         }
         .onReceive(ticker) { _ in
             session.audioPlayer.refreshProgress()
+            if document.sectionBadge == "口" {
+                session.speakingStudio.tickEverySecond(for: "\(document.id)_q\(session.currentQuestionNumber)")
+            }
             guard !session.isSubmitted, session.timerActive else { return }
             session.elapsedSeconds += 1
             if session.remainingSeconds > 0 {
@@ -474,6 +551,7 @@ struct ExamSplitWorkspaceView: View {
         }
         .onDisappear {
             session.audioPlayer.stop()
+            session.speakingStudio.stopAll()
             if !session.isSubmitted {
                 dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
             }
@@ -483,6 +561,22 @@ struct ExamSplitWorkspaceView: View {
         }
         .sheet(item: $bindableSession.zoomedFigure) { item in
             ExamFigureZoomSheet(filename: item.filename, title: "\(String(document.year)) · \(document.sectionName)")
+        }
+        .sheet(item: Binding(
+            get: { library.quickInspectingGrammarTopic },
+            set: { library.quickInspectingGrammarTopic = $0 }
+        )) { topic in
+            NavigationStack {
+                GrammarTopicDetailView(categoryTitle: "真题长难句语法速查", topic: topic)
+                    .toolbar {
+                        ToolbarItem(placement: .confirmationAction) {
+                            Button("完成") { library.quickInspectingGrammarTopic = nil }
+                        }
+                    }
+            }
+        }
+        .background {
+            keyboardShortcutBridgeButtons
         }
         #if canImport(Translation)
         .translationPresentation(
@@ -566,6 +660,28 @@ struct ExamSplitWorkspaceView: View {
                 readerTypographyPopover
                     .presentationCompactAdaptation(.popover)
             }
+
+            Button {
+                withAnimation(.easeOut(duration: 0.16)) {
+                    session.cleanRetakeMode.toggle()
+                    if session.cleanRetakeMode {
+                        session.userAnswers.removeAll()
+                        session.revealedQuestionNumbers.removeAll()
+                        session.activeEvidenceSentenceIds.removeAll()
+                        session.isSubmitted = false
+                        session.translationMode = .hidden
+                    }
+                }
+            } label: {
+                Text(session.cleanRetakeMode ? "无痕·开" : "无痕")
+                    .font(.system(size: 11, weight: .bold))
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 5.5)
+                    .background(session.cleanRetakeMode ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+                    .foregroundStyle(session.cleanRetakeMode ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+                    .clipShape(Capsule())
+            }
+            .buttonStyle(.plain)
 
             Button {
                 withAnimation(.easeOut(duration: 0.16)) {
@@ -750,6 +866,21 @@ struct ExamSplitWorkspaceView: View {
                     .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
                     .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
 
+                if ap.abLoopRange != nil {
+                    Button {
+                        ap.clearABLoop()
+                    } label: {
+                        Text("AB循环·停")
+                            .font(.system(size: 10.5, weight: .bold))
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 4)
+                            .background(EnglishPalette.logoBrown(for: colorScheme))
+                            .foregroundStyle(Color.white)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
                 Button {
                     EnglishHaptics.lightImpact()
                     ap.cycleRate()
@@ -911,11 +1042,23 @@ struct ExamSplitWorkspaceView: View {
             } else {
                 HStack(alignment: .top, spacing: 8) {
                     if let label = paragraph.label, !label.isEmpty {
-                        Text(label)
-                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
-                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
-                            .frame(minWidth: 18, alignment: .leading)
-                            .padding(.top, 3)
+                        let matchedQs = matchedQuestionBadges(forParagraphLabel: label)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(label)
+                                .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                            if !matchedQs.isEmpty {
+                                Text(matchedQs)
+                                    .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                    .padding(.horizontal, 4.5)
+                                    .padding(.vertical, 1.5)
+                                    .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            }
+                        }
+                        .frame(minWidth: matchedQs.isEmpty ? 18 : 32, alignment: .leading)
+                        .padding(.top, 3)
                     }
 
                     continuousParagraphFlowView(paragraph: paragraph, collectedSet: collectedSet)
@@ -953,6 +1096,33 @@ struct ExamSplitWorkspaceView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(.top, 2)
+            }
+
+            if !session.cleanRetakeMode {
+                let notes = paragraph.sentences.compactMap { s -> (String, String)? in
+                    let n = dataStore.sentenceMarginNote(documentId: document.id, sentenceId: s.id)
+                    return n.isEmpty ? nil : (s.id, n)
+                }
+                if !notes.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        ForEach(notes, id: \.0) { _, noteText in
+                            HStack(alignment: .top, spacing: 5) {
+                                Image(systemName: "pencil.line")
+                                    .font(.system(size: 10.5, weight: .bold))
+                                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                    .padding(.top, 1.5)
+                                Text(noteText)
+                                    .font(.system(size: 12))
+                                    .foregroundStyle(EnglishPalette.ink.opacity(0.88))
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 6)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
             }
 
             if session.translationMode != .hidden && !paragraph.translation.isEmpty {
@@ -1116,8 +1286,10 @@ struct ExamSplitWorkspaceView: View {
                     )
                 } else {
                     let isSelectedWord = session.selectedWordTokenKey == item.id
-                    let isEvidence = session.activeEvidenceSentenceIds.contains(item.sentence.id)
-                    let inNotebook = Self.matchesCollectedSet(token: token, collectedSet: collectedSet)
+                    let isSpokenNow = session.audioPlayer.activeSpokenSentenceId(in: document) == item.sentence.id
+                    let hlTone = session.cleanRetakeMode ? 0 : dataStore.sentenceHighlightTone(documentId: document.id, sentenceId: item.sentence.id)
+                    let isEvidence = session.activeEvidenceSentenceIds.contains(item.sentence.id) || isSpokenNow
+                    let inNotebook = !session.cleanRetakeMode && Self.matchesCollectedSet(token: token, collectedSet: collectedSet)
                     let transQNum = transUnderlineMap[item.sentence.id]
                     let isDirectionsHeader = token == "Directions:"
 
@@ -1127,6 +1299,7 @@ struct ExamSplitWorkspaceView: View {
                         session.selectedWordTokenKey = item.id
                         session.selectedWordSentence = item.sentence
                         session.selectedWordParagraphTranslation = paragraphTranslation
+                        session.marginNoteDraft = dataStore.sentenceMarginNote(documentId: document.id, sentenceId: item.sentence.id)
                         session.selectedWordEntry = result
                     } label: {
                         Text(token)
@@ -1148,14 +1321,16 @@ struct ExamSplitWorkspaceView: View {
                                     .fill(
                                         isSelectedWord
                                             ? EnglishPalette.ink
-                                            : (isEvidence ? EnglishPalette.logoBrownSoft(for: colorScheme) : Color.clear)
+                                            : ((isEvidence || hlTone == 1)
+                                                ? EnglishPalette.logoBrownSoft(for: colorScheme)
+                                                : (hlTone == 2 ? EnglishPalette.subtleFill(for: colorScheme) : Color.clear))
                                     )
                             )
                             .overlay(alignment: .bottom) {
                                 if !isSelectedWord {
-                                    if inNotebook {
+                                    if inNotebook || hlTone == 3 {
                                         Rectangle()
-                                            .fill(EnglishPalette.logoBrown(for: colorScheme))
+                                            .fill(hlTone == 3 ? EnglishPalette.ink.opacity(0.65) : EnglishPalette.logoBrown(for: colorScheme))
                                             .frame(height: 1.9)
                                             .offset(y: 1.2)
                                     } else if transQNum != nil {
@@ -1852,7 +2027,15 @@ struct ExamSplitWorkspaceView: View {
 
             case .matching:
                 let opts = sharedOptions ?? question.options ?? []
-                VStack(alignment: .leading, spacing: 7) {
+                VStack(alignment: .leading, spacing: 9) {
+                    if document.sectionBadge == "选" && opts.count >= 10 {
+                        bankedClozeInteractiveMatrix(
+                            options: opts,
+                            question: question,
+                            userAnswer: userAnswer,
+                            showAnalysis: showAnalysis
+                        )
+                    }
                     ForEach(opts) { opt in
                         let parts = opt.splitBilingualParts
                         objectiveOptionButton(
@@ -1905,6 +2088,10 @@ struct ExamSplitWorkspaceView: View {
             let isWritingSection = document.sectionName.contains("写作") || document.sectionName.contains("Writing") || document.id.contains("writing") || document.sectionBadge == "W1" || document.sectionBadge == "W2"
 
             VStack(alignment: .leading, spacing: 8) {
+                if document.sectionBadge == "口" {
+                    ieltsSpeakingStudioPanel(questionNumber: question.number)
+                }
+
                 TextField(
                     isWritingSection
                         ? "在此撰写英文作文草稿（实时统计词数并自动同步 iCloud），写完点击下方自评展开高分范文..."
@@ -2227,6 +2414,10 @@ struct ExamSplitWorkspaceView: View {
 
             Divider()
 
+            if groupType == .subjective && document.sectionBadge != "口" {
+                writingAndTranslationCritiqueBlock(question: question)
+            }
+
             Text(question.explanation)
                 .font(.system(size: 14))
                 .lineSpacing(4.5)
@@ -2374,11 +2565,112 @@ struct ExamSplitWorkspaceView: View {
                 Divider()
 
                 let sentAlreadySaved = dataStore.isSentenceSaved(documentId: document.id, sentenceId: sentence.id)
-                VStack(alignment: .leading, spacing: 6) {
+                let curHighlight = dataStore.sentenceHighlightTone(documentId: document.id, sentenceId: sentence.id)
+                let grammarHits = GrammarPatternDetector.detect(in: sentence.text)
+
+                VStack(alignment: .leading, spacing: 7) {
                     Text(sentence.text.replacingOccurrences(of: "\n", with: " "))
                         .font(dataStore.englishFontStyle.font(size: 12.5, weight: .regular))
                         .foregroundStyle(.secondary)
                         .lineLimit(3)
+
+                    // Sentence-Level Audio Point-Reading & AB Loop (when Listening audio is loaded)
+                    if session.audioPlayer.isAvailable, sentence.audioStart != nil {
+                        HStack(spacing: 6) {
+                            Button {
+                                session.audioPlayer.playSentence(sentence, theoreticalMax: document.theoreticalAudioDuration, enableLoop: false)
+                            } label: {
+                                Label("单句点读", systemImage: "play.fill")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(EnglishPalette.ink)
+                                    .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+
+                            let isLoopingThis = session.audioPlayer.abLoopSentenceId == sentence.id
+                            Button {
+                                if isLoopingThis {
+                                    session.audioPlayer.clearABLoop()
+                                } else {
+                                    session.audioPlayer.playSentence(sentence, theoreticalMax: document.theoreticalAudioDuration, enableLoop: true)
+                                }
+                            } label: {
+                                Label(isLoopingThis ? "停止AB循环" : "AB复读本句", systemImage: "repeat")
+                                    .font(.system(size: 11, weight: .bold))
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(isLoopingThis ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.logoBrownSoft(for: colorScheme))
+                                    .foregroundStyle(isLoopingThis ? Color.white : EnglishPalette.logoBrown(for: colorScheme))
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    // 3-Tone Sentence Highlighter & Inline Margin Note
+                    HStack(spacing: 5) {
+                        ForEach([(1, "定位棕"), (2, "转折灰"), (3, "下划线"), (0, "清除")], id: \.0) { tone, lbl in
+                            let active = (curHighlight == tone && tone > 0)
+                            Button {
+                                dataStore.setSentenceHighlightTone(documentId: document.id, sentenceId: sentence.id, tone: tone)
+                            } label: {
+                                Text(lbl)
+                                    .font(.system(size: 10.5, weight: active ? .bold : .medium))
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3.5)
+                                    .background(active ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+                                    .foregroundStyle(active ? Color.white : EnglishPalette.ink)
+                                    .clipShape(Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+
+                    HStack(spacing: 6) {
+                        TextField(
+                            "添加本句随手批注...",
+                            text: Binding(
+                                get: { session.marginNoteDraft },
+                                set: {
+                                    session.marginNoteDraft = $0
+                                    dataStore.setSentenceMarginNote(documentId: document.id, sentenceId: sentence.id, note: $0)
+                                }
+                            )
+                        )
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 11.5))
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                    }
+
+                    if !grammarHits.isEmpty {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 5) {
+                                ForEach(grammarHits) { gh in
+                                    Button {
+                                        if let found = library.grammarTopic(forId: gh.topicId) {
+                                            session.clearWordSelection()
+                                            library.quickInspectingGrammarTopic = found.topic
+                                        }
+                                    } label: {
+                                        Text("\(gh.code) \(gh.shortLabel) ›")
+                                            .font(.system(size: 10.5, weight: .bold))
+                                            .padding(.horizontal, 7)
+                                            .padding(.vertical, 3)
+                                            .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                            .clipShape(Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                    }
 
                     Button {
                         EnglishHaptics.lightImpact()
@@ -2634,6 +2926,436 @@ struct ExamSplitWorkspaceView: View {
         .frame(maxHeight: 440)
     }
 
+
+    // MARK: - v1.1.0 Helper Views (Banked Cloze Matrix, Matching Badges, Speaking Studio, Writing Critique & Keyboard Shortcuts)
+
+    private func matchedQuestionBadges(forParagraphLabel label: String) -> String {
+        let up = label.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+        guard up.count <= 2, up.first?.isLetter == true else { return "" }
+        var matchedNums: [Int] = []
+        for g in document.questionGroups where g.type == .matching && document.sectionBadge != "选" {
+            for q in g.questions {
+                let picked = (session.userAnswers[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                if picked == up {
+                    matchedNums.append(q.number)
+                }
+            }
+        }
+        guard !matchedNums.isEmpty else { return "" }
+        return matchedNums.map { "Q\($0)" }.joined(separator: "·")
+    }
+
+    @ViewBuilder
+    private func bankedClozeInteractiveMatrix(
+        options: [QuestionOption],
+        question: QuestionItem,
+        userAnswer: String,
+        showAnalysis: Bool
+    ) -> some View {
+        let usedMap: [String: Int] = {
+            var m: [String: Int] = [:]
+            for (qn, val) in session.userAnswers {
+                let k = val.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
+                if !k.isEmpty { m[k] = qn }
+            }
+            return m
+        }()
+
+        VStack(alignment: .leading, spacing: 7) {
+            HStack {
+                Text("十五选十词库消去板（点词填入当前空 · 点右上角标词性）")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                Spacer()
+            }
+
+            LazyVGrid(
+                columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)],
+                spacing: 6
+            ) {
+                ForEach(options) { opt in
+                    let wordOnly = opt.splitBilingualParts.english
+                    let assignedQ = usedMap[opt.key.uppercased()]
+                    let isCurrentPick = AnswerEvaluator.normalize(userAnswer) == AnswerEvaluator.normalize(opt.key)
+                    let isUsedElsewhere = (assignedQ != nil && assignedQ != question.number)
+                    let posTag = session.wordBankPOSTags[opt.key] ?? ""
+
+                    HStack(spacing: 4) {
+                        Button {
+                            guard !session.isSubmitted else { return }
+                            withAnimation(.easeOut(duration: 0.14)) {
+                                session.userAnswers[question.number] = opt.key
+                                dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                            }
+                        } label: {
+                            HStack(spacing: 3) {
+                                Text(opt.key)
+                                    .font(.system(size: 10.5, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(isCurrentPick ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.logoBrown(for: colorScheme))
+                                Text(wordOnly)
+                                    .font(dataStore.englishFontStyle.font(size: 12.5, weight: isCurrentPick ? .bold : .regular))
+                                    .strikethrough(isUsedElsewhere, color: EnglishPalette.logoBrown(for: colorScheme))
+                                    .foregroundStyle(
+                                        isCurrentPick
+                                            ? EnglishPalette.invertedInk(for: colorScheme)
+                                            : (isUsedElsewhere ? EnglishPalette.mutedInk(for: colorScheme).opacity(0.6) : EnglishPalette.ink)
+                                    )
+                                    .lineLimit(1)
+                                if let aq = assignedQ {
+                                    Text("Q\(aq)")
+                                        .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                        .foregroundStyle(isCurrentPick ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.logoBrown(for: colorScheme))
+                                }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .buttonStyle(.plain)
+
+                        Button {
+                            session.cycleWordBankPOS(forKey: opt.key)
+                            dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                        } label: {
+                            Text(posTag.isEmpty ? "词性" : posTag)
+                                .font(.system(size: 9.5, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 4.5)
+                                .padding(.vertical, 2)
+                                .background(posTag.isEmpty ? EnglishPalette.surface : EnglishPalette.logoBrownSoft(for: colorScheme))
+                                .foregroundStyle(posTag.isEmpty ? EnglishPalette.mutedInk(for: colorScheme) : EnglishPalette.logoBrown(for: colorScheme))
+                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.horizontal, 6.5)
+                    .padding(.vertical, 6)
+                    .background(isCurrentPick ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme))
+                    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+            }
+        }
+        .padding(10)
+        .background(EnglishPalette.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.6)
+        )
+    }
+
+    @ViewBuilder
+    private func ieltsSpeakingStudioPanel(questionNumber: Int) -> some View {
+        let key = "\(document.id)_q\(questionNumber)"
+        let sp = session.speakingStudio
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 6) {
+                Image(systemName: "mic.circle.fill")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                Text(questionNumber == 2 ? "Part 2 话题卡模考舱（1m 准备 + 2m 录音自测）" : "口语本地录音自测舱")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(EnglishPalette.ink)
+                Spacer()
+                switch sp.phase {
+                case .idle:
+                    Text("未录音")
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                case .preparing(let rem):
+                    Text("准备倒计时 \(formatSeconds(rem))")
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                case .recording(let el):
+                    Text("正在录音 \(formatSeconds(el)) / 02:00")
+                        .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                case .recorded(let dur):
+                    Text("已录 \(dur)s")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(EnglishPalette.ink)
+                }
+            }
+
+            HStack(spacing: 8) {
+                if questionNumber == 2 {
+                    Button {
+                        sp.syncKey(key)
+                        sp.startOneMinutePrep()
+                    } label: {
+                        Label("1分钟准备", systemImage: "timer")
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .padding(.horizontal, 10)
+                            .padding(.vertical, 7)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if case .recording = sp.phase {
+                    Button {
+                        sp.finishRecording()
+                    } label: {
+                        Label("结束录音", systemImage: "stop.fill")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(EnglishPalette.logoBrown(for: colorScheme))
+                            .foregroundStyle(Color.white)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    Button {
+                        sp.syncKey(key)
+                        sp.startRecording(for: key)
+                    } label: {
+                        Label("开始录音", systemImage: "mic.fill")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 7)
+                            .background(EnglishPalette.ink)
+                            .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                if case .recorded = sp.phase {
+                    Button {
+                        sp.togglePlayback(for: key)
+                    } label: {
+                        Label(sp.isPlayingBack ? "停止回放" : "回放录音", systemImage: sp.isPlayingBack ? "stop.circle" : "play.circle.fill")
+                            .font(.system(size: 11.5, weight: .bold))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 7)
+                            .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            if let msg = sp.statusToast {
+                Text(msg)
+                    .font(.system(size: 11))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+            }
+        }
+        .padding(10)
+        .background(EnglishPalette.surface)
+        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.6)
+        )
+        .onAppear {
+            sp.syncKey(key)
+        }
+    }
+
+    @ViewBuilder
+    private func writingAndTranslationCritiqueBlock(question: QuestionItem) -> some View {
+        let draft = (session.subjectiveDrafts[question.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        let eval = WritingKeyPhraseEvaluator.evaluate(draft: draft, explanation: question.explanation)
+        let cacheKey = "\(document.id)_q\(question.number)"
+
+        VStack(alignment: .leading, spacing: 9) {
+            if !draft.isEmpty && eval.totalTracked > 0 {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text("离线采分核心词组核验 · 命中 \(eval.hitPhrases.count)/\(eval.totalTracked) (\(eval.coveragePercentage)%)")
+                            .font(.system(size: 12, weight: .bold))
+                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                        Spacer()
+                    }
+                    WordFlowLayout(horizontalSpacing: 5, verticalSpacing: 5) {
+                        ForEach(eval.hitPhrases, id: \.self) { hp in
+                            Text("✓ \(hp)")
+                                .font(.system(size: 11, weight: .bold))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(EnglishPalette.ink)
+                                .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                                .clipShape(Capsule())
+                        }
+                        ForEach(eval.missedPhrases.prefix(6), id: \.self) { mp in
+                            Text("+ \(mp)")
+                                .font(.system(size: 11, weight: .medium))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 3)
+                                .background(EnglishPalette.subtleFill(for: colorScheme))
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                .clipShape(Capsule())
+                        }
+                    }
+                }
+                .padding(10)
+                .background(EnglishPalette.subtleFill(for: colorScheme))
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+
+            HStack {
+                Button {
+                    let promptJoined = document.paragraphs.flatMap(\.sentences).map(\.text).joined(separator: "\n")
+                    Task {
+                        await session.aiCritique.requestCritique(
+                            cacheKey: cacheKey,
+                            examTitle: "\(document.sessionLabel) · \(document.sectionName)",
+                            promptText: promptJoined,
+                            userDraft: draft,
+                            referenceText: question.explanation
+                        )
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        if session.aiCritique.isRequesting {
+                            ProgressView().controlSize(.mini)
+                        } else {
+                            Image(systemName: "wand.and.stars")
+                                .font(.system(size: 11.5, weight: .bold))
+                        }
+                        Text(session.aiCritique.isRequesting ? "正在执行四维阅卷精批..." : "AI 四维阅卷精批（本地 Ollama / 自定义 API）")
+                            .font(.system(size: 11.5, weight: .bold))
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6.5)
+                    .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(session.aiCritique.isRequesting)
+
+                Spacer()
+            }
+
+            if let err = session.aiCritique.errorMessage {
+                Text(err)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+            }
+
+            if let critique = session.aiCritique.critiqueByDocQuestion[cacheKey], !critique.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("【AI 四维阅卷诊断与升格建议】")
+                        .font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                    Text(critique)
+                        .font(.system(size: 13))
+                        .lineSpacing(4)
+                        .foregroundStyle(EnglishPalette.ink)
+                        .textSelection(.enabled)
+                }
+                .padding(10)
+                .background(EnglishPalette.subtleFill(for: colorScheme))
+                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var keyboardShortcutBridgeButtons: some View {
+        let qs = orderedQuestions
+        let curIdx = qs.firstIndex(where: { $0.number == session.currentQuestionNumber }) ?? 0
+        let activeQ = qs.indices.contains(curIdx) ? qs[curIdx] : nil
+        let activeGroup = activeQ.flatMap { document.group(forQuestionNumber: $0.number) }
+        let isTypingQuestion = (activeGroup?.type == .gapFill || activeGroup?.type == .subjective)
+
+        ZStack {
+            // Cmd + T: Cycle bilingual translation mode
+            Button("") {
+                session.translationMode = session.translationMode.nextMode
+            }
+            .keyboardShortcut("t", modifiers: [.command])
+
+            // Cmd + E: Reveal/Hide current question explanation
+            Button("") {
+                if let q = activeQ {
+                    session.toggleQuestionAnalysis(q, in: document)
+                }
+            }
+            .keyboardShortcut("e", modifiers: [.command])
+
+            // Cmd + M: Toggle Clean Retake Mode
+            Button("") {
+                session.cleanRetakeMode.toggle()
+            }
+            .keyboardShortcut("m", modifiers: [.command])
+
+            if !isTypingQuestion {
+                // [ and ] for fast Prev / Next question navigation without holding Command
+                Button("") {
+                    if curIdx > 0 {
+                        session.selectQuestion(qs[curIdx - 1].number, in: document)
+                    }
+                }
+                .keyboardShortcut("[", modifiers: [])
+
+                Button("") {
+                    if curIdx + 1 < qs.count {
+                        session.selectQuestion(qs[curIdx + 1].number, in: document)
+                    }
+                }
+                .keyboardShortcut("]", modifiers: [])
+
+                // Space toggles listening audio when available
+                if session.audioPlayer.isAvailable {
+                    Button("") {
+                        session.audioPlayer.togglePlayPause()
+                    }
+                    .keyboardShortcut(.space, modifiers: [])
+                }
+
+                // 1/2/3/4 -> Select A/B/C/D; T/F/N -> Select TRUE(YES) / FALSE(NO) / NOT GIVEN
+                if !session.isSubmitted, let q = activeQ {
+                    ForEach(Array(["A", "B", "C", "D"].enumerated()), id: \.offset) { idx, letter in
+                        Button("") {
+                            let opts = q.options ?? activeGroup?.sharedOptions ?? []
+                            if opts.contains(where: { $0.key.uppercased() == letter }) {
+                                session.userAnswers[q.number] = letter
+                                dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                            }
+                        }
+                        .keyboardShortcut(KeyEquivalent(Character("\(idx + 1)")), modifiers: [])
+                    }
+
+                    Button("") {
+                        if activeGroup?.isYesNoNotGiven == true {
+                            session.userAnswers[q.number] = "YES"
+                        } else if activeGroup?.type == .tfng {
+                            session.userAnswers[q.number] = "TRUE"
+                        }
+                        dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                    }
+                    .keyboardShortcut("t", modifiers: [])
+
+                    Button("") {
+                        if activeGroup?.isYesNoNotGiven == true {
+                            session.userAnswers[q.number] = "NO"
+                        } else if activeGroup?.type == .tfng {
+                            session.userAnswers[q.number] = "FALSE"
+                        }
+                        dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                    }
+                    .keyboardShortcut("f", modifiers: [])
+
+                    Button("") {
+                        if activeGroup?.isYesNoNotGiven == true || activeGroup?.type == .tfng {
+                            session.userAnswers[q.number] = "NOT GIVEN"
+                            dataStore.saveInProgressExam(documentId: document.id, draft: session.currentDraftSnapshot())
+                        }
+                    }
+                    .keyboardShortcut("n", modifiers: [])
+                }
+            }
+        }
+        .frame(width: 0, height: 0)
+        .opacity(0)
+        .allowsHitTesting(false)
+    }
+
     private func formatSeconds(_ total: Int) -> String {
         String(format: "%02d:%02d", total / 60, total % 60)
     }
@@ -2765,6 +3487,11 @@ struct ParagraphTranslationCard: View {
                     }
                 }
 
+                let paraGrammar = GrammarPatternDetector.detect(in: paragraph.sentences.map(\.text).joined(separator: " "))
+                if !paraGrammar.isEmpty {
+                    ParagraphGrammarLinksStrip(points: paraGrammar)
+                }
+
                 Text(translation)
                     .font(.system(size: 13.5))
                     .lineSpacing(4)
@@ -2801,6 +3528,39 @@ struct ParagraphTranslationCard: View {
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.plain)
+        }
+    }
+}
+
+struct ParagraphGrammarLinksStrip: View {
+    let points: [DetectedGrammarPoint]
+    @Environment(LibraryStore.self) private var library
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 5) {
+                ForEach(points) { pt in
+                    Button {
+                        if let hit = library.grammarTopic(forId: pt.topicId) {
+                            library.quickInspectingGrammarTopic = hit.topic
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "text.book.closed")
+                                .font(.system(size: 9))
+                            Text("\(pt.code) \(pt.shortLabel) ›")
+                                .font(.system(size: 10.5, weight: .bold))
+                        }
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 2.5)
+                        .background(EnglishPalette.surface)
+                        .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                        .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
         }
     }
 }

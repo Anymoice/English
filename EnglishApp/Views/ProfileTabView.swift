@@ -7,6 +7,7 @@ struct ProfileTabView: View {
     @Environment(GitHubUpdateChecker.self) private var updateChecker
     @Environment(ICloudFolderSyncService.self) private var cloudSync
     @Environment(\.colorScheme) private var colorScheme
+    private let aiConfigController = WritingAICritiqueController()
 
     var body: some View {
         @Bindable var bindableLibrary = library
@@ -19,7 +20,11 @@ struct ProfileTabView: View {
 
                     icloudFolderSyncCard
 
+                    externalAudioMountAndCountdownCard
+
                     studyBookletExportCard
+
+                    aiWritingCritiqueConfigCard
 
                     githubAutoUpdateCard
 
@@ -49,6 +54,15 @@ struct ProfileTabView: View {
             ) { result in
                 if case .success(let urls) = result, let picked = urls.first {
                     cloudSync.bindSelectedFolder(picked, dataStore: dataStore, libraryStore: library)
+                }
+            }
+            .fileImporter(
+                isPresented: $bindableLibrary.showingExternalAudioFolderPicker,
+                allowedContentTypes: [.folder],
+                allowsMultipleSelection: false
+            ) { result in
+                if case .success(let urls) = result, let picked = urls.first {
+                    library.bindExternalAudioFolder(picked)
                 }
             }
             .alert("确定重置全部学习记录？", isPresented: $bindableLibrary.showingResetConfirmation) {
@@ -181,6 +195,138 @@ struct ProfileTabView: View {
         }
         .padding(16)
         .englishFlatCard(cornerRadius: 16, highlightBorder: cloudSync.isConnected)
+    }
+
+
+    // MARK: - v1.1.0 External Audio Directory Mount (Lite IPA Support) & Widget Exam Countdown
+    private var externalAudioMountAndCountdownCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 10) {
+                EnglishSettingIconBadge(symbol: "waveform.badge.plus", useLogoBrown: library.externalAudioFolderDisplayPath != nil)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("外置听力音频库挂载（免占安装包体积）")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(EnglishPalette.ink)
+                    Text(
+                        library.externalAudioFolderDisplayPath.map { "已挂载音频目录：\($0)" }
+                            ?? "可绑定 iCloud 云盘或「文件」App 中的 Audio 文件夹，轻量 IPA 直接播放剑雅与四六级原声"
+                    )
+                    .font(.system(size: 12))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                Spacer()
+                if library.externalAudioFolderDisplayPath != nil {
+                    Button("解绑") {
+                        library.clearExternalAudioFolder()
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                    .buttonStyle(.plain)
+                }
+                Button {
+                    library.showingExternalAudioFolderPicker = true
+                } label: {
+                    Text(library.externalAudioFolderDisplayPath == nil ? "挂载目录" : "更换")
+                        .font(.system(size: 12.5, weight: .bold))
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            Divider()
+
+            HStack(spacing: 10) {
+                EnglishSettingIconBadge(symbol: "calendar.badge.clock", useLogoBrown: dataStore.examCountdownDate != nil)
+                Text("目标考试倒计时（联动桌面小组件）")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(EnglishPalette.ink)
+                Spacer()
+                if let targetDate = dataStore.examCountdownDate {
+                    DatePicker(
+                        "",
+                        selection: Binding(
+                            get: { targetDate },
+                            set: { dataStore.setExamCountdownDate($0) }
+                        ),
+                        displayedComponents: .date
+                    )
+                    .labelsHidden()
+                    Button("清除") {
+                        dataStore.setExamCountdownDate(nil)
+                    }
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    .buttonStyle(.plain)
+                } else {
+                    Button {
+                        let def = Calendar.current.date(byAdding: .day, value: 60, to: .now) ?? .now
+                        dataStore.setExamCountdownDate(def)
+                    } label: {
+                        Text("设定考试日")
+                            .font(.system(size: 12, weight: .bold))
+                            .padding(.horizontal, 11)
+                            .padding(.vertical, 6)
+                            .background(EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .padding(16)
+        .englishFlatCard(cornerRadius: 16)
+    }
+
+    // MARK: - v1.1.0 Local Ollama / Custom OpenAI-Compatible Writing Critique Config Card
+    private var aiWritingCritiqueConfigCard: some View {
+        @Bindable var bindableAI = aiConfigController
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                EnglishSettingIconBadge(symbol: "wand.and.stars", useLogoBrown: true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("写译 AI 四维阅卷精批接口（可选）")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(EnglishPalette.ink)
+                    Text("支持本地离线 Ollama 或任意兼容 OpenAI /v1/chat/completions 接口（密钥仅存本机）")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                }
+                Spacer()
+            }
+
+            TextField("接口地址 (如 http://localhost:11434/v1/chat/completions)", text: $bindableAI.endpointURL)
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 12, design: .monospaced))
+                .autocorrectionDisabled()
+                .onChange(of: aiConfigController.endpointURL) { _, val in
+                    aiConfigController.saveConfig(endpoint: val, model: aiConfigController.modelName, key: aiConfigController.apiKey)
+                }
+
+            HStack(spacing: 8) {
+                TextField("模型名称 (如 qwen2.5:7b / deepseek-chat)", text: $bindableAI.modelName)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12, design: .monospaced))
+                    .autocorrectionDisabled()
+                    .onChange(of: aiConfigController.modelName) { _, val in
+                        aiConfigController.saveConfig(endpoint: aiConfigController.endpointURL, model: val, key: aiConfigController.apiKey)
+                    }
+
+                SecureField("API Key (本地 Ollama 留空)", text: $bindableAI.apiKey)
+                    .textFieldStyle(.roundedBorder)
+                    .font(.system(size: 12, design: .monospaced))
+                    .onChange(of: aiConfigController.apiKey) { _, val in
+                        aiConfigController.saveConfig(endpoint: aiConfigController.endpointURL, model: aiConfigController.modelName, key: val)
+                    }
+            }
+        }
+        .padding(16)
+        .englishFlatCard(cornerRadius: 16)
     }
 
     // MARK: - 1-Tap Markdown Study Booklet Export Card (生词本 + 长难句本 + 错题集)

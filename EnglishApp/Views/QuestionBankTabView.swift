@@ -41,6 +41,25 @@ struct QuestionBankTabView: View {
         .sheet(item: $bindableLibrary.activeExamNotebookSheet) { kind in
             ExamNotebookSheetView(kind: kind)
         }
+        .sheet(item: $bindableLibrary.activeWrongQuestionDrill) { drill in
+            WrongQuestionDrillSheetView(drill: drill) {
+                library.activeWrongQuestionDrill = nil
+            }
+        }
+        #if os(iOS)
+        .fullScreenCover(item: $bindableLibrary.activeMockExamSession) { mock in
+            FullMockExamWorkspaceView(mockSession: mock) {
+                library.activeMockExamSession = nil
+            }
+        }
+        #else
+        .sheet(item: $bindableLibrary.activeMockExamSession) { mock in
+            FullMockExamWorkspaceView(mockSession: mock) {
+                library.activeMockExamSession = nil
+            }
+            .frame(minWidth: 1040, minHeight: 700)
+        }
+        #endif
         #if os(iOS)
         .fullScreenCover(item: $bindableLibrary.activeExamDocument) { doc in
             let session = library.examSession(for: doc, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
@@ -312,6 +331,37 @@ struct QuestionBankTabView: View {
                                 }
                             }
                         } else {
+                            if !activePapers.isEmpty {
+                                HStack {
+                                    Text("\(String(library.activeSidebarYear)) 真题整卷演练（180 分钟锁定解析）")
+                                        .font(.system(size: 12, weight: .semibold))
+                                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                    Spacer()
+                                    Button {
+                                        library.startFullMockExam(
+                                            title: "\(String(library.activeSidebarYear)) \(library.selectedExamSubject.badgeTitle) 全真模考",
+                                            subtitle: "180 分钟整卷闭卷计时",
+                                            docs: activePapers,
+                                            totalMinutes: 180
+                                        )
+                                    } label: {
+                                        HStack(spacing: 3) {
+                                            Image(systemName: "timer")
+                                                .font(.system(size: 10, weight: .bold))
+                                            Text("全真模考")
+                                                .font(.system(size: 11, weight: .bold))
+                                        }
+                                        .padding(.horizontal, 9)
+                                        .padding(.vertical, 4)
+                                        .background(EnglishPalette.ink)
+                                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                                        .clipShape(Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5)
+                            }
                             ForEach(activePapers) { doc in
                                 sectionPaperRowCard(doc: doc, showYearPrefix: false)
                             }
@@ -376,19 +426,27 @@ struct QuestionBankTabView: View {
 
             Spacer(minLength: 4)
 
-            if let firstDoc = summary.docs.first, summary.completedSections == 0 {
+            if !summary.docs.isEmpty {
                 Button {
-                    let sess = library.examSession(for: firstDoc, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
-                    sess.practiceMode = .timedMock
-                    library.activeExamDocument = firstDoc
+                    let mins = (library.selectedExamSubject == .cet4) ? 125 : 130
+                    library.startFullMockExam(
+                        title: "\(String(library.activeSidebarYear))年\(summary.displayTitle) 全真模考",
+                        subtitle: "\(mins) 分钟闭卷计时 · 710分制成绩单",
+                        docs: summary.docs,
+                        totalMinutes: mins
+                    )
                 } label: {
                     HStack(spacing: 2.5) {
                         Image(systemName: "timer")
                             .font(.system(size: 9.5, weight: .bold))
-                        Text("整套连刷")
-                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("全真模考")
+                            .font(.system(size: 10.5, weight: .bold))
                     }
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    .padding(.horizontal, 7.5)
+                    .padding(.vertical, 3)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .foregroundStyle(EnglishPalette.ink)
+                    .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -439,19 +497,29 @@ struct QuestionBankTabView: View {
 
             Spacer(minLength: 4)
 
-            if let firstR = summary.firstReadingDoc, summary.readingCompleted == 0 {
+            let rDocs = library.papers(inYear: library.activeSidebarYear).filter {
+                LibraryStore.ieltsTestNumber(for: $0) == summary.testNumber && $0.sectionBadge.hasPrefix("P")
+            }
+            if !rDocs.isEmpty {
                 Button {
-                    let sess = library.examSession(for: firstR, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
-                    sess.practiceMode = .timedMock
-                    library.activeExamDocument = firstR
+                    library.startFullMockExam(
+                        title: "\(library.sidebarLabel(forYear: library.activeSidebarYear)) Test \(summary.testNumber) 阅读全真模考",
+                        subtitle: "60 分钟闭卷计时 · 9分制折算成绩单",
+                        docs: rDocs,
+                        totalMinutes: 60
+                    )
                 } label: {
                     HStack(spacing: 2.5) {
                         Image(systemName: "timer")
                             .font(.system(size: 9.5, weight: .bold))
-                        Text("阅读连刷")
-                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("阅读模考")
+                            .font(.system(size: 10.5, weight: .bold))
                     }
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                    .padding(.horizontal, 7.5)
+                    .padding(.vertical, 3)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .foregroundStyle(EnglishPalette.ink)
+                    .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -654,6 +722,61 @@ struct ExamNotebookSheetView: View {
                                 .buttonStyle(.plain)
                             }
                         } else {
+                            let weakness = library.wrongQuestionTypeStats(dataStore: dataStore)
+                            VStack(alignment: .leading, spacing: 10) {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("高频错题专项抽查（共 \(items.count) 题待攻克）")
+                                            .font(.system(size: 14.5, weight: .bold))
+                                            .foregroundStyle(EnglishPalette.ink)
+                                        Text("连续 2 次重练做对自动归档移出错题池")
+                                            .font(.system(size: 11.5))
+                                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                    }
+                                    Spacer()
+                                    Button {
+                                        library.startRandomWrongQuestionsDrill(count: 15, dataStore: dataStore)
+                                    } label: {
+                                        HStack(spacing: 4) {
+                                            Image(systemName: "bolt.fill")
+                                                .font(.system(size: 11))
+                                            Text("抽 15 题重练")
+                                                .font(.system(size: 12.5, weight: .bold))
+                                        }
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 8)
+                                        .background(EnglishPalette.ink)
+                                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                                        .clipShape(Capsule())
+                                    }
+                                    .buttonStyle(EnglishPressButtonStyle())
+                                }
+
+                                if !weakness.isEmpty {
+                                    Divider()
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 7) {
+                                            ForEach(weakness.prefix(6)) { w in
+                                                VStack(alignment: .leading, spacing: 2) {
+                                                    Text("\(w.subjectTitle) · \(w.typeTitle)")
+                                                        .font(.system(size: 11, weight: .bold))
+                                                        .foregroundStyle(EnglishPalette.ink)
+                                                    Text("正确率 \(w.accuracyPercentage)% · 错 \(w.activeWrongCount) 题")
+                                                        .font(.system(size: 10.5, design: .monospaced))
+                                                        .foregroundStyle(w.activeWrongCount > 0 ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                                                }
+                                                .padding(.horizontal, 9)
+                                                .padding(.vertical, 6)
+                                                .background(EnglishPalette.subtleFill(for: colorScheme))
+                                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            .padding(13)
+                            .englishFlatCard(cornerRadius: 14, highlightBorder: true)
+
                             ForEach(items) { item in
                                 aggregatedQuestionPracticeCard(item: item, isWrongMode: true)
                             }
@@ -764,6 +887,9 @@ struct ExamNotebookSheetView: View {
                             withAnimation(.easeOut(duration: 0.15)) {
                                 library.notebookPracticeSelections[item.key] = opt.key
                                 library.notebookPracticeRevealedKeys.insert(item.key)
+                                if isWrongMode {
+                                    _ = dataStore.recordWrongQuestionRetry(questionKey: item.key, isCorrect: isAccepted)
+                                }
                             }
                         } label: {
                             HStack(alignment: .top, spacing: 8) {

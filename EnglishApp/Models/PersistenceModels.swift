@@ -54,6 +54,7 @@ struct InProgressExamDraft: Codable, Hashable, Sendable {
     var userAnswers: [Int: String]
     var subjectiveDrafts: [Int: String]
     var flaggedQuestions: Set<Int>
+    var wordBankPOSTags: [String: String]
     var elapsedSeconds: Int
     var updatedAt: Date
 
@@ -61,14 +62,30 @@ struct InProgressExamDraft: Codable, Hashable, Sendable {
         userAnswers: [Int: String] = [:],
         subjectiveDrafts: [Int: String] = [:],
         flaggedQuestions: Set<Int> = [],
+        wordBankPOSTags: [String: String] = [:],
         elapsedSeconds: Int = 0,
         updatedAt: Date = .now
     ) {
         self.userAnswers = userAnswers
         self.subjectiveDrafts = subjectiveDrafts
         self.flaggedQuestions = flaggedQuestions
+        self.wordBankPOSTags = wordBankPOSTags
         self.elapsedSeconds = elapsedSeconds
         self.updatedAt = updatedAt
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case userAnswers, subjectiveDrafts, flaggedQuestions, wordBankPOSTags, elapsedSeconds, updatedAt
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        userAnswers = try c.decodeIfPresent([Int: String].self, forKey: .userAnswers) ?? [:]
+        subjectiveDrafts = try c.decodeIfPresent([Int: String].self, forKey: .subjectiveDrafts) ?? [:]
+        flaggedQuestions = try c.decodeIfPresent(Set<Int>.self, forKey: .flaggedQuestions) ?? []
+        wordBankPOSTags = try c.decodeIfPresent([String: String].self, forKey: .wordBankPOSTags) ?? [:]
+        elapsedSeconds = try c.decodeIfPresent(Int.self, forKey: .elapsedSeconds) ?? 0
+        updatedAt = try c.decodeIfPresent(Date.self, forKey: .updatedAt) ?? .now
     }
 }
 
@@ -527,6 +544,10 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
     var savedSentences: [SavedExamSentence] = []
     var bookmarkedQuestionKeys: Set<String> = []
     var dismissedWrongQuestionKeys: Set<String> = []
+    var sentenceHighlights: [String: Int] = [:]
+    var sentenceMarginNotes: [String: String] = [:]
+    var wrongQuestionStreaks: [String: Int] = [:]
+    var examCountdownDate: Date? = nil
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, preferencesUpdatedAt, activeWordBookId, smartWordOrderEnabled
@@ -536,10 +557,11 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         case dailyWordGoal, appearance, preferSerifPassageFont, englishFontStyle, englishFontSizeScale, targetGoal
         case pronunciationAccent, autoSpeakInSpelling, spellingGroupSize
         case savedSentences, bookmarkedQuestionKeys, dismissedWrongQuestionKeys
+        case sentenceHighlights, sentenceMarginNotes, wrongQuestionStreaks, examCountdownDate
     }
 
     init(
-        schemaVersion: Int = 8,
+        schemaVersion: Int = 9,
         preferencesUpdatedAt: Date = .now,
         activeWordBookId: String = "ky_core",
         smartWordOrderEnabled: Bool = true,
@@ -564,7 +586,11 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         spellingGroupSize: Int = 10,
         savedSentences: [SavedExamSentence] = [],
         bookmarkedQuestionKeys: Set<String> = [],
-        dismissedWrongQuestionKeys: Set<String> = []
+        dismissedWrongQuestionKeys: Set<String> = [],
+        sentenceHighlights: [String: Int] = [:],
+        sentenceMarginNotes: [String: String] = [:],
+        wrongQuestionStreaks: [String: Int] = [:],
+        examCountdownDate: Date? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.preferencesUpdatedAt = preferencesUpdatedAt
@@ -592,6 +618,10 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         self.savedSentences = savedSentences
         self.bookmarkedQuestionKeys = bookmarkedQuestionKeys
         self.dismissedWrongQuestionKeys = dismissedWrongQuestionKeys
+        self.sentenceHighlights = sentenceHighlights
+        self.sentenceMarginNotes = sentenceMarginNotes
+        self.wrongQuestionStreaks = wrongQuestionStreaks
+        self.examCountdownDate = examCountdownDate
     }
 
     init(from decoder: Decoder) throws {
@@ -660,11 +690,15 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         savedSentences = try c.decodeIfPresent([SavedExamSentence].self, forKey: .savedSentences) ?? []
         bookmarkedQuestionKeys = try c.decodeIfPresent(Set<String>.self, forKey: .bookmarkedQuestionKeys) ?? []
         dismissedWrongQuestionKeys = try c.decodeIfPresent(Set<String>.self, forKey: .dismissedWrongQuestionKeys) ?? []
+        sentenceHighlights = try c.decodeIfPresent([String: Int].self, forKey: .sentenceHighlights) ?? [:]
+        sentenceMarginNotes = try c.decodeIfPresent([String: String].self, forKey: .sentenceMarginNotes) ?? [:]
+        wrongQuestionStreaks = try c.decodeIfPresent([String: Int].self, forKey: .wrongQuestionStreaks) ?? [:]
+        examCountdownDate = try c.decodeIfPresent(Date.self, forKey: .examCountdownDate)
     }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(8, forKey: .schemaVersion)
+        try c.encode(9, forKey: .schemaVersion)
         try c.encode(preferencesUpdatedAt, forKey: .preferencesUpdatedAt)
         try c.encode(activeWordBookId, forKey: .activeWordBookId)
         try c.encode(smartWordOrderEnabled, forKey: .smartWordOrderEnabled)
@@ -690,6 +724,10 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         try c.encode(savedSentences, forKey: .savedSentences)
         try c.encode(bookmarkedQuestionKeys, forKey: .bookmarkedQuestionKeys)
         try c.encode(dismissedWrongQuestionKeys, forKey: .dismissedWrongQuestionKeys)
+        try c.encode(sentenceHighlights, forKey: .sentenceHighlights)
+        try c.encode(sentenceMarginNotes, forKey: .sentenceMarginNotes)
+        try c.encode(wrongQuestionStreaks, forKey: .wrongQuestionStreaks)
+        try c.encodeIfPresent(examCountdownDate, forKey: .examCountdownDate)
     }
 }
 
@@ -741,6 +779,10 @@ final class EnglishDataStore {
     var savedSentences: [SavedExamSentence] = []
     var bookmarkedQuestionKeys: Set<String> = []
     var dismissedWrongQuestionKeys: Set<String> = []
+    var sentenceHighlights: [String: Int] = [:]
+    var sentenceMarginNotes: [String: String] = [:]
+    var wrongQuestionStreaks: [String: Int] = [:]
+    var examCountdownDate: Date? = nil
 
     /// Attached iCloud Drive Folder Sync Service (pushes automatically on study mutations)
     weak var cloudSyncService: ICloudFolderSyncService?
@@ -1251,7 +1293,7 @@ final class EnglishDataStore {
     }
 
     func saveInProgressExam(documentId: String, draft: InProgressExamDraft?) {
-        if let draft, (!draft.userAnswers.isEmpty || !draft.subjectiveDrafts.isEmpty || !draft.flaggedQuestions.isEmpty) {
+        if let draft, (!draft.userAnswers.isEmpty || !draft.subjectiveDrafts.isEmpty || !draft.flaggedQuestions.isEmpty || !draft.wordBankPOSTags.isEmpty) {
             inProgressExams[documentId] = draft
         } else {
             inProgressExams.removeValue(forKey: documentId)
@@ -1508,8 +1550,67 @@ final class EnglishDataStore {
 
     func restoreAllDismissedWrongQuestions() {
         dismissedWrongQuestionKeys.removeAll()
+        wrongQuestionStreaks.removeAll()
         saveToDisk()
     }
+    // MARK: - v1.1.0 Highlighter, Margin Notes, Wrong-Book Streak & Exam Countdown Helpers
+
+    func sentenceHighlightTone(documentId: String, sentenceId: String) -> Int {
+        sentenceHighlights["\(documentId)|\(sentenceId)"] ?? 0
+    }
+
+    func setSentenceHighlightTone(documentId: String, sentenceId: String, tone: Int) {
+        let key = "\(documentId)|\(sentenceId)"
+        if tone <= 0 {
+            sentenceHighlights.removeValue(forKey: key)
+        } else {
+            sentenceHighlights[key] = tone
+        }
+        saveToDisk()
+    }
+
+    func sentenceMarginNote(documentId: String, sentenceId: String) -> String {
+        sentenceMarginNotes["\(documentId)|\(sentenceId)"] ?? ""
+    }
+
+    func setSentenceMarginNote(documentId: String, sentenceId: String, note: String) {
+        let key = "\(documentId)|\(sentenceId)"
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            sentenceMarginNotes.removeValue(forKey: key)
+        } else {
+            sentenceMarginNotes[key] = trimmed
+        }
+        saveToDisk()
+    }
+
+    /// Records a retry answer in Wrong-Questions Drill; 2 consecutive correct retries automatically archive the question!
+    @discardableResult
+    func recordWrongQuestionRetry(questionKey: String, isCorrect: Bool) -> Bool {
+        if isCorrect {
+            let next = (wrongQuestionStreaks[questionKey] ?? 0) + 1
+            wrongQuestionStreaks[questionKey] = next
+            bumpTodayActivity(by: 1)
+            if next >= 2 {
+                dismissedWrongQuestionKeys.insert(questionKey)
+                saveToDisk()
+                return true
+            }
+            saveToDisk()
+            return false
+        } else {
+            wrongQuestionStreaks[questionKey] = 0
+            saveToDisk()
+            return false
+        }
+    }
+
+    func setExamCountdownDate(_ date: Date?) {
+        examCountdownDate = date
+        preferencesUpdatedAt = .now
+        saveToDisk()
+    }
+
 
     func isSentenceSaved(documentId: String, sentenceId: String) -> Bool {
         let sid = "\(documentId)|\(sentenceId)"
@@ -1629,6 +1730,9 @@ final class EnglishDataStore {
         savedSentences = []
         bookmarkedQuestionKeys = []
         dismissedWrongQuestionKeys = []
+        sentenceHighlights = [:]
+        sentenceMarginNotes = [:]
+        wrongQuestionStreaks = [:]
         preferencesUpdatedAt = .now
         saveToDisk()
     }
@@ -1738,6 +1842,18 @@ final class EnglishDataStore {
         savedSentences = Array(sentencesById.values).sorted { $0.savedAt > $1.savedAt }
         bookmarkedQuestionKeys.formUnion(remote.bookmarkedQuestionKeys)
         dismissedWrongQuestionKeys.formUnion(remote.dismissedWrongQuestionKeys)
+        for (k, v) in remote.sentenceHighlights where sentenceHighlights[k] == nil {
+            sentenceHighlights[k] = v
+        }
+        for (k, v) in remote.sentenceMarginNotes where (sentenceMarginNotes[k] ?? "").isEmpty {
+            sentenceMarginNotes[k] = v
+        }
+        for (k, v) in remote.wrongQuestionStreaks {
+            wrongQuestionStreaks[k] = max(wrongQuestionStreaks[k] ?? 0, v)
+        }
+        if examCountdownDate == nil, let rDate = remote.examCountdownDate {
+            examCountdownDate = rDate
+        }
 
         // 8. Daily Check-in & Heatmap Counts: take max per day
         for (day, val) in remote.dailyActivityCounts {
@@ -1787,7 +1903,7 @@ final class EnglishDataStore {
 
     func currentPersistedSnapshot() -> EnglishPersistedSnapshot {
         EnglishPersistedSnapshot(
-            schemaVersion: 8,
+            schemaVersion: 9,
             preferencesUpdatedAt: preferencesUpdatedAt,
             activeWordBookId: activeWordBookId,
             smartWordOrderEnabled: smartWordOrderEnabled,
@@ -1812,7 +1928,11 @@ final class EnglishDataStore {
             spellingGroupSize: spellingGroupSize,
             savedSentences: savedSentences,
             bookmarkedQuestionKeys: bookmarkedQuestionKeys,
-            dismissedWrongQuestionKeys: dismissedWrongQuestionKeys
+            dismissedWrongQuestionKeys: dismissedWrongQuestionKeys,
+            sentenceHighlights: sentenceHighlights,
+            sentenceMarginNotes: sentenceMarginNotes,
+            wrongQuestionStreaks: wrongQuestionStreaks,
+            examCountdownDate: examCountdownDate
         )
     }
 
@@ -1846,6 +1966,10 @@ final class EnglishDataStore {
             self.savedSentences = snapshot.savedSentences
             self.bookmarkedQuestionKeys = snapshot.bookmarkedQuestionKeys
             self.dismissedWrongQuestionKeys = snapshot.dismissedWrongQuestionKeys
+            self.sentenceHighlights = snapshot.sentenceHighlights
+            self.sentenceMarginNotes = snapshot.sentenceMarginNotes
+            self.wrongQuestionStreaks = snapshot.wrongQuestionStreaks
+            self.examCountdownDate = snapshot.examCountdownDate
         }
     }
 
@@ -1857,6 +1981,7 @@ final class EnglishDataStore {
         if let data = try? encoder.encode(snapshot) {
             try? data.write(to: storageURL, options: .atomic)
         }
+        WidgetAndKVSSyncBridge.publishFromDataStore(self)
         if pushToCloud {
             cloudSyncService?.pushLocalChangesIfConnected(dataStore: self)
         }

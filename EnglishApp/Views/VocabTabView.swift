@@ -1422,15 +1422,16 @@ struct VocabStudySessionView: View {
                 if session.phase == .memorizing {
                     Button {
                         withAnimation(.easeOut(duration: 0.15)) {
-                            session.showContextHintOnFront.toggle()
+                            session.frontHintMode = session.frontHintMode.nextMode
+                            session.showContextHintOnFront = (session.frontHintMode != .blind)
                         }
                     } label: {
-                        Text(session.showContextHintOnFront ? "例句" : "盲背")
+                        Text(session.frontHintMode.rawValue)
                             .font(.system(size: 11, weight: .semibold))
                             .padding(.horizontal, 9)
                             .padding(.vertical, 4)
-                            .background(session.showContextHintOnFront ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
-                            .foregroundStyle(session.showContextHintOnFront ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                            .background(session.frontHintMode != .blind ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+                            .foregroundStyle(session.frontHintMode != .blind ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
                             .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -1552,13 +1553,42 @@ struct VocabStudySessionView: View {
                         }
 
                         if !session.isRevealed {
-                            if session.showContextHintOnFront, let frontEx = word.primaryFrontExample {
+                            if session.frontHintMode != .blind, let frontEx = word.primaryFrontExample {
                                 Divider()
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(VocabTextHighlighter.highlightedSentence(frontEx.en, lemma: word.lemma, accent: EnglishPalette.logoBrown(for: colorScheme)))
-                                        .font(dataStore.englishFontStyle.font(size: 16, weight: .regular))
-                                        .lineSpacing(4)
-                                        .foregroundStyle(EnglishPalette.ink)
+                                VStack(alignment: .leading, spacing: 7) {
+                                    HStack {
+                                        if let src = frontEx.source, !src.isEmpty {
+                                            Text(src)
+                                                .font(.system(size: 11, weight: .bold))
+                                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                                .lineLimit(1)
+                                        } else {
+                                            Text(session.frontHintMode == .cloze ? "语境挖空回忆" : "语境原句")
+                                                .font(.system(size: 11, weight: .bold))
+                                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                        }
+                                        Spacer()
+                                        Button {
+                                            SpeechService.shared.speak(frontEx.en, accent: dataStore.pronunciationAccent)
+                                        } label: {
+                                            Label("读原句", systemImage: "speaker.wave.2")
+                                                .font(.system(size: 10.5, weight: .semibold))
+                                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+
+                                    if session.frontHintMode == .cloze {
+                                        Text(VocabTextHighlighter.maskedSentence(frontEx.en, lemma: word.lemma))
+                                            .font(dataStore.englishFontStyle.font(size: 16, weight: .regular))
+                                            .lineSpacing(4)
+                                            .foregroundStyle(EnglishPalette.ink)
+                                    } else {
+                                        Text(VocabTextHighlighter.highlightedSentence(frontEx.en, lemma: word.lemma, accent: EnglishPalette.logoBrown(for: colorScheme)))
+                                            .font(dataStore.englishFontStyle.font(size: 16, weight: .regular))
+                                            .lineSpacing(4)
+                                            .foregroundStyle(EnglishPalette.ink)
+                                    }
                                 }
                                 .padding(.top, 2)
                             }

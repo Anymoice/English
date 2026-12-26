@@ -119,6 +119,235 @@ struct CETSetScoreSummary: Identifiable {
     var id: String { setKey }
 }
 
+enum VocabFrontHintMode: String, CaseIterable, Identifiable {
+    case cloze = "原句挖空"
+    case example = "原句高亮"
+    case blind = "纯词盲背"
+
+    var id: String { rawValue }
+
+    var nextMode: VocabFrontHintMode {
+        switch self {
+        case .cloze: return .example
+        case .example: return .blind
+        case .blind: return .cloze
+        }
+    }
+}
+
+struct QuestionTypeWeaknessStat: Identifiable, Sendable {
+    let id: String
+    let subjectTitle: String
+    let typeTitle: String
+    let attemptedCount: Int
+    let correctCount: Int
+    let activeWrongCount: Int
+
+    var accuracyPercentage: Int {
+        guard attemptedCount > 0 else { return 0 }
+        return Int((Double(correctCount) / Double(attemptedCount) * 100.0).rounded())
+    }
+}
+
+@MainActor
+@Observable
+final class WrongQuestionDrillController: Identifiable {
+    let id = UUID()
+    let title: String
+    var items: [AggregatedExamQuestionItem]
+    var currentIndex: Int = 0
+    var selections: [String: String] = [:]
+    var revealedKeys: Set<String> = []
+    var archivedInThisSession: Set<String> = []
+
+    init(title: String, items: [AggregatedExamQuestionItem]) {
+        self.title = title
+        self.items = items
+    }
+
+    var isFinished: Bool {
+        currentIndex >= items.count
+    }
+
+    var currentItem: AggregatedExamQuestionItem? {
+        guard currentIndex < items.count else { return nil }
+        return items[currentIndex]
+    }
+
+    var correctCount: Int {
+        items.filter { item in
+            guard let ans = selections[item.key] else { return false }
+            return AnswerEvaluator.isCorrect(userAnswer: ans, acceptedAnswers: item.question.acceptedAnswers)
+        }.count
+    }
+}
+
+struct MockSectionBreakdownRow: Identifiable, Sendable {
+    let id: String
+    let sectionBadge: String
+    let sectionName: String
+    let correct: Int
+    let total: Int
+    let elapsedSeconds: Int
+    let earnedScaled: Double
+    let maxScaled: Double
+}
+
+@MainActor
+@Observable
+final class MockExamSessionController: Identifiable {
+    let id = UUID()
+    let title: String
+    let subtitle: String
+    let docs: [ArticleDocument]
+    let totalMinutes: Int
+
+    var activeDocIndex: Int = 0
+    var currentQuestionByDoc: [String: Int] = [:]
+    var answersByDoc: [String: [Int: String]] = [:]
+    var draftsByDoc: [String: [Int: String]] = [:]
+    var flaggedByDoc: [String: Set<Int>] = [:]
+    var elapsedByDoc: [String: Int] = [:]
+
+    var remainingSeconds: Int
+    var totalElapsedSeconds: Int = 0
+    var timerActive: Bool = true
+    var isSubmitted: Bool = false
+    var showingReportSheet: Bool = false
+
+    init(title: String, subtitle: String, docs: [ArticleDocument], totalMinutes: Int) {
+        self.title = title
+        self.subtitle = subtitle
+        self.docs = docs
+        self.totalMinutes = totalMinutes
+        self.remainingSeconds = totalMinutes * 60
+        for d in docs {
+            currentQuestionByDoc[d.id] = d.allQuestions.first?.number ?? 1
+        }
+    }
+
+    var activeDocument: ArticleDocument {
+        docs[min(max(0, activeDocIndex), docs.count - 1)]
+    }
+
+    var totalQuestionCount: Int {
+        docs.reduce(0) { $0 + $1.allQuestions.count }
+    }
+
+    var answeredQuestionCount: Int {
+        var cnt = 0
+        for d in docs {
+            let ansMap = answersByDoc[d.id] ?? [:]
+            let drMap = draftsByDoc[d.id] ?? [:]
+            for q in d.allQuestions {
+                let a = (ansMap[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                let dr = (drMap[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if !a.isEmpty || !dr.isEmpty {
+                    cnt += 1
+                }
+            }
+        }
+        return cnt
+    }
+
+    func tickOneSecond() {
+        guard !isSubmitted, timerActive else { return }
+        totalElapsedSeconds += 1
+        let activeId = activeDocument.id
+        elapsedByDoc[activeId, default: 0] += 1
+        if remainingSeconds > 0 {
+            remainingSeconds -= 1
+        }
+    }
+
+    func submitAll(dataStore: EnglishDataStore, library: LibraryStore) {
+        guard !isSubmitted else { return }
+        timerActive = false
+        isSubmitted = true
+        for d in docs {
+            var secAnswers = answersByDoc[d.id] ?? [:]
+            let secDrafts = draftsByDoc[d.id] ?? [:]
+            for g in d.questionGroups where g.type == .subjective {
+                for q in g.questions {
+                    if (secAnswers[q.number] ?? "").isEmpty,
+                       !(secDrafts[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        secAnswers[q.number] = "[mastered]"
+                    }
+                }
+            }
+            answersByDoc[d.id] = secAnswers
+            let qs = d.allQuestions
+            let corr = qs.filter {
+                AnswerEvaluator.isCorrect(userAnswer: secAnswers[$0.number] ?? "", acceptedAnswers: $0.acceptedAnswers)
+            }.count
+            let rec = AttemptRecord(
+                documentId: d.id,
+                documentTitle: "\(String(d.year)) · \(d.sectionName) (全真模考)",
+                sourceRaw: d.sourceType.badgeTitle,
+                elapsedSeconds: max(1, elapsedByDoc[d.id] ?? 1),
+                correctCount: corr,
+                totalCount: qs.count,
+                answers: secAnswers
+            )
+            dataStore.recordAttempt(rec)
+        }
+        showingReportSheet = true
+    }
+
+    func sectionBreakdowns(library: LibraryStore) -> [MockSectionBreakdownRow] {
+        docs.map { d in
+            let qs = d.allQuestions
+            let secAns = answersByDoc[d.id] ?? [:]
+            let corr = qs.filter {
+                AnswerEvaluator.isCorrect(userAnswer: secAns[$0.number] ?? "", acceptedAnswers: $0.acceptedAnswers)
+            }.count
+            let maxPts: Double
+            if d.sourceType == .cet4 || d.sourceType == .cet6 {
+                maxPts = LibraryStore.cetSectionMaxPoints710(for: d)
+            } else if d.sourceType == .kaoyan || d.sourceType == .kaoyan2 {
+                maxPts = library.sectionMaxPoints(for: d)
+            } else {
+                maxPts = Double(qs.count)
+            }
+            let ratio = Double(corr) / Double(max(1, qs.count))
+            return MockSectionBreakdownRow(
+                id: d.id,
+                sectionBadge: d.sectionBadge,
+                sectionName: d.sectionName,
+                correct: corr,
+                total: qs.count,
+                elapsedSeconds: elapsedByDoc[d.id] ?? 0,
+                earnedScaled: maxPts * ratio,
+                maxScaled: maxPts
+            )
+        }
+    }
+
+    func headlineScoreSummary(library: LibraryStore) -> (headline: String, badge: String) {
+        let rows = sectionBreakdowns(library: library)
+        guard let first = docs.first else { return ("0 / 0", "已完成") }
+        if first.sourceType == .cet4 || first.sourceType == .cet6 {
+            let earned = rows.reduce(0.0) { $0 + $1.earnedScaled }
+            let maxS = max(1.0, rows.reduce(0.0) { $0 + $1.maxScaled })
+            let scaled710 = min(710.0, (earned / maxS) * 710.0)
+            let tag = scaled710 >= 550 ? "优秀" : (scaled710 >= 425 ? "过级 (≥425)" : "待冲刺 (<425)")
+            return (String(format: "%.0f / 710 分", scaled710), tag)
+        } else if first.sourceType == .ielts {
+            let corr = rows.reduce(0) { $0 + $1.correct }
+            let tot = max(1, rows.reduce(0) { $0 + $1.total })
+            let raw40 = Int((Double(corr) / Double(tot) * 40.0).rounded())
+            let isListen = first.sectionBadge.hasPrefix("L")
+            let band = isListen ? LibraryStore.ieltsListeningBand(rawOutOf40: raw40) : LibraryStore.ieltsAcademicReadingBand(rawOutOf40: raw40)
+            return (String(format: "Band %.1f", band), "答对 \(corr)/\(tot) 题")
+        } else {
+            let earned = rows.reduce(0.0) { $0 + $1.earnedScaled }
+            let maxS = rows.reduce(0.0) { $0 + $1.maxScaled }
+            return (String(format: "%.1f / %.0f 分", earned, maxS), first.sourceType.badgeTitle)
+        }
+    }
+}
+
+
 enum VocabSessionPhase: Equatable {
     case memorizing
     case spelling
@@ -142,6 +371,7 @@ final class VocabStudySessionController: Identifiable {
     var currentIndex: Int = 0
     var isRevealed: Bool = false
     var showContextHintOnFront: Bool = true
+    var frontHintMode: VocabFrontHintMode = .example
     var completedCount: Int = 0
     var spelledCount: Int = 0
 
@@ -164,6 +394,7 @@ final class VocabStudySessionController: Identifiable {
         self.book = book
         self.wordIds = wordIds
         self.groupSize = groupSize
+        self.frontHintMode = (book.id == VocabBookMeta.collectedBook.id) ? .cloze : .example
         if wordIds.isEmpty {
             self.phase = .finished
         }
@@ -439,6 +670,16 @@ final class LibraryStore: ExamPackSyncReloadable {
     var notebookPracticeRevealedKeys: Set<String> = []
     var editingNoteSentenceId: String?
     var editingNoteDraftText: String = ""
+    var activeMockExamSession: MockExamSessionController?
+    var activeWrongQuestionDrill: WrongQuestionDrillController?
+    var quickInspectingGrammarTopic: GrammarTopic?
+
+    // Lazy Pack Manifest & External Mounted Audio Directory (v1.1.0)
+    static let externalAudioBookmarkKey = "English.externalAudioFolderBookmark.v1"
+    var manifestEntries: [PackManifestEntry] = []
+    var isHydratingBackgroundPacks: Bool = false
+    var showingExternalAudioFolderPicker: Bool = false
+    var externalAudioFolderDisplayPath: String?
 
     // Tab 3: 36-Chapter Grammar Directory + 180-Question Mock Drill System
     var grammarCategories: [GrammarCategory] = []
@@ -459,6 +700,7 @@ final class LibraryStore: ExamPackSyncReloadable {
            DocumentSourceType.selectableSubjects.contains(savedSubject) {
             selectedExamSubject = savedSubject
         }
+        restoreExternalAudioFolderIfSaved()
         loadAllDocuments()
         loadGrammarCompendium()
         syncValidSidebarYear()
@@ -611,13 +853,18 @@ final class LibraryStore: ExamPackSyncReloadable {
     // MARK: - Question Bank Filtering & Subject Counts
 
     func paperCount(for subject: DocumentSourceType) -> Int {
-        documents.filter { doc in
+        let loadedCount = documents.filter { doc in
             guard doc.isExamPaper else { return false }
             if subject == .cet4 {
                 return doc.sourceType == .cet4 || doc.sourceType == .cetLegacy
             }
             return doc.sourceType == subject
         }.count
+        if loadedCount > 0 { return loadedCount }
+        let manifestSum = manifestEntries
+            .filter { $0.sourceType == subject }
+            .reduce(0) { $0 + $1.documentCount }
+        return manifestSum
     }
 
     var papersForSelectedSubject: [ArticleDocument] {
@@ -928,12 +1175,23 @@ final class LibraryStore: ExamPackSyncReloadable {
             return siblings[idx + 1]
         }
 
+        if document.sourceType == .kaoyan || document.sourceType == .kaoyan2 {
+            let siblings = documents
+                .filter { $0.sourceType == document.sourceType && $0.year == document.year }
+                .sorted { $0.sectionOrder < $1.sectionOrder }
+            guard let idx = siblings.firstIndex(where: { $0.id == document.id }),
+                  idx + 1 < siblings.count else {
+                return nil
+            }
+            return siblings[idx + 1]
+        }
+
         guard document.sourceType == .ielts,
               let tNum = Self.ieltsTestNumber(for: document) else {
             return nil
         }
         let prefix = String(document.sectionBadge.prefix(1))
-        guard prefix == "P" || prefix == "L" || prefix == "W" else { return nil }
+        guard prefix == "P" || prefix == "L" || prefix == "W" || prefix == "口" else { return nil }
         let siblings = documents
             .filter {
                 $0.sourceType == .ielts
@@ -1055,6 +1313,7 @@ final class LibraryStore: ExamPackSyncReloadable {
             "翻译 Section III",
             "长难句与翻译专项",
             "写作 Task 1 / 2",
+            "口语 Part 1–3",
             "写作 Part A / B",
             "判断与摘要填空"
         ]
@@ -1318,71 +1577,273 @@ final class LibraryStore: ExamPackSyncReloadable {
         return "\(String(year)) 年"
     }
 
+
+    // MARK: - v1.1.0 Full-Mock Exam Mode, Wrong-Question Weakness Radar & Grammar Topic Lookup
+
+    func startFullMockExam(title: String, subtitle: String, docs: [ArticleDocument], totalMinutes: Int) {
+        let ordered = docs.sorted {
+            if $0.sectionOrder != $1.sectionOrder { return $0.sectionOrder < $1.sectionOrder }
+            return $0.id < $1.id
+        }
+        guard !ordered.isEmpty else { return }
+        activeMockExamSession = MockExamSessionController(
+            title: title,
+            subtitle: subtitle,
+            docs: ordered,
+            totalMinutes: totalMinutes
+        )
+    }
+
+    func wrongQuestionTypeStats(dataStore: EnglishDataStore) -> [QuestionTypeWeaknessStat] {
+        var latestByDoc: [String: AttemptRecord] = [:]
+        for att in dataStore.attempts where latestByDoc[att.documentId] == nil {
+            latestByDoc[att.documentId] = att
+        }
+        struct Bucket {
+            var subj: String
+            var qType: String
+            var attempted: Int = 0
+            var correct: Int = 0
+            var activeWrong: Int = 0
+        }
+        var map: [String: Bucket] = [:]
+        for doc in documents {
+            guard let att = latestByDoc[doc.id] else { continue }
+            for grp in doc.questionGroups where grp.type != .subjective {
+                let typeLabel: String = {
+                    if grp.isYesNoNotGiven { return "YES/NO/NG 判断" }
+                    switch grp.type {
+                    case .tfng: return "TRUE/FALSE/NG 判断"
+                    case .gapFill: return "填空题 (Gap-Fill)"
+                    case .matching: return doc.sectionBadge == "选" ? "十五选十词库" : "段落/信息匹配"
+                    case .singleChoice, .multiSelect:
+                        if doc.sectionBadge == "完" { return "完形填空" }
+                        if doc.sectionBadge == "听" || doc.sectionBadge.hasPrefix("L") { return "听力选择" }
+                        return "阅读理解单选"
+                    case .subjective: return "写译主观题"
+                    }
+                }()
+                let bKey = "\(doc.sourceType.badgeTitle)|\(typeLabel)"
+                var bucket = map[bKey] ?? Bucket(subj: doc.sourceType.badgeTitle, qType: typeLabel)
+                for q in grp.questions {
+                    let ans = (att.answers[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                    guard !ans.isEmpty else { continue }
+                    bucket.attempted += 1
+                    let ok = AnswerEvaluator.isCorrect(userAnswer: ans, acceptedAnswers: q.acceptedAnswers)
+                    if ok {
+                        bucket.correct += 1
+                    } else {
+                        let qKey = EnglishDataStore.questionKey(documentId: doc.id, questionNumber: q.number)
+                        if !dataStore.dismissedWrongQuestionKeys.contains(qKey) {
+                            bucket.activeWrong += 1
+                        }
+                    }
+                }
+                if bucket.attempted > 0 {
+                    map[bKey] = bucket
+                }
+            }
+        }
+        return map.map { k, b in
+            QuestionTypeWeaknessStat(
+                id: k,
+                subjectTitle: b.subj,
+                typeTitle: b.qType,
+                attemptedCount: b.attempted,
+                correctCount: b.correct,
+                activeWrongCount: b.activeWrong
+            )
+        }
+        .sorted { lhs, rhs in
+            if lhs.activeWrongCount != rhs.activeWrongCount { return lhs.activeWrongCount > rhs.activeWrongCount }
+            return lhs.accuracyPercentage < rhs.accuracyPercentage
+        }
+    }
+
+    func startRandomWrongQuestionsDrill(count: Int = 15, dataStore: EnglishDataStore) {
+        let pool = wrongQuestionItems(dataStore: dataStore).filter { $0.group.type != .subjective }
+        guard !pool.isEmpty else { return }
+        let picked = Array(pool.shuffled().prefix(count))
+        activeExamNotebookSheet = nil
+        activeWrongQuestionDrill = WrongQuestionDrillController(
+            title: "高频错题随机 \(picked.count) 题重练",
+            items: picked
+        )
+    }
+
+    func grammarTopic(forId topicId: String) -> (categoryTitle: String, topic: GrammarTopic)? {
+        for cat in grammarCategories {
+            if let hit = cat.topics.first(where: { $0.id == topicId }) {
+                return (cat.title, hit)
+            }
+        }
+        return nil
+    }
+
+    // MARK: - External Audio Folder Security-Scoped Mount (Zero-Bloat Lite IPA Mode)
+
+    func restoreExternalAudioFolderIfSaved() {
+        guard let bm = UserDefaults.standard.data(forKey: Self.externalAudioBookmarkKey) else { return }
+        var stale = false
+        #if os(macOS)
+        let opts: URL.BookmarkResolutionOptions = [.withSecurityScope]
+        #else
+        let opts: URL.BookmarkResolutionOptions = []
+        #endif
+        if let url = try? URL(resolvingBookmarkData: bm, options: opts, relativeTo: nil, bookmarkDataIsStale: &stale) {
+            _ = url.startAccessingSecurityScopedResource()
+            BundledExamAudioLoader.mountedExternalAudioFolderURL = url
+            externalAudioFolderDisplayPath = url.lastPathComponent
+        }
+    }
+
+    func bindExternalAudioFolder(_ url: URL) {
+        _ = url.startAccessingSecurityScopedResource()
+        #if os(macOS)
+        let opts: URL.BookmarkCreationOptions = [.withSecurityScope]
+        #else
+        let opts: URL.BookmarkCreationOptions = [.minimalBookmark]
+        #endif
+        if let data = try? url.bookmarkData(options: opts, includingResourceValuesForKeys: nil, relativeTo: nil) {
+            UserDefaults.standard.set(data, forKey: Self.externalAudioBookmarkKey)
+        } else if let fallback = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
+            UserDefaults.standard.set(fallback, forKey: Self.externalAudioBookmarkKey)
+        }
+        BundledExamAudioLoader.mountedExternalAudioFolderURL = url
+        externalAudioFolderDisplayPath = url.lastPathComponent
+    }
+
+    func clearExternalAudioFolder() {
+        BundledExamAudioLoader.mountedExternalAudioFolderURL?.stopAccessingSecurityScopedResource()
+        BundledExamAudioLoader.mountedExternalAudioFolderURL = nil
+        externalAudioFolderDisplayPath = nil
+        UserDefaults.standard.removeObject(forKey: Self.externalAudioBookmarkKey)
+    }
+
+    private static func matchesFilenameSubject(_ filename: String, subject: DocumentSourceType) -> Bool {
+        let low = filename.lowercased()
+        switch subject {
+        case .ielts:
+            return low.hasPrefix("cambridge_ielts") || low.hasPrefix("ielts_") || low.contains("supplement")
+        case .cet4, .cetLegacy:
+            return low.hasPrefix("cet4_") || low.contains("supplement")
+        case .cet6:
+            return low.hasPrefix("cet6_") || low.contains("supplement")
+        case .kaoyan:
+            return low.hasPrefix("kaoyan_")
+        case .kaoyan2:
+            return low.hasPrefix("kaoyan2_")
+        }
+    }
+
     func loadAllDocuments() {
         seedFromWorkspaceUserPacksIfPresent()
 
-        var externalLoaded: [ArticleDocument] = []
-        var bundledLoaded: [ArticleDocument] = []
-        var seenIds: Set<String> = []
+        let skipNames: Set<String> = ["vocab_catalog.json", "vocab_packs.json", "grammar_compendium.json", "pack_manifest.json"]
         let rootURLs = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: nil) ?? []
         let subURLs = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: "SampleBundles") ?? []
+        let allBundledURLs = rootURLs + subURLs
+
+        // 0. Load lightweight pack_manifest.json (< 160 KB) for instant counts across all subjects
+        if let mURL = allBundledURLs.first(where: { $0.lastPathComponent == "pack_manifest.json" }),
+           let mData = try? Data(contentsOf: mURL),
+           let manifest = try? JSONDecoder().decode(PackManifestFile.self, from: mData) {
+            self.manifestEntries = manifest.packs
+        }
+
         var externalURLs: [URL] = []
         if let dir = userPacksDirectory,
            let items = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil) {
-            externalURLs = items.filter { $0.pathExtension.lowercased() == "json" }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+            externalURLs = items
+                .filter { $0.pathExtension.lowercased() == "json" && !skipNames.contains($0.lastPathComponent) }
+                .sorted { $0.lastPathComponent < $1.lastPathComponent }
         }
+        let bundledExamURLs = allBundledURLs.filter { !skipNames.contains($0.lastPathComponent) }
 
-        let skipNames: Set<String> = ["vocab_catalog.json", "vocab_packs.json", "grammar_compendium.json"]
-        let decoder = JSONDecoder()
+        let hasExtIELTS = externalURLs.contains { $0.lastPathComponent.lowercased().hasPrefix("cambridge_ielts") }
+            || bundledExamURLs.contains { $0.lastPathComponent.lowercased().hasPrefix("cambridge_ielts") }
+        let hasExtCET4 = externalURLs.contains { $0.lastPathComponent.lowercased().range(of: "^cet4_20[12]\\d\\.json$", options: .regularExpression) != nil }
+            || bundledExamURLs.contains { $0.lastPathComponent.lowercased().range(of: "^cet4_20[12]\\d\\.json$", options: .regularExpression) != nil }
+        let hasExtCET6 = externalURLs.contains { $0.lastPathComponent.lowercased().range(of: "^cet6_20[12]\\d\\.json$", options: .regularExpression) != nil }
+            || bundledExamURLs.contains { $0.lastPathComponent.lowercased().range(of: "^cet6_20[12]\\d\\.json$", options: .regularExpression) != nil }
 
-        for url in externalURLs {
-            let fname = url.lastPathComponent
-            if skipNames.contains(fname) { continue }
-            guard let data = try? Data(contentsOf: url) else { continue }
-            if let multiDocs = try? decoder.decode([ArticleDocument].self, from: data) {
-                for doc in multiDocs where !seenIds.contains(doc.id) {
-                    seenIds.insert(doc.id)
-                    externalLoaded.append(doc)
-                }
-            } else if let singleDoc = try? decoder.decode(ArticleDocument.self, from: data),
-                      !seenIds.contains(singleDoc.id) {
-                seenIds.insert(singleDoc.id)
-                externalLoaded.append(singleDoc)
-            }
-        }
-
-        let hasExternalIELTS = externalLoaded.contains { $0.sourceType == .ielts }
-        let hasExternalCET4 = externalLoaded.contains { $0.sourceType == .cet4 }
-        let hasExternalCET6 = externalLoaded.contains { $0.sourceType == .cet6 }
-
-        func shouldSkipBundledDemo(_ doc: ArticleDocument) -> Bool {
-            if hasExternalIELTS && doc.sourceType == .ielts { return true }
-            if hasExternalCET4 && (doc.sourceType == .cet4 || doc.sourceType == .cetLegacy) { return true }
-            if hasExternalCET6 && doc.sourceType == .cet6 { return true }
+        func isDemoFile(_ url: URL) -> Bool {
+            let fn = url.lastPathComponent.lowercased()
+            if fn == "cet_ielts_v100_supplement_bank.json" && (hasExtIELTS || hasExtCET4 || hasExtCET6) { return true }
+            if hasExtIELTS && fn.hasPrefix("ielts_202") { return true }
+            if hasExtCET4 && fn.hasPrefix("cet4_202") && fn.contains("_p") { return true }
+            if hasExtCET6 && fn.hasPrefix("cet6_202") && (fn.contains("_p") || fn.contains("_match")) { return true }
             return false
         }
 
-        for url in (rootURLs + subURLs) {
-            let fname = url.lastPathComponent
-            if skipNames.contains(fname) { continue }
-            guard let data = try? Data(contentsOf: url) else { continue }
-            if let multiDocs = try? decoder.decode([ArticleDocument].self, from: data) {
-                for doc in multiDocs where !seenIds.contains(doc.id) {
-                    if shouldSkipBundledDemo(doc) { continue }
-                    seenIds.insert(doc.id)
-                    bundledLoaded.append(doc)
+        let cleanExternal = externalURLs.filter { !isDemoFile($0) }
+        let cleanBundled = bundledExamURLs.filter { !isDemoFile($0) }
+        let activeSubj = selectedExamSubject
+
+        // 1. Decode ONLY the active subject's packs synchronously so cold launch finishes in milliseconds!
+        let decoder = JSONDecoder()
+        var immediateDocs: [ArticleDocument] = []
+        var seenIds: Set<String> = []
+        var deferredURLs: [URL] = []
+
+        for url in (cleanExternal + cleanBundled) {
+            if Self.matchesFilenameSubject(url.lastPathComponent, subject: activeSubj) {
+                guard let data = try? Data(contentsOf: url) else { continue }
+                if let arr = try? decoder.decode([ArticleDocument].self, from: data) {
+                    for d in arr where !seenIds.contains(d.id) {
+                        seenIds.insert(d.id)
+                        immediateDocs.append(d)
+                    }
+                } else if let single = try? decoder.decode(ArticleDocument.self, from: data), !seenIds.contains(single.id) {
+                    seenIds.insert(single.id)
+                    immediateDocs.append(single)
                 }
-            } else if let singleDoc = try? decoder.decode(ArticleDocument.self, from: data),
-                      !seenIds.contains(singleDoc.id) {
-                if shouldSkipBundledDemo(singleDoc) { continue }
-                seenIds.insert(singleDoc.id)
-                bundledLoaded.append(singleDoc)
+            } else {
+                deferredURLs.append(url)
             }
         }
 
-        documents = (externalLoaded + bundledLoaded).sorted { lhs, rhs in
+        self.documents = immediateDocs.sorted { lhs, rhs in
             if lhs.year != rhs.year { return lhs.year > rhs.year }
             return lhs.sectionOrder < rhs.sectionOrder
+        }
+
+        // 2. Hydrate remaining subject packs off the main thread asynchronously
+        guard !deferredURLs.isEmpty else { return }
+        isHydratingBackgroundPacks = true
+        let initialSeen = seenIds
+        Task.detached(priority: .userInitiated) {
+            let bgDecoder = JSONDecoder()
+            var bgDocs: [ArticleDocument] = []
+            var localSeen = initialSeen
+            for url in deferredURLs {
+                guard let data = try? Data(contentsOf: url) else { continue }
+                if let arr = try? bgDecoder.decode([ArticleDocument].self, from: data) {
+                    for d in arr where !localSeen.contains(d.id) {
+                        localSeen.insert(d.id)
+                        bgDocs.append(d)
+                    }
+                } else if let single = try? bgDecoder.decode(ArticleDocument.self, from: data), !localSeen.contains(single.id) {
+                    localSeen.insert(single.id)
+                    bgDocs.append(single)
+                }
+            }
+            let captured = bgDocs
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                var existingIds = Set(self.documents.map(\.id))
+                var merged = self.documents
+                for d in captured where !existingIds.contains(d.id) {
+                    existingIds.insert(d.id)
+                    merged.append(d)
+                }
+                self.documents = merged.sorted { lhs, rhs in
+                    if lhs.year != rhs.year { return lhs.year > rhs.year }
+                    return lhs.sectionOrder < rhs.sectionOrder
+                }
+                self.isHydratingBackgroundPacks = false
+                self.syncValidSidebarYear()
+            }
         }
     }
 

@@ -597,3 +597,31 @@ enum AnswerEvaluator {
         return expandedAcceptedSet(acceptedAnswers).contains(candidate)
     }
 }
+
+struct PackManifestEntry: Codable, Hashable, Sendable {
+    let filename: String
+    let sourceType: DocumentSourceType
+    let years: [Int]
+    let documentCount: Int
+    let questionCount: Int
+}
+
+struct PackManifestFile: Codable, Sendable {
+    let version: String
+    let generatedAt: String
+    let packs: [PackManifestEntry]
+}
+
+extension ArticleDocument {
+    var theoreticalAudioDuration: Double {
+        var maxEnd: Double = 0
+        for p in paragraphs {
+            for s in p.sentences {
+                if let e = s.audioEnd, e > maxEnd {
+                    maxEnd = e
+                }
+            }
+        }
+        return maxEnd
+    }
+}

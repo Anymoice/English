@@ -1,0 +1,464 @@
+{
+  "version": "1.1.0",
+  "generatedAt": "2026-12-26",
+  "packs": [
+    {
+      "filename": "kaoyan_2007_2025_bank.json",
+      "sourceType": "考研英语",
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2022,
+        2021,
+        2020,
+        2019,
+        2018,
+        2017,
+        2016,
+        2015,
+        2014,
+        2013,
+        2012,
+        2011,
+        2010,
+        2009,
+        2008,
+        2007,
+        2006,
+        2005,
+        2004,
+        2003,
+        2002,
+        2001,
+        2000,
+        1999,
+        1998
+      ],
+      "documentCount": 251,
+      "questionCount": 1436
+    },
+    {
+      "filename": "kaoyan2_2010_2025_bank.json",
+      "sourceType": "考研英语二",
+      "years": [
+        2026,
+        2025,
+        2024,
+        2023,
+        2022,
+        2021,
+        2020,
+        2019,
+        2018,
+        2017,
+        2016,
+        2015,
+        2014,
+        2013,
+        2012,
+        2011,
+        2010
+      ],
+      "documentCount": 153,
+      "questionCount": 816
+    },
+    {
+      "filename": "cambridge_ielts_04.json",
+      "sourceType": "IELTS",
+      "years": [
+        2010
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_05.json",
+      "sourceType": "IELTS",
+      "years": [
+        2011
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_06.json",
+      "sourceType": "IELTS",
+      "years": [
+        2012
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_07.json",
+      "sourceType": "IELTS",
+      "years": [
+        2013
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_08.json",
+      "sourceType": "IELTS",
+      "years": [
+        2014
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_09.json",
+      "sourceType": "IELTS",
+      "years": [
+        2015
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_10.json",
+      "sourceType": "IELTS",
+      "years": [
+        2016
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_11.json",
+      "sourceType": "IELTS",
+      "years": [
+        2017
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_12.json",
+      "sourceType": "IELTS",
+      "years": [
+        2018
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_13.json",
+      "sourceType": "IELTS",
+      "years": [
+        2019
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_14.json",
+      "sourceType": "IELTS",
+      "years": [
+        2020
+      ],
+      "documentCount": 40,
+      "questionCount": 340
+    },
+    {
+      "filename": "cambridge_ielts_15.json",
+      "sourceType": "IELTS",
+      "years": [
+        2021
+      ],
+      "documentCount": 40,
+      "questionCount": 340
+    },
+    {
+      "filename": "cambridge_ielts_16.json",
+      "sourceType": "IELTS",
+      "years": [
+        2022
+      ],
+      "documentCount": 40,
+      "questionCount": 340
+    },
+    {
+      "filename": "cambridge_ielts_17.json",
+      "sourceType": "IELTS",
+      "years": [
+        2023
+      ],
+      "documentCount": 40,
+      "questionCount": 340
+    },
+    {
+      "filename": "cambridge_ielts_18.json",
+      "sourceType": "IELTS",
+      "years": [
+        2024
+      ],
+      "documentCount": 24,
+      "questionCount": 180
+    },
+    {
+      "filename": "cambridge_ielts_19.json",
+      "sourceType": "IELTS",
+      "years": [
+        2025
+      ],
+      "documentCount": 40,
+      "questionCount": 340
+    },
+    {
+      "filename": "cet4_2014.json",
+      "sourceType": "CET-4",
+      "years": [
+        2014
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet4_2015.json",
+      "sourceType": "CET-4",
+      "years": [
+        2015
+      ],
+      "documentCount": 42,
+      "questionCount": 339
+    },
+    {
+      "filename": "cet4_2016.json",
+      "sourceType": "CET-4",
+      "years": [
+        2016
+      ],
+      "documentCount": 38,
+      "questionCount": 233
+    },
+    {
+      "filename": "cet4_2017.json",
+      "sourceType": "CET-4",
+      "years": [
+        2017
+      ],
+      "documentCount": 40,
+      "questionCount": 292
+    },
+    {
+      "filename": "cet4_2018.json",
+      "sourceType": "CET-4",
+      "years": [
+        2018
+      ],
+      "documentCount": 39,
+      "questionCount": 282
+    },
+    {
+      "filename": "cet4_2019.json",
+      "sourceType": "CET-4",
+      "years": [
+        2019
+      ],
+      "documentCount": 20,
+      "questionCount": 113
+    },
+    {
+      "filename": "cet4_2020.json",
+      "sourceType": "CET-4",
+      "years": [
+        2020
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet4_2021.json",
+      "sourceType": "CET-4",
+      "years": [
+        2021
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet4_2022.json",
+      "sourceType": "CET-4",
+      "years": [
+        2022
+      ],
+      "documentCount": 37,
+      "questionCount": 287
+    },
+    {
+      "filename": "cet4_2023.json",
+      "sourceType": "CET-4",
+      "years": [
+        2023
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet4_2024.json",
+      "sourceType": "CET-4",
+      "years": [
+        2024
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet4_2025.json",
+      "sourceType": "CET-4",
+      "years": [
+        2025
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet4_2026.json",
+      "sourceType": "CET-4",
+      "years": [
+        2026
+      ],
+      "documentCount": 21,
+      "questionCount": 171
+    },
+    {
+      "filename": "cet6_2012.json",
+      "sourceType": "CET-6",
+      "years": [
+        2012
+      ],
+      "documentCount": 22,
+      "questionCount": 148
+    },
+    {
+      "filename": "cet6_2013.json",
+      "sourceType": "CET-6",
+      "years": [
+        2013
+      ],
+      "documentCount": 34,
+      "questionCount": 260
+    },
+    {
+      "filename": "cet6_2014.json",
+      "sourceType": "CET-6",
+      "years": [
+        2014
+      ],
+      "documentCount": 38,
+      "questionCount": 286
+    },
+    {
+      "filename": "cet6_2015.json",
+      "sourceType": "CET-6",
+      "years": [
+        2015
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet6_2016.json",
+      "sourceType": "CET-6",
+      "years": [
+        2016
+      ],
+      "documentCount": 41,
+      "questionCount": 317
+    },
+    {
+      "filename": "cet6_2017.json",
+      "sourceType": "CET-6",
+      "years": [
+        2017
+      ],
+      "documentCount": 41,
+      "questionCount": 317
+    },
+    {
+      "filename": "cet6_2018.json",
+      "sourceType": "CET-6",
+      "years": [
+        2018
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet6_2019.json",
+      "sourceType": "CET-6",
+      "years": [
+        2019
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet6_2020.json",
+      "sourceType": "CET-6",
+      "years": [
+        2020
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet6_2021.json",
+      "sourceType": "CET-6",
+      "years": [
+        2021
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet6_2022.json",
+      "sourceType": "CET-6",
+      "years": [
+        2022
+      ],
+      "documentCount": 37,
+      "questionCount": 287
+    },
+    {
+      "filename": "cet6_2023.json",
+      "sourceType": "CET-6",
+      "years": [
+        2023
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet6_2024.json",
+      "sourceType": "CET-6",
+      "years": [
+        2024
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet6_2025.json",
+      "sourceType": "CET-6",
+      "years": [
+        2025
+      ],
+      "documentCount": 42,
+      "questionCount": 342
+    },
+    {
+      "filename": "cet6_2026.json",
+      "sourceType": "CET-6",
+      "years": [
+        2026
+      ],
+      "documentCount": 21,
+      "questionCount": 171
+    }
+  ]
+}
