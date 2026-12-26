@@ -203,6 +203,8 @@ final class MockExamSessionController: Identifiable {
     var timerActive: Bool = true
     var isSubmitted: Bool = false
     var showingReportSheet: Bool = false
+    var showingAnswerSheetMatrix: Bool = false
+    var audioPlayer = ExamAudioPlayerController()
 
     init(title: String, subtitle: String, docs: [ArticleDocument], totalMinutes: Int) {
         self.title = title
@@ -239,7 +241,32 @@ final class MockExamSessionController: Identifiable {
         return cnt
     }
 
+    func prepareAudioForActiveSection(autoPlayIfListening: Bool = false) {
+        let doc = activeDocument
+        if let audioFile = doc.audioFilename, !audioFile.isEmpty {
+            audioPlayer.prepareIfNeeded(
+                filename: audioFile,
+                paperTitle: "\(doc.displayYearOrBookLabel) · \(doc.sectionName)"
+            )
+            audioPlayer.didFinishTrackNaturally = false
+            if autoPlayIfListening && audioPlayer.isAvailable && !audioPlayer.isPlaying && !isSubmitted {
+                audioPlayer.togglePlayPause()
+            }
+        } else {
+            audioPlayer.stop()
+        }
+    }
+
     func tickOneSecond() {
+        audioPlayer.refreshProgress()
+        // Auto-sequence Listening -> Next Listening / Reading section when audio track finishes naturally during Mock Exam!
+        if !isSubmitted && audioPlayer.didFinishTrackNaturally {
+            audioPlayer.didFinishTrackNaturally = false
+            if activeDocIndex + 1 < docs.count {
+                activeDocIndex += 1
+                prepareAudioForActiveSection(autoPlayIfListening: activeDocument.audioFilename != nil)
+            }
+        }
         guard !isSubmitted, timerActive else { return }
         totalElapsedSeconds += 1
         let activeId = activeDocument.id
@@ -251,6 +278,7 @@ final class MockExamSessionController: Identifiable {
 
     func submitAll(dataStore: EnglishDataStore, library: LibraryStore) {
         guard !isSubmitted else { return }
+        audioPlayer.stop()
         timerActive = false
         isSubmitted = true
         for d in docs {
@@ -322,6 +350,18 @@ final class MockExamSessionController: Identifiable {
             let tag = scaled710 >= 550 ? "优秀" : (scaled710 >= 425 ? "过级 (≥425)" : "待冲刺 (<425)")
             return (String(format: "%.0f / 710 分", scaled710), tag)
         } else if first.sourceType == .ielts {
+            let lRows = rows.filter { $0.sectionBadge.hasPrefix("L") }
+            let rRows = rows.filter { $0.sectionBadge.hasPrefix("P") }
+            if !lRows.isEmpty && !rRows.isEmpty {
+                let lCorr = lRows.reduce(0) { $0 + $1.correct }
+                let lTot = max(1, lRows.reduce(0) { $0 + $1.total })
+                let rCorr = rRows.reduce(0) { $0 + $1.correct }
+                let rTot = max(1, rRows.reduce(0) { $0 + $1.total })
+                let lBand = LibraryStore.ieltsListeningBand(rawOutOf40: Int((Double(lCorr) / Double(lTot) * 40.0).rounded()))
+                let rBand = LibraryStore.ieltsAcademicReadingBand(rawOutOf40: Int((Double(rCorr) / Double(rTot) * 40.0).rounded()))
+                let avg = ((lBand + rBand) / 2.0 * 2.0).rounded() / 2.0
+                return (String(format: "Band %.1f", avg), String(format: "听 %.1f · 读 %.1f", lBand, rBand))
+            }
             let corr = rows.reduce(0) { $0 + $1.correct }
             let tot = max(1, rows.reduce(0) { $0 + $1.total })
             let raw40 = Int((Double(corr) / Double(tot) * 40.0).rounded())

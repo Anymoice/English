@@ -30,6 +30,8 @@ struct ProfileTabView: View {
 
                     kpiGrid
 
+                    mockTrendAndAccuracyAnalyticsCard
+
                     heatmapCard
 
                     englishTypographyCard
@@ -733,6 +735,117 @@ struct ProfileTabView: View {
                     }
                 }
                 .frame(height: 5)
+            }
+        }
+        .padding(16)
+        .englishFlatCard(cornerRadius: 16)
+    }
+
+    // MARK: - v1.3.0 Item 14: Mock Score Trend Polyline Chart & Per-Question-Type Accuracy Analytics Dashboard
+    private var mockTrendAndAccuracyAnalyticsCard: some View {
+        let recentChronological = Array(dataStore.attempts.filter { $0.totalCount > 0 }.prefix(12).reversed())
+        let typeStats = Array(library.wrongQuestionTypeStats(dataStore: dataStore).sorted { $0.accuracyPercentage < $1.accuracyPercentage }.prefix(6))
+        let accent = EnglishPalette.logoBrown(for: colorScheme)
+
+        return VStack(alignment: .leading, spacing: 13) {
+            HStack {
+                Text("模考正确率走势与分题型诊断面板")
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(EnglishPalette.ink)
+                Spacer()
+                if let latest = recentChronological.last {
+                    let pct = Int((Double(latest.correctCount) / Double(max(1, latest.totalCount)) * 100.0).rounded())
+                    Text("最近一次 \(pct)%")
+                        .font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundStyle(accent)
+                }
+            }
+
+            if recentChronological.count >= 2 {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("近 \(recentChronological.count) 次交卷正确率曲线")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                    Canvas { ctx, size in
+                        let w = size.width
+                        let h = size.height
+                        let padX: CGFloat = 12
+                        let padY: CGFloat = 10
+                        let plotW = max(1, w - padX * 2)
+                        let plotH = max(1, h - padY * 2)
+
+                        for guide in [0.25, 0.5, 0.75, 1.0] {
+                            let gy = padY + plotH * CGFloat(1.0 - guide)
+                            var gPath = Path()
+                            gPath.move(to: CGPoint(x: padX, y: gy))
+                            gPath.addLine(to: CGPoint(x: w - padX, y: gy))
+                            ctx.stroke(gPath, with: .color(EnglishPalette.border(for: colorScheme)), style: StrokeStyle(lineWidth: 0.5, dash: [3, 3]))
+                        }
+
+                        let pts: [CGPoint] = recentChronological.enumerated().map { idx, att in
+                            let ratio = min(1.0, max(0.0, Double(att.correctCount) / Double(max(1, att.totalCount))))
+                            let x = padX + plotW * CGFloat(idx) / CGFloat(max(1, recentChronological.count - 1))
+                            let y = padY + plotH * CGFloat(1.0 - ratio)
+                            return CGPoint(x: x, y: y)
+                        }
+
+                        if pts.count >= 2 {
+                            var line = Path()
+                            line.move(to: pts[0])
+                            for pt in pts.dropFirst() {
+                                line.addLine(to: pt)
+                            }
+                            ctx.stroke(line, with: .color(accent), style: StrokeStyle(lineWidth: 2.2, lineCap: .round, lineJoin: .round))
+                        }
+
+                        for (idx, pt) in pts.enumerated() {
+                            let isLast = (idx == pts.count - 1)
+                            let r: CGFloat = isLast ? 4.2 : 3.0
+                            let rect = CGRect(x: pt.x - r, y: pt.y - r, width: r * 2, height: r * 2)
+                            ctx.fill(Path(ellipseIn: rect), with: .color(isLast ? accent : EnglishPalette.ink))
+                        }
+                    }
+                    .frame(height: 88)
+                    .background(EnglishPalette.subtleFill(for: colorScheme).opacity(0.6))
+                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+            } else {
+                Text("完成 2 次及以上真题或全真模考交卷后，此处将自动绘制个人正确率与分数段进化折线图。")
+                    .font(.caption)
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+            }
+
+            if !typeStats.isEmpty {
+                Divider()
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("各题型正确率短板透视（按薄弱度排序）")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                    ForEach(typeStats) { item in
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("\(item.subjectTitle) · \(item.typeTitle)")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(EnglishPalette.ink)
+                                Spacer()
+                                Text("\(item.correctCount)/\(item.attemptedCount) (\(item.accuracyPercentage)%)")
+                                    .font(.system(size: 11, weight: .bold, design: .monospaced))
+                                    .foregroundStyle(item.accuracyPercentage < 70 ? accent : EnglishPalette.ink)
+                            }
+                            GeometryReader { geo in
+                                ZStack(alignment: .leading) {
+                                    Capsule().fill(EnglishPalette.subtleFill(for: colorScheme))
+                                    Capsule()
+                                        .fill(item.accuracyPercentage < 70 ? accent : EnglishPalette.ink.opacity(0.82))
+                                        .frame(width: max(4, geo.size.width * CGFloat(item.accuracyPercentage) / 100.0))
+                                }
+                            }
+                            .frame(height: 5)
+                        }
+                    }
+                }
             }
         }
         .padding(16)

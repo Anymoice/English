@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v1.2.0 Full 16-Feature Suite, SQLite FTS5, Vector A4 PDF, PencilKit, ASR & Schema v10)
+    name: Build Unsigned English.ipa (v1.3.0 Acoustic VAD Sync, 18-Book IELTS Grand Slam, FSRS-5 4-Grade & Schema v11)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,7 +49,7 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles & v1.2.0 Intelligence Suite (48-Pack Manifest, SQLite FTS5, Vector A4 PDF & Schema v10)
+      - name: Verify Core Bundles & v1.3.0 Suite (48-Pack 2,183-Section Manifest, FSRS-5, Phrase Lookup & Schema v11)
         run: |
           swiftc \
             EnglishApp/Theme/EnglishTheme.swift \
@@ -138,18 +138,18 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v1.2.0) to GitHub Releases
+      - name: Publish English.ipa (v1.3.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v1.2.0"
+            TAG_NAME="v1.3.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
             gh release create "$TAG_NAME" English.ipa \
-              --title "English ${TAG_NAME} — SQLite FTS5 Corpus Spotlight, Listening Dictation, Offline Speaking ASR, Clause Tree, Vector A4 PDF & PencilKit" \
-              --notes "English v1.2.0 正式版（全量 16 项功能与架构升级，Schema v10）：1) 全库 SQLite FTS5 毫秒级检索 (⌘K) 与真题同义替换总库，支持解析展开后原文替换词双下划线精准联动；2) 听力逐句精听听写舱（词尾单复数/时态与弱读冠词漏听诊断）、锁屏与灵动岛后台播放控制（MPNowPlayingInfoCenter）及外置音频模糊文件名自动匹配与镜像源拉取；3) 雅思口语本机离线语音转写（SFSpeechRecognizer）、WPM 语速达标诊断与口头禅统计；4) 长难句主干与从句层级可视化剥离树、高分写作句式盲译仿写与语料夹、阅读实时 WPM 配速与意群 / 分块辅助；5) 跨端矢量 A4 可打印 PDF 一键导出（生词默写单、无痕错题重刷卷、长难句与同义替换讲义）、iPad PencilKit / Mac 透明手写圈画批注层、动态倒计时「今日备考三件事」及系统 CoreSpotlight / 快捷指令深度直达。"
+              --title "English ${TAG_NAME} — Acoustic Speech-Island Sync, 18-Book IELTS Grand Slam, Authentic Note Sheet, FSRS-5 4-Grade & Analytics" \
+              --notes "English v1.3.0 正式版（全量 14 项声学对齐、语料大满贯与智能交互升级，Build 17，Schema v11）：1) 声学语音岛精准对齐与 1:1 真实时钟修复：基于 269 条官方录音比特流能量包络自动跳过片头指示、Example 预播与 15–55s 读题静音段，消除尾段检查静音拉伸导致的 18–60 秒句级漂移；2) 剑桥雅思 4–21 全部 18 册四科全满贯：补齐剑 4–13 与剑 18 全部 176 节听力真题，修复剑 20–21 跨页录音原文截断与 OCR 噪点，全库达 48 包、2,183 节、16,663 题、29,145 句带时间戳听力原句；3) 真实考场交互升级：雅思听力左栏原卷 Note/Form 笔记填空卷与双语精听双模切换、四六级听力全卷选项预读页、雅思阅读 List of Headings 段落内联选标题与自动划线消去栏、Summary 摘要连贯填空卡、全真模考听说读写自动连播切节与整卷全局答题卡抽屉；4) 写译与词汇记忆闭环：写作本地离线实时拼写纠错（NSSpellChecker/UITextChecker）与高分范文四段式结构衔接词拆解、交卷错题盲区词与同义替换一键收获卡、FSRS-5 四档记忆曲线（忘记/困难/良好/简单）与未来 7 日复习负荷预测图、正文 2–4 词短语上下文联查与形近易混词差异字母高亮对比表；5) 零漂移段落锚定手写圈画（字号缩放或译文展开绝不错位）、证据句反向 [Q#] 跳题徽章、按题型记忆分栏比例，以及「我的」模考正确率走势折线图与分题型短板诊断面板。"
           fi

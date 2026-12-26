@@ -428,10 +428,62 @@ struct VocabTabView: View {
                 }
                 .buttonStyle(EnglishPressButtonStyle())
 
+                Spacer().frame(height: 30)
+
+                fsrsSevenDayForecastCard(bookId: book.id)
+                    .padding(.horizontal, 20)
+
                 Spacer().frame(height: 90)
             }
             .frame(maxWidth: .infinity)
         }
+    }
+
+    private func fsrsSevenDayForecastCard(bookId: String) -> some View {
+        let points = dataStore.upcoming7DayReviewForecast(forBook: bookId)
+        let maxDue = max(1, points.map(\.dueCount).max() ?? 1)
+        let totalWeekDue = points.reduce(0) { $0 + $1.dueCount }
+
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack {
+                Text("FSRS-5 未来 7 日复习负荷预测")
+                    .font(.system(size: 12.5, weight: .bold))
+                    .foregroundStyle(EnglishPalette.ink)
+                Spacer()
+                Text("累计待复现 \(totalWeekDue) 词")
+                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+            }
+
+            HStack(alignment: .bottom, spacing: 8) {
+                ForEach(points) { pt in
+                    let barHeight = pt.dueCount == 0 ? 4.0 : max(8.0, CGFloat(pt.dueCount) / CGFloat(maxDue) * 44.0)
+                    VStack(spacing: 5) {
+                        Text("\(pt.dueCount)")
+                            .font(.system(size: 10, weight: pt.dueCount > 0 ? .bold : .regular, design: .monospaced))
+                            .foregroundStyle(pt.isToday && pt.dueCount > 0 ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+
+                        RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                            .fill(
+                                pt.dueCount == 0
+                                    ? EnglishPalette.subtleFill(for: colorScheme)
+                                    : (pt.isToday ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink.opacity(0.82))
+                            )
+                            .frame(maxWidth: .infinity)
+                            .frame(height: barHeight)
+
+                        Text(pt.dayLabel)
+                            .font(.system(size: 10.5, weight: pt.isToday ? .bold : .medium))
+                            .foregroundStyle(pt.isToday ? EnglishPalette.ink : EnglishPalette.mutedInk(for: colorScheme))
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+            }
+            .frame(height: 76, alignment: .bottom)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+        .englishFlatCard(cornerRadius: 16)
     }
 
     // MARK: - Top Search Results
@@ -1665,33 +1717,41 @@ struct VocabStudySessionView: View {
                 .keyboardShortcut(.space, modifiers: [])
                 .padding(16)
             } else {
-                // Three concise grading buttons: 认识 · 模糊 · 忘记
-                HStack(spacing: 10) {
-                    gradeButton(word: word, grade: 4, title: "认识", shortcutKey: "1", emphasizeBrown: false)
-                    gradeButton(word: word, grade: 2, title: "模糊", shortcutKey: "2", emphasizeBrown: false)
-                    gradeButton(word: word, grade: 1, title: "忘记", shortcutKey: "3", emphasizeBrown: true)
+                // Calibrated FSRS-5 4-Grade Memory Curve Controls (忘记 / 困难 / 良好 / 简单)
+                HStack(spacing: 8) {
+                    gradeButton(word: word, grade: 1, title: "忘记", shortcutKey: "1", emphasizeBrown: true)
+                    gradeButton(word: word, grade: 2, title: "困难", shortcutKey: "2", emphasizeBrown: false)
+                    gradeButton(word: word, grade: 3, title: "良好", shortcutKey: "3", emphasizeBrown: false)
+                    gradeButton(word: word, grade: 4, title: "简单", shortcutKey: "4", emphasizeBrown: false)
                 }
-                .padding(16)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
             }
         }
         .background(EnglishPalette.surface)
     }
 
     private func gradeButton(word: VocabWord, grade: Int, title: String, shortcutKey: Character, emphasizeBrown: Bool) -> some View {
-        Button {
+        let intervalText = word.predictedIntervalLabel(forGrade: grade)
+        return Button {
             EnglishHaptics.lightImpact()
             dataStore.reviewWord(id: word.id, grade: grade)
             withAnimation(.easeOut(duration: 0.16)) {
                 session.recordGradeAndAdvance(grade: grade)
             }
         } label: {
-            Text(title)
-                .font(.system(size: 15.5, weight: .bold))
-                .foregroundStyle(emphasizeBrown ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .background(emphasizeBrown ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(spacing: 2.5) {
+                Text(title)
+                    .font(.system(size: 14.5, weight: .bold))
+                    .foregroundStyle(emphasizeBrown ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+                Text(intervalText)
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(emphasizeBrown ? EnglishPalette.logoBrown(for: colorScheme).opacity(0.85) : EnglishPalette.mutedInk(for: colorScheme))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 10)
+            .background(emphasizeBrown ? EnglishPalette.logoBrownSoft(for: colorScheme) : EnglishPalette.subtleFill(for: colorScheme))
+            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(EnglishPressButtonStyle())
         .keyboardShortcut(KeyEquivalent(shortcutKey), modifiers: [])
@@ -2030,9 +2090,9 @@ struct VocabSevenDimensionsDetailView: View {
                 pureRelatedBlock(title: "派生", items: word.derivatives)
             }
 
-            // 4. 形近 (Unified monochrome ink color — zero special brown text!)
+            // 4. 形近易混词拼写差异对照表 (Item 11b: Orthographic Letter-Diff Highlight)
             if !word.lookAlikes.isEmpty {
-                pureRelatedBlock(title: "形近", items: word.lookAlikes)
+                lookAlikeComparisonTableBlock(headword: word.lemma, headMeaning: word.briefDefinition, items: word.lookAlikes)
             }
 
             // 5. 近义
@@ -2132,9 +2192,118 @@ struct VocabSevenDimensionsDetailView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .englishFlatCard(cornerRadius: 15)
     }
+
+    private func lookAlikeComparisonTableBlock(headword: String, headMeaning: String, items: [VocabRelatedItem]) -> some View {
+        let accent = EnglishPalette.logoBrown(for: colorScheme)
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                cleanBlockTitle("形近易混对比")
+                Spacer()
+                Text("差异字母已高亮")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(accent)
+            }
+
+            VStack(alignment: .leading, spacing: 7) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("本词")
+                        .font(.system(size: 10, weight: .bold))
+                        .padding(.horizontal, 5.5)
+                        .padding(.vertical, 1.5)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
+                    Text(headword)
+                        .font(dataStore.englishFontStyle.font(size: 15, weight: .bold))
+                        .foregroundStyle(EnglishPalette.ink)
+                        .frame(minWidth: 92, alignment: .leading)
+                    Text(headMeaning)
+                        .font(.system(size: 13))
+                        .foregroundStyle(EnglishPalette.ink.opacity(0.88))
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                Divider().opacity(0.55)
+
+                ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
+                    HStack(alignment: .firstTextBaseline, spacing: 10) {
+                        Button {
+                            SpeechService.shared.speak(item.word, accent: dataStore.pronunciationAccent)
+                        } label: {
+                            Image(systemName: "speaker.wave.2")
+                                .font(.system(size: 11))
+                                .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                .frame(width: 24)
+                        }
+                        .buttonStyle(.plain)
+
+                        Text(VocabTextHighlighter.orthographicDiffAttributed(candidate: item.word, against: headword, accent: accent))
+                            .font(dataStore.englishFontStyle.font(size: 15, weight: .semibold))
+                            .foregroundStyle(EnglishPalette.ink)
+                            .frame(minWidth: 92, alignment: .leading)
+
+                        Text(item.meaning)
+                            .font(.system(size: 13.5))
+                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    if idx < items.count - 1 {
+                        Divider().opacity(0.55)
+                    }
+                }
+            }
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .englishFlatCard(cornerRadius: 15)
+    }
 }
 
 enum VocabTextHighlighter {
+    static func orthographicDiffAttributed(candidate: String, against reference: String, accent: Color) -> AttributedString {
+        let candChars = Array(candidate)
+        let refChars = Array(reference.lowercased())
+        let candLower = Array(candidate.lowercased())
+        let n = candLower.count
+        let m = refChars.count
+        guard n > 0, m > 0 else { return AttributedString(candidate) }
+
+        // LCS matching indices in candidate so only differing letters highlight in terracotta-brown bold
+        var dp = Array(repeating: Array(repeating: 0, count: m + 1), count: n + 1)
+        for i in stride(from: n - 1, through: 0, by: -1) {
+            for j in stride(from: m - 1, through: 0, by: -1) {
+                if candLower[i] == refChars[j] {
+                    dp[i][j] = 1 + dp[i + 1][j + 1]
+                } else {
+                    dp[i][j] = max(dp[i + 1][j], dp[i][j + 1])
+                }
+            }
+        }
+        var matchedIndices = Set<Int>()
+        var i = 0, j = 0
+        while i < n && j < m {
+            if candLower[i] == refChars[j] {
+                matchedIndices.insert(i)
+                i += 1; j += 1
+            } else if dp[i + 1][j] >= dp[i][j + 1] {
+                i += 1
+            } else {
+                j += 1
+            }
+        }
+
+        var out = AttributedString()
+        for (idx, ch) in candChars.enumerated() {
+            var part = AttributedString(String(ch))
+            if !matchedIndices.contains(idx) {
+                part.foregroundColor = accent
+                part.inlinePresentationIntent = .stronglyEmphasized
+            }
+            out.append(part)
+        }
+        return out
+    }
+
     static func highlightedSentence(_ sentence: String, lemma: String, accent: Color) -> AttributedString {
         var attr = AttributedString(sentence)
         let tokens = significantTokens(from: lemma)

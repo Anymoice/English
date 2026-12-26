@@ -1002,7 +1002,7 @@ struct SentenceClauseTreeView: View {
     }
 }
 
-// MARK: - 7. Item 12: Transparent Freehand Scratchpad Annotation Overlay (PencilKit on iOS/iPadOS + Vector Ink on macOS)
+// MARK: - 7. Item 12: Paragraph-Anchored Transparent Freehand Annotation Overlay (Zero Drift on Font Zoom / Translation Toggle)
 
 struct MacVectorInkPoint: Codable, Hashable, Sendable {
     let x: Double
@@ -1019,28 +1019,38 @@ struct MacVectorInkStroke: Codable, Hashable, Sendable {
 final class FreehandInkController {
     var isDrawingEnabled: Bool = false
     var toolMode: FreehandInkToolMode = .brownMarker
-    var macStrokes: [MacVectorInkStroke] = []
-    var macActivePoints: [MacVectorInkPoint] = []
+    var macStrokesByKey: [String: [MacVectorInkStroke]] = [:]
+    var macActivePointsByKey: [String: [MacVectorInkPoint]] = [:]
     var clearTriggerCounter: Int = 0
 
-    func loadMacStrokes(from data: Data?) {
+    func loadMacStrokes(for key: String, from data: Data?) {
         if let data, let decoded = try? JSONDecoder().decode([MacVectorInkStroke].self, from: data) {
-            self.macStrokes = decoded
+            macStrokesByKey[key] = decoded
         } else {
-            self.macStrokes = []
+            macStrokesByKey.removeValue(forKey: key)
         }
-        self.macActivePoints = []
+        macActivePointsByKey.removeValue(forKey: key)
     }
 
-    func encodedMacData() -> Data? {
-        guard !macStrokes.isEmpty else { return nil }
-        return try? JSONEncoder().encode(macStrokes)
+    func encodedMacData(for key: String) -> Data? {
+        guard let strokes = macStrokesByKey[key], !strokes.isEmpty else { return nil }
+        return try? JSONEncoder().encode(strokes)
+    }
+
+    func clearCachedStrokes(forDocumentPrefix documentId: String) {
+        let prefix = documentId + "|"
+        for k in Array(macStrokesByKey.keys) where k == documentId || k.hasPrefix(prefix) {
+            macStrokesByKey.removeValue(forKey: k)
+        }
+        for k in Array(macActivePointsByKey.keys) where k == documentId || k.hasPrefix(prefix) {
+            macActivePointsByKey.removeValue(forKey: k)
+        }
     }
 }
 
 #if os(iOS) && canImport(PencilKit)
 struct iOSPencilKitOverlayView: UIViewRepresentable {
-    let documentId: String
+    let anchorKey: String
     let isDrawingEnabled: Bool
     let toolMode: FreehandInkToolMode
     let clearCounter: Int
@@ -1049,7 +1059,7 @@ struct iOSPencilKitOverlayView: UIViewRepresentable {
     let onSaveData: (Data?) -> Void
 
     final class Coordinator: NSObject, PKCanvasViewDelegate {
-        var loadedDocId: String = ""
+        var loadedAnchorKey: String = ""
         var lastClearCounter: Int = 0
         var isProgrammaticLoad: Bool = false
         var onSaveData: (Data?) -> Void
@@ -1083,7 +1093,7 @@ struct iOSPencilKitOverlayView: UIViewRepresentable {
 
     func updateUIView(_ uiView: PKCanvasView, context: Context) {
         context.coordinator.onSaveData = onSaveData
-        if context.coordinator.loadedDocId != documentId {
+        if context.coordinator.loadedAnchorKey != anchorKey {
             loadDrawingIfNeeded(into: uiView, coordinator: context.coordinator)
         }
         if context.coordinator.lastClearCounter != clearCounter {
@@ -1097,7 +1107,7 @@ struct iOSPencilKitOverlayView: UIViewRepresentable {
     }
 
     private func loadDrawingIfNeeded(into canvas: PKCanvasView, coordinator: Coordinator) {
-        coordinator.loadedDocId = documentId
+        coordinator.loadedAnchorKey = anchorKey
         coordinator.lastClearCounter = clearCounter
         coordinator.isProgrammaticLoad = true
         if let initialData, let drawing = try? PKDrawing(data: initialData) {
@@ -1125,30 +1135,42 @@ struct iOSPencilKitOverlayView: UIViewRepresentable {
 #endif
 
 struct PassageFreehandInkOverlay: View {
-    let documentId: String
+    let anchorKey: String
     var controller: FreehandInkController
     @Environment(EnglishDataStore.self) private var dataStore
     @Environment(\.colorScheme) private var colorScheme
 
+    init(anchorKey: String, controller: FreehandInkController) {
+        self.anchorKey = anchorKey
+        self.controller = controller
+    }
+
+    init(documentId: String, controller: FreehandInkController) {
+        self.anchorKey = documentId
+        self.controller = controller
+    }
+
     var body: some View {
         #if os(iOS) && canImport(PencilKit)
         iOSPencilKitOverlayView(
-            documentId: documentId,
+            anchorKey: anchorKey,
             isDrawingEnabled: controller.isDrawingEnabled,
             toolMode: controller.toolMode,
             clearCounter: controller.clearTriggerCounter,
-            initialData: dataStore.freehandStrokeData(forDocument: documentId),
+            initialData: dataStore.freehandStrokeData(forDocument: anchorKey),
             colorScheme: colorScheme
         ) { newData in
-            dataStore.setFreehandStrokeData(forDocument: documentId, data: newData)
+            dataStore.setFreehandStrokeData(forDocument: anchorKey, data: newData)
         }
         .allowsHitTesting(controller.isDrawingEnabled)
         #else
         Canvas { ctx, _ in
             let brown = EnglishPalette.logoBrown(for: colorScheme).opacity(0.76)
             let dark = EnglishPalette.ink.opacity(0.85)
+            let strokes = controller.macStrokesByKey[anchorKey] ?? []
+            let activePoints = controller.macActivePointsByKey[anchorKey] ?? []
 
-            for stroke in controller.macStrokes where stroke.points.count >= 2 {
+            for stroke in strokes where stroke.points.count >= 2 {
                 var path = Path()
                 path.move(to: CGPoint(x: stroke.points[0].x, y: stroke.points[0].y))
                 for pt in stroke.points.dropFirst() {
@@ -1161,10 +1183,10 @@ struct PassageFreehandInkOverlay: View {
                 )
             }
 
-            if controller.macActivePoints.count >= 2 {
+            if activePoints.count >= 2 {
                 var live = Path()
-                live.move(to: CGPoint(x: controller.macActivePoints[0].x, y: controller.macActivePoints[0].y))
-                for pt in controller.macActivePoints.dropFirst() {
+                live.move(to: CGPoint(x: activePoints[0].x, y: activePoints[0].y))
+                for pt in activePoints.dropFirst() {
                     live.addLine(to: CGPoint(x: pt.x, y: pt.y))
                 }
                 let isBrown = (controller.toolMode == .brownMarker)
@@ -1182,38 +1204,45 @@ struct PassageFreehandInkOverlay: View {
                     guard controller.isDrawingEnabled else { return }
                     if controller.toolMode == .eraser {
                         let loc = val.location
-                        controller.macStrokes.removeAll { st in
+                        var current = controller.macStrokesByKey[anchorKey] ?? []
+                        current.removeAll { st in
                             st.points.contains { hypot($0.x - loc.x, $0.y - loc.y) < 18 }
                         }
+                        controller.macStrokesByKey[anchorKey] = current
                     } else {
-                        controller.macActivePoints.append(MacVectorInkPoint(x: val.location.x, y: val.location.y))
+                        var pts = controller.macActivePointsByKey[anchorKey] ?? []
+                        pts.append(MacVectorInkPoint(x: val.location.x, y: val.location.y))
+                        controller.macActivePointsByKey[anchorKey] = pts
                     }
                 }
                 .onEnded { _ in
                     guard controller.isDrawingEnabled else { return }
-                    if controller.toolMode != .eraser && controller.macActivePoints.count >= 2 {
-                        controller.macStrokes.append(
+                    let pts = controller.macActivePointsByKey[anchorKey] ?? []
+                    if controller.toolMode != .eraser && pts.count >= 2 {
+                        var current = controller.macStrokesByKey[anchorKey] ?? []
+                        current.append(
                             MacVectorInkStroke(
                                 isBrown: controller.toolMode == .brownMarker,
-                                points: controller.macActivePoints
+                                points: pts
                             )
                         )
+                        controller.macStrokesByKey[anchorKey] = current
                     }
-                    controller.macActivePoints.removeAll()
-                    dataStore.setFreehandStrokeData(forDocument: documentId, data: controller.encodedMacData())
+                    controller.macActivePointsByKey.removeValue(forKey: anchorKey)
+                    dataStore.setFreehandStrokeData(forDocument: anchorKey, data: controller.encodedMacData(for: anchorKey))
                 }
         )
         .allowsHitTesting(controller.isDrawingEnabled)
         .onAppear {
-            controller.loadMacStrokes(from: dataStore.freehandStrokeData(forDocument: documentId))
+            controller.loadMacStrokes(for: anchorKey, from: dataStore.freehandStrokeData(forDocument: anchorKey))
         }
-        .onChange(of: documentId) { _, newId in
-            controller.loadMacStrokes(from: dataStore.freehandStrokeData(forDocument: newId))
+        .onChange(of: anchorKey) { _, newKey in
+            controller.loadMacStrokes(for: newKey, from: dataStore.freehandStrokeData(forDocument: newKey))
         }
         .onChange(of: controller.clearTriggerCounter) { _, _ in
-            controller.macStrokes.removeAll()
-            controller.macActivePoints.removeAll()
-            dataStore.setFreehandStrokeData(forDocument: documentId, data: nil)
+            controller.macStrokesByKey.removeValue(forKey: anchorKey)
+            controller.macActivePointsByKey.removeValue(forKey: anchorKey)
+            dataStore.setFreehandStrokeData(forDocument: anchorKey, data: nil)
         }
         #endif
     }

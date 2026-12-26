@@ -24,6 +24,7 @@ struct FullMockExamWorkspaceView: View {
             // Top Exam Room Header Bar
             HStack(spacing: 10) {
                 Button {
+                    mockSession.audioPlayer.stop()
                     onExit()
                 } label: {
                     HStack(spacing: 4) {
@@ -39,9 +40,22 @@ struct FullMockExamWorkspaceView: View {
 
                 Spacer()
 
-                Text("已答 \(mockSession.answeredQuestionCount)/\(mockSession.totalQuestionCount)")
-                    .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                Button {
+                    mockSession.showingAnswerSheetMatrix = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "square.grid.3x3.topleft.filled")
+                            .font(.system(size: 10.5, weight: .bold))
+                        Text("答题卡 \(mockSession.answeredQuestionCount)/\(mockSession.totalQuestionCount)")
+                            .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                    }
+                    .padding(.horizontal, 9.5)
+                    .padding(.vertical, 5)
+                    .background(EnglishPalette.subtleFill(for: colorScheme))
+                    .foregroundStyle(EnglishPalette.ink)
+                    .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
 
                 HStack(spacing: 4) {
                     Image(systemName: mockSession.isSubmitted ? "checkmark.seal.fill" : "timer")
@@ -112,6 +126,7 @@ struct FullMockExamWorkspaceView: View {
                             withAnimation(.easeOut(duration: 0.15)) {
                                 mockSession.activeDocIndex = idx
                             }
+                            mockSession.prepareAudioForActiveSection(autoPlayIfListening: false)
                         } label: {
                             HStack(spacing: 5) {
                                 Text(secDoc.sectionBadge)
@@ -138,6 +153,10 @@ struct FullMockExamWorkspaceView: View {
             .background(EnglishPalette.surface)
             .overlay(alignment: .bottom) { Divider() }
 
+            if let audioFile = doc.audioFilename, !audioFile.isEmpty {
+                mockListeningAudioBar(audioFilename: audioFile)
+            }
+
             // Responsive Split Passage + Question Pane (Translations & Explanations Strictly Locked Until Submit!)
             GeometryReader { geo in
                 let isWide = geo.size.width >= 720
@@ -161,11 +180,20 @@ struct FullMockExamWorkspaceView: View {
             }
         }
         .background(EnglishPalette.canvas)
+        .onAppear {
+            mockSession.prepareAudioForActiveSection(autoPlayIfListening: false)
+        }
+        .onDisappear {
+            mockSession.audioPlayer.stop()
+        }
         .onReceive(ticker) { _ in
             mockSession.tickOneSecond()
             if mockSession.remainingSeconds == 0 && !mockSession.isSubmitted {
                 mockSession.submitAll(dataStore: dataStore, library: library)
             }
+        }
+        .sheet(isPresented: $bindableMock.showingAnswerSheetMatrix) {
+            MockGlobalAnswerSheetDrawer(mockSession: mockSession)
         }
         .sheet(isPresented: $bindableMock.showingReportSheet) {
             MockExamScoreReportSheet(mockSession: mockSession, onCloseAll: onExit)
@@ -192,17 +220,7 @@ struct FullMockExamWorkspaceView: View {
                     .foregroundStyle(EnglishPalette.ink)
 
                 if isBlindListening {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Label("全真听力盲考中（交卷后解锁完整听力原文）", systemImage: "headphones")
-                            .font(.system(size: 13.5, weight: .bold))
-                            .foregroundStyle(EnglishPalette.ink)
-                        Text("请根据考场节奏完成右侧/下方听力选择题与填空题。")
-                            .font(.system(size: 12.5))
-                            .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
-                    }
-                    .padding(14)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .englishFlatCard(cornerRadius: 12)
+                    mockListeningNoteAndOptionSheet(doc: doc)
                 } else {
                     ForEach(doc.paragraphs) { para in
                         VStack(alignment: .leading, spacing: 8) {
@@ -457,8 +475,236 @@ struct FullMockExamWorkspaceView: View {
         }
     }
 
+    @ViewBuilder
+    private func mockListeningAudioBar(audioFilename: String) -> some View {
+        let ap = mockSession.audioPlayer
+        HStack(spacing: 8) {
+            if ap.isAvailable {
+                Button {
+                    EnglishHaptics.lightImpact()
+                    ap.togglePlayPause()
+                } label: {
+                    Image(systemName: ap.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 12, weight: .bold))
+                        .frame(width: 28, height: 28)
+                        .background(EnglishPalette.ink)
+                        .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+
+                Slider(
+                    value: Binding(
+                        get: { min(ap.currentTime, max(0.1, ap.duration)) },
+                        set: { ap.seek(to: $0) }
+                    ),
+                    in: 0...max(0.1, ap.duration)
+                )
+                .tint(EnglishPalette.logoBrown(for: colorScheme))
+
+                Text("\(formatMMSS(Int(ap.currentTime)))/\(formatMMSS(Int(ap.duration)))")
+                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+
+                Text("播完自动切下一节")
+                    .font(.system(size: 10, weight: .bold))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 3.5)
+                    .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                    .clipShape(Capsule())
+            } else {
+                Image(systemName: "waveform")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                Text("未检出本节音频 \(audioFilename)（支持外置 Audio 目录挂载）")
+                    .font(.system(size: 11))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                Spacer()
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6.5)
+        .background(EnglishPalette.surface)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+
+    @ViewBuilder
+    private func mockListeningNoteAndOptionSheet(doc: ArticleDocument) -> some View {
+        let secAns = mockSession.answersByDoc[doc.id] ?? [:]
+        VStack(alignment: .leading, spacing: 10) {
+            ForEach(doc.questionGroups) { grp in
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        Text(grp.title)
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(EnglishPalette.ink)
+                        Spacer()
+                        ForEach(grp.highlightedRuleBadges, id: \.self) { b in
+                            Text(b)
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                                .padding(.horizontal, 6)
+                                .padding(.vertical, 2)
+                                .background(EnglishPalette.logoBrownSoft(for: colorScheme))
+                                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                                .clipShape(RoundedRectangle(cornerRadius: 4))
+                        }
+                    }
+                    if let noteLines = grp.noteSheetLines, !noteLines.isEmpty {
+                        VStack(alignment: .leading, spacing: 5.5) {
+                            ForEach(Array(noteLines.enumerated()), id: \.offset) { _, line in
+                                Text(line)
+                                    .font(dataStore.englishFontStyle.font(size: 14, weight: .regular))
+                                    .foregroundStyle(EnglishPalette.ink)
+                            }
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(EnglishPalette.subtleFill(for: colorScheme).opacity(0.65))
+                        .clipShape(RoundedRectangle(cornerRadius: 9))
+                    } else {
+                        ForEach(grp.questions) { q in
+                            let picked = secAns[q.number] ?? ""
+                            VStack(alignment: .leading, spacing: 4) {
+                                Button {
+                                    mockSession.currentQuestionByDoc[doc.id] = q.number
+                                } label: {
+                                    Text("Q\(q.number). \(q.prompt)")
+                                        .font(dataStore.englishFontStyle.font(size: 13.5, weight: .semibold))
+                                        .foregroundStyle(EnglishPalette.ink)
+                                        .multilineTextAlignment(.leading)
+                                }
+                                .buttonStyle(.plain)
+
+                                if let opts = q.options, !opts.isEmpty {
+                                    ForEach(opts) { opt in
+                                        let sel = AnswerEvaluator.normalize(picked) == AnswerEvaluator.normalize(opt.key)
+                                        Button {
+                                            var m = mockSession.answersByDoc[doc.id] ?? [:]
+                                            m[q.number] = opt.key
+                                            mockSession.answersByDoc[doc.id] = m
+                                            mockSession.currentQuestionByDoc[doc.id] = q.number
+                                        } label: {
+                                            HStack(spacing: 6) {
+                                                Text(opt.key)
+                                                    .font(.system(size: 11.5, weight: .bold, design: .monospaced))
+                                                Text(opt.splitBilingualParts.english)
+                                                    .font(dataStore.englishFontStyle.font(size: 13, weight: sel ? .bold : .regular))
+                                                    .multilineTextAlignment(.leading)
+                                                Spacer()
+                                            }
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 5)
+                                            .background(sel ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme))
+                                            .foregroundStyle(sel ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
+                                            .clipShape(RoundedRectangle(cornerRadius: 7))
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(12)
+                .englishFlatCard(cornerRadius: 12)
+            }
+        }
+    }
+
     private func formatMMSS(_ sec: Int) -> String {
         String(format: "%02d:%02d", sec / 60, sec % 60)
+    }
+}
+
+struct MockGlobalAnswerSheetDrawer: View {
+    var mockSession: MockExamSessionController
+    @Environment(LibraryStore.self) private var library
+    @Environment(EnglishDataStore.self) private var dataStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(Array(mockSession.docs.enumerated()), id: \.element.id) { idx, secDoc in
+                        let secAns = mockSession.answersByDoc[secDoc.id] ?? [:]
+                        let secDrafts = mockSession.draftsByDoc[secDoc.id] ?? [:]
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Text("\(secDoc.sectionBadge) · \(secDoc.sectionName)")
+                                    .font(.system(size: 13.5, weight: .bold))
+                                    .foregroundStyle(EnglishPalette.ink)
+                                Spacer()
+                                let done = secDoc.allQuestions.filter {
+                                    !(secAns[$0.number] ?? "").isEmpty || !(secDrafts[$0.number] ?? "").isEmpty
+                                }.count
+                                Text("已答 \(done)/\(secDoc.allQuestions.count)")
+                                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                            }
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
+                                ForEach(secDoc.allQuestions) { q in
+                                    let ans = (secAns[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                                    let dr = (secDrafts[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                                    let answered = !ans.isEmpty || !dr.isEmpty
+                                    Button {
+                                        mockSession.activeDocIndex = idx
+                                        mockSession.currentQuestionByDoc[secDoc.id] = q.number
+                                        mockSession.prepareAudioForActiveSection(autoPlayIfListening: false)
+                                        dismiss()
+                                    } label: {
+                                        VStack(spacing: 1) {
+                                            Text("\(q.number)")
+                                                .font(.system(size: 12, weight: .bold, design: .monospaced))
+                                            Text(answered ? (ans.isEmpty ? "已写" : String(ans.prefix(3))) : "未答")
+                                                .font(.system(size: 9.5))
+                                                .opacity(answered ? 0.9 : 0.55)
+                                        }
+                                        .frame(maxWidth: .infinity)
+                                        .padding(.vertical, 6)
+                                        .background(answered ? EnglishPalette.ink : EnglishPalette.subtleFill(for: colorScheme))
+                                        .foregroundStyle(answered ? EnglishPalette.invertedInk(for: colorScheme) : EnglishPalette.ink)
+                                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+                        .padding(12)
+                        .englishFlatCard(cornerRadius: 13)
+                    }
+
+                    if !mockSession.isSubmitted {
+                        Button {
+                            dismiss()
+                            mockSession.submitAll(dataStore: dataStore, library: library)
+                        } label: {
+                            Text("核对无误 · 立即交卷出分")
+                                .font(.system(size: 14, weight: .bold))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 12)
+                                .background(EnglishPalette.ink)
+                                .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
+                                .clipShape(Capsule())
+                        }
+                        .buttonStyle(EnglishPressButtonStyle())
+                    }
+                }
+                .padding(16)
+            }
+            .background(EnglishPalette.canvas)
+            .navigationTitle("整卷答题卡总览")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("继续作答") { dismiss() }
+                }
+            }
+        }
     }
 }
 

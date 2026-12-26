@@ -535,28 +535,74 @@ struct QuestionBankTabView: View {
 
             Spacer(minLength: 4)
 
-            let rDocs = library.papers(inYear: library.activeSidebarYear).filter {
-                LibraryStore.ieltsTestNumber(for: $0) == summary.testNumber && $0.sectionBadge.hasPrefix("P")
+            let testPapers = library.papers(inYear: library.activeSidebarYear).filter {
+                LibraryStore.ieltsTestNumber(for: $0) == summary.testNumber
             }
+            let lDocs = testPapers.filter { $0.sectionBadge.hasPrefix("L") }
+            let rDocs = testPapers.filter { $0.sectionBadge.hasPrefix("P") }
+            let fullWrittenDocs = testPapers.filter {
+                $0.sectionBadge.hasPrefix("L") || $0.sectionBadge.hasPrefix("P") || $0.sectionBadge.hasPrefix("W")
+            }
+
+            if !lDocs.isEmpty {
+                Button {
+                    library.startFullMockExam(
+                        title: "\(library.sidebarLabel(forYear: library.activeSidebarYear)) Test \(summary.testNumber) 听力模考",
+                        subtitle: "35 分钟连播计时 · Part 1–4 播完自动切节",
+                        docs: lDocs,
+                        totalMinutes: 35
+                    )
+                } label: {
+                    Text("听力模考")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 3)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(EnglishPalette.ink)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
             if !rDocs.isEmpty {
                 Button {
                     library.startFullMockExam(
-                        title: "\(library.sidebarLabel(forYear: library.activeSidebarYear)) Test \(summary.testNumber) 阅读全真模考",
+                        title: "\(library.sidebarLabel(forYear: library.activeSidebarYear)) Test \(summary.testNumber) 阅读模考",
                         subtitle: "60 分钟闭卷计时 · 9分制折算成绩单",
                         docs: rDocs,
                         totalMinutes: 60
                     )
                 } label: {
+                    Text("阅读模考")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .padding(.horizontal, 7.5)
+                        .padding(.vertical, 3)
+                        .background(EnglishPalette.subtleFill(for: colorScheme))
+                        .foregroundStyle(EnglishPalette.ink)
+                        .clipShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            if !lDocs.isEmpty && !rDocs.isEmpty {
+                Button {
+                    library.startFullMockExam(
+                        title: "\(library.sidebarLabel(forYear: library.activeSidebarYear)) Test \(summary.testNumber) 听说读写整卷连考",
+                        subtitle: "155 分钟全真连考 · 听力播完自动进入阅读与写作",
+                        docs: fullWrittenDocs,
+                        totalMinutes: 155
+                    )
+                } label: {
                     HStack(spacing: 2.5) {
                         Image(systemName: "timer")
                             .font(.system(size: 9.5, weight: .bold))
-                        Text("阅读模考")
+                        Text("全套连考")
                             .font(.system(size: 10.5, weight: .bold))
                     }
-                    .padding(.horizontal, 7.5)
+                    .padding(.horizontal, 8)
                     .padding(.vertical, 3)
-                    .background(EnglishPalette.subtleFill(for: colorScheme))
-                    .foregroundStyle(EnglishPalette.ink)
+                    .background(EnglishPalette.ink)
+                    .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
                     .clipShape(Capsule())
                 }
                 .buttonStyle(.plain)

@@ -11,7 +11,7 @@ PLUGIN_DIR="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$RES_DIR/SampleBundles"
 
-echo "[1/3] Compiling native macOS arm64 binary (English v1.2.0 Build 16)..."
+echo "[1/3] Compiling native macOS arm64 binary (English v1.3.0 Build 17)..."
 SDK_PATH="$(xcrun --show-sdk-path)"
 SWIFT_FILES=()
 while IFS= read -r -d '' file; do
@@ -43,11 +43,22 @@ swiftc \
   -lsqlite3 \
   -o "$MACOS_BIN"
 
-echo "[2/3] Packaging SampleBundles (*.json + syllabus_lexicon.sqlite + ExamFigures/) & generating macOS AppIcon.icns..."
+echo "[2/3] Packaging SampleBundles + local UserPacks/Figures/Audio (if present) & generating AppIcon.icns..."
 cp "$ROOT_DIR"/EnglishApp/Resources/SampleBundles/*.json "$RES_DIR/SampleBundles/"
 cp "$ROOT_DIR"/EnglishApp/Resources/SampleBundles/*.sqlite "$RES_DIR/SampleBundles/"
 if [ -d "$ROOT_DIR/EnglishApp/Resources/SampleBundles/ExamFigures" ]; then
   cp -R "$ROOT_DIR/EnglishApp/Resources/SampleBundles/ExamFigures" "$RES_DIR/SampleBundles/"
+fi
+if [ -d "$ROOT_DIR/UserPacks" ]; then
+  cp "$ROOT_DIR"/UserPacks/*.json "$RES_DIR/SampleBundles/" 2>/dev/null || true
+  if [ -d "$ROOT_DIR/UserPacks/Figures" ]; then
+    mkdir -p "$RES_DIR/SampleBundles/ExamFigures"
+    cp "$ROOT_DIR"/UserPacks/Figures/* "$RES_DIR/SampleBundles/ExamFigures/" 2>/dev/null || true
+  fi
+  if [ -d "$ROOT_DIR/UserPacks/Audio" ]; then
+    mkdir -p "$RES_DIR/SampleBundles/ExamAudio"
+    cp "$ROOT_DIR"/UserPacks/Audio/* "$RES_DIR/SampleBundles/ExamAudio/" 2>/dev/null || true
+  fi
 fi
 
 if [ -f "$ICON_SRC" ]; then
@@ -82,9 +93,9 @@ cat << 'EOF' > "$APP_BUNDLE/Contents/Info.plist"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.2.0</string>
+    <string>1.3.0</string>
     <key>CFBundleVersion</key>
-    <string>16</string>
+    <string>17</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.education</string>
     <key>LSMinimumSystemVersion</key>

@@ -144,29 +144,52 @@ struct WordProgressRecord: Codable, Hashable, Sendable {
         !isStarred && reviewCount == 0
     }
 
+    /// Calibrated FSRS-5 4-Grade interval projection (1=忘记, 2=困难, 3=良好, 4=简单).
+    func fsrsNextState(forGrade grade: Int) -> (stability: Double, difficulty: Double, intervalDays: Double) {
+        let isFirstReview = (reviewCount == 0)
+        let dFactor = max(0.58, 1.32 - (difficulty - 5.0) * 0.075)
+        switch grade {
+        case 1: // 忘记 (Again ~15m)
+            let nextS = isFirstReview ? 0.42 : max(0.45, stability * 0.38)
+            let nextD = min(10.0, difficulty + 0.85)
+            return (nextS, nextD, 15.0 / 1440.0)
+        case 2: // 困难 (Hard)
+            let nextS = isFirstReview ? 1.15 : max(1.0, stability * 1.24 * dFactor)
+            let nextD = min(10.0, difficulty + 0.32)
+            let days = isFirstReview ? 0.5 : max(1.0, nextS * 0.85)
+            return (nextS, nextD, days)
+        case 3: // 良好 (Good)
+            let nextS = isFirstReview ? 2.6 : max(2.4, stability * 2.35 * dFactor)
+            let nextD = max(1.0, difficulty - 0.20)
+            return (nextS, nextD, nextS)
+        default: // 简单 (Easy)
+            let nextS = isFirstReview ? 5.4 : max(4.2, stability * 3.15 * dFactor)
+            let nextD = max(1.0, difficulty - 0.45)
+            let days = isFirstReview ? 5.5 : nextS * 1.32
+            return (nextS, nextD, days)
+        }
+    }
+
+    func predictedIntervalLabel(forGrade grade: Int) -> String {
+        let days = fsrsNextState(forGrade: grade).intervalDays
+        if days < (1.5 / 24.0) {
+            return "\(max(5, Int((days * 1440.0).rounded())))分钟"
+        } else if days < 1.0 {
+            return "\(max(1, Int((days * 24.0).rounded())))小时"
+        } else if days < 30.0 {
+            return "\(max(1, Int(days.rounded())))天"
+        } else {
+            return String(format: "%.1f月", days / 30.0)
+        }
+    }
+
     mutating func applyReview(grade: Int, now: Date = .now) {
+        let next = fsrsNextState(forGrade: grade)
         reviewCount += 1
         updatedAt = now
-        let multiplier: Double
-        switch grade {
-        case 1: // 忘记
-            stability = max(0.5, stability * 0.5)
-            difficulty = min(10.0, difficulty + 0.8)
-            multiplier = 0.02
-        case 2: // 模糊
-            stability = max(1.0, stability * 1.25)
-            difficulty = min(10.0, difficulty + 0.3)
-            multiplier = 1.0
-        case 3:
-            stability = max(2.2, stability * 2.4)
-            difficulty = max(1.0, difficulty - 0.25)
-            multiplier = stability
-        default: // 认识
-            stability = max(3.5, stability * 3.2)
-            difficulty = max(1.0, difficulty - 0.45)
-            multiplier = stability * 1.35
-        }
-        nextReviewAt = now.addingTimeInterval(multiplier * 86_400)
+        stability = next.stability
+        difficulty = next.difficulty
+        nextReviewAt = now.addingTimeInterval(next.intervalDays * 86_400)
     }
 
     mutating func markInstantMastered(now: Date = .now) {
@@ -501,6 +524,17 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
         nextReviewAt = rec.nextReviewAt
     }
 
+    func predictedIntervalLabel(forGrade grade: Int) -> String {
+        WordProgressRecord(
+            isStarred: isStarred,
+            createdAt: createdAt,
+            nextReviewAt: nextReviewAt,
+            stability: stability,
+            difficulty: difficulty,
+            reviewCount: reviewCount
+        ).predictedIntervalLabel(forGrade: grade)
+    }
+
     mutating func markInstantMastered(now: Date = .now) {
         var rec = WordProgressRecord(
             isStarred: isStarred,
@@ -517,8 +551,15 @@ struct VocabWord: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
+struct ReviewForecastDayPoint: Identifiable, Hashable, Sendable {
+    let id: String
+    let dayLabel: String
+    let dueCount: Int
+    let isToday: Bool
+}
+
 struct EnglishPersistedSnapshot: Codable, Sendable {
-    var schemaVersion: Int = 7
+    var schemaVersion: Int = 11
     var preferencesUpdatedAt: Date = .now
     var activeWordBookId: String = "ky_core"
     var smartWordOrderEnabled: Bool = true
@@ -553,6 +594,7 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
     var passageFreehandStrokes: [String: Data] = [:]
     var cetAudioMirrorBaseURL: String = ""
     var starredParaphraseIds: Set<String> = []
+    var splitRatioBySectionKind: [String: Double] = [:]
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, preferencesUpdatedAt, activeWordBookId, smartWordOrderEnabled
@@ -564,10 +606,11 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         case savedSentences, bookmarkedQuestionKeys, dismissedWrongQuestionKeys
         case sentenceHighlights, sentenceMarginNotes, wrongQuestionStreaks, examCountdownDate
         case savedWritingTemplateIds, customWritingImitations, passageFreehandStrokes, cetAudioMirrorBaseURL, starredParaphraseIds
+        case splitRatioBySectionKind
     }
 
     init(
-        schemaVersion: Int = 10,
+        schemaVersion: Int = 11,
         preferencesUpdatedAt: Date = .now,
         activeWordBookId: String = "ky_core",
         smartWordOrderEnabled: Bool = true,
@@ -601,7 +644,8 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         customWritingImitations: [String: String] = [:],
         passageFreehandStrokes: [String: Data] = [:],
         cetAudioMirrorBaseURL: String = "",
-        starredParaphraseIds: Set<String> = []
+        starredParaphraseIds: Set<String> = [],
+        splitRatioBySectionKind: [String: Double] = [:]
     ) {
         self.schemaVersion = schemaVersion
         self.preferencesUpdatedAt = preferencesUpdatedAt
@@ -638,6 +682,7 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         self.passageFreehandStrokes = passageFreehandStrokes
         self.cetAudioMirrorBaseURL = cetAudioMirrorBaseURL
         self.starredParaphraseIds = starredParaphraseIds
+        self.splitRatioBySectionKind = splitRatioBySectionKind
     }
 
     init(from decoder: Decoder) throws {
@@ -715,11 +760,12 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         passageFreehandStrokes = try c.decodeIfPresent([String: Data].self, forKey: .passageFreehandStrokes) ?? [:]
         cetAudioMirrorBaseURL = try c.decodeIfPresent(String.self, forKey: .cetAudioMirrorBaseURL) ?? ""
         starredParaphraseIds = try c.decodeIfPresent(Set<String>.self, forKey: .starredParaphraseIds) ?? []
+        splitRatioBySectionKind = try c.decodeIfPresent([String: Double].self, forKey: .splitRatioBySectionKind) ?? [:]
     }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(10, forKey: .schemaVersion)
+        try c.encode(11, forKey: .schemaVersion)
         try c.encode(preferencesUpdatedAt, forKey: .preferencesUpdatedAt)
         try c.encode(activeWordBookId, forKey: .activeWordBookId)
         try c.encode(smartWordOrderEnabled, forKey: .smartWordOrderEnabled)
@@ -754,6 +800,7 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         try c.encode(passageFreehandStrokes, forKey: .passageFreehandStrokes)
         try c.encode(cetAudioMirrorBaseURL, forKey: .cetAudioMirrorBaseURL)
         try c.encode(starredParaphraseIds, forKey: .starredParaphraseIds)
+        try c.encode(splitRatioBySectionKind, forKey: .splitRatioBySectionKind)
     }
 }
 
@@ -814,6 +861,7 @@ final class EnglishDataStore {
     var passageFreehandStrokes: [String: Data] = [:]
     var cetAudioMirrorBaseURL: String = ""
     var starredParaphraseIds: Set<String> = []
+    var splitRatioBySectionKind: [String: Double] = [:]
 
     /// Attached iCloud Drive Folder Sync Service (pushes automatically on study mutations)
     weak var cloudSyncService: ICloudFolderSyncService?
@@ -1688,6 +1736,75 @@ final class EnglishDataStore {
         saveToDisk()
     }
 
+    func clearFreehandStrokes(forDocumentPrefix documentId: String) {
+        let prefix = documentId + "|"
+        for k in Array(passageFreehandStrokes.keys) where k == documentId || k.hasPrefix(prefix) {
+            passageFreehandStrokes.removeValue(forKey: k)
+        }
+        saveToDisk()
+    }
+
+    func splitRatio(forKey key: String, defaultValue: Double) -> Double {
+        if let saved = splitRatioBySectionKind[key], saved >= 0.24, saved <= 0.78 {
+            return saved
+        }
+        return defaultValue
+    }
+
+    func setSplitRatio(forKey key: String, ratio: Double) {
+        let clamped = min(0.76, max(0.26, ratio))
+        splitRatioBySectionKind[key] = clamped
+        preferencesUpdatedAt = .now
+        saveToDisk()
+    }
+
+    func upcoming7DayReviewForecast(forBook bookId: String, now: Date = .now) -> [ReviewForecastDayPoint] {
+        let cal = Calendar.current
+        let startToday = cal.startOfDay(for: now)
+        var reviewDates: [Date] = []
+
+        if bookId == VocabBookMeta.collectedBook.id {
+            for cw in collectedWords where cw.reviewCount > 0 {
+                reviewDates.append(cw.nextReviewAt)
+            }
+            for (_, rec) in wordProgress where rec.isStarred && rec.reviewCount > 0 {
+                reviewDates.append(rec.nextReviewAt)
+            }
+        } else {
+            let prefix = bookId + "_"
+            for (wid, rec) in wordProgress where rec.reviewCount > 0 && wid.hasPrefix(prefix) {
+                reviewDates.append(rec.nextReviewAt)
+            }
+        }
+
+        let weekdaySymbols = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"]
+        return (0..<7).map { offset in
+            let dayStart = cal.date(byAdding: .day, value: offset, to: startToday) ?? startToday
+            let dayEnd = cal.date(byAdding: .day, value: 1, to: dayStart) ?? dayStart.addingTimeInterval(86_400)
+            let count: Int
+            if offset == 0 {
+                count = reviewDates.filter { $0 < dayEnd }.count
+            } else {
+                count = reviewDates.filter { $0 >= dayStart && $0 < dayEnd }.count
+            }
+            let label: String
+            if offset == 0 {
+                label = "今日"
+            } else if offset == 1 {
+                label = "明日"
+            } else {
+                let wd = cal.component(.weekday, from: dayStart)
+                label = weekdaySymbols[max(0, min(6, wd - 1))]
+            }
+            return ReviewForecastDayPoint(
+                id: Self.dayKey(for: dayStart),
+                dayLabel: label,
+                dueCount: count,
+                isToday: offset == 0
+            )
+        }
+    }
+
     func setCETAudioMirrorBaseURL(_ urlString: String) {
         cetAudioMirrorBaseURL = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
         preferencesUpdatedAt = .now
@@ -1953,6 +2070,10 @@ final class EnglishDataStore {
             cetAudioMirrorBaseURL = remote.cetAudioMirrorBaseURL
         }
 
+        for (k, v) in remote.splitRatioBySectionKind where splitRatioBySectionKind[k] == nil {
+            splitRatioBySectionKind[k] = v
+        }
+
         // 8. Daily Check-in & Heatmap Counts: take max per day
         for (day, val) in remote.dailyActivityCounts {
             dailyActivityCounts[day] = max(dailyActivityCounts[day] ?? 0, val)
@@ -2001,7 +2122,7 @@ final class EnglishDataStore {
 
     func currentPersistedSnapshot() -> EnglishPersistedSnapshot {
         EnglishPersistedSnapshot(
-            schemaVersion: 10,
+            schemaVersion: 11,
             preferencesUpdatedAt: preferencesUpdatedAt,
             activeWordBookId: activeWordBookId,
             smartWordOrderEnabled: smartWordOrderEnabled,
@@ -2035,7 +2156,8 @@ final class EnglishDataStore {
             customWritingImitations: customWritingImitations,
             passageFreehandStrokes: passageFreehandStrokes,
             cetAudioMirrorBaseURL: cetAudioMirrorBaseURL,
-            starredParaphraseIds: starredParaphraseIds
+            starredParaphraseIds: starredParaphraseIds,
+            splitRatioBySectionKind: splitRatioBySectionKind
         )
     }
 
@@ -2078,6 +2200,7 @@ final class EnglishDataStore {
             self.passageFreehandStrokes = snapshot.passageFreehandStrokes
             self.cetAudioMirrorBaseURL = snapshot.cetAudioMirrorBaseURL
             self.starredParaphraseIds = snapshot.starredParaphraseIds
+            self.splitRatioBySectionKind = snapshot.splitRatioBySectionKind
         }
     }
 

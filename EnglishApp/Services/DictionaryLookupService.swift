@@ -2,11 +2,32 @@ import Foundation
 import NaturalLanguage
 import SQLite3
 
+struct MatchedPhraseHit: Equatable, Sendable {
+    let phrase: String
+    let phonetic: String
+    let definition: String
+}
+
 struct WordLookupEntry: Equatable, Sendable {
     let surface: String
     let lemma: String
     let phonetic: String
     let definition: String
+    let matchedPhrase: MatchedPhraseHit?
+
+    init(
+        surface: String,
+        lemma: String,
+        phonetic: String,
+        definition: String,
+        matchedPhrase: MatchedPhraseHit? = nil
+    ) {
+        self.surface = surface
+        self.lemma = lemma
+        self.phonetic = phonetic
+        self.definition = definition
+        self.matchedPhrase = matchedPhrase
+    }
 }
 
 struct LexicalFallbackProfile: Sendable {
@@ -27,9 +48,96 @@ enum DictionaryLookupService {
         "recrystallize": ("/ˌriːˈkrɪstəlaɪz/", "v. 再结晶")
     ]
 
+    private static let commonCollocationGlossary: [String: String] = [
+        "take into account": "把……考虑在内；顾及",
+        "stem from": "源于；由……造成",
+        "give rise to": "引起；导致；催生",
+        "account for": "占（比例）；解释说明",
+        "in stark contrast to": "与……形成鲜明对比",
+        "at the expense of": "以牺牲……为代价",
+        "in line with": "与……一致；符合",
+        "cast doubt on": "对……提出质疑",
+        "call into question": "质疑；对……产生怀疑",
+        "play a role in": "在……中发挥作用",
+        "lay the foundation for": "为……奠定基础",
+        "keep track of": "追踪；记录；掌握动态",
+        "make up for": "弥补；补偿",
+        "come up with": "提出；想出（计划/方案）",
+        "put up with": "忍受；容忍",
+        "look forward to": "期待；盼望",
+        "result in": "导致；造成",
+        "result from": "起因于；由……引起",
+        "contribute to": "有助于；促成；投稿",
+        "attribute to": "归因于",
+        "resort to": "诉诸；求助于",
+        "comply with": "遵守；依从",
+        "cope with": "应对；妥善处理",
+        "coincide with": "与……同时发生；相符",
+        "on the verge of": "濒临；接近于",
+        "in terms of": "就……而言；在……方面",
+        "by means of": "借助于；依靠",
+        "on behalf of": "代表；为了……的利益",
+        "regardless of": "不管；不顾",
+        "prior to": "在……之前"
+    ]
+
+    /// Detects 2–4 word syllabus phrases & high-frequency exam collocations spanning the tapped token inside `sentence`.
+    static func detectSurroundingPhrase(token: String, inSentence sentence: String) -> MatchedPhraseHit? {
+        let cleanedTarget = token.trimmingCharacters(in: .punctuationCharacters).lowercased()
+        guard cleanedTarget.count >= 2 else { return nil }
+
+        let rawTokens = sentence
+            .replacingOccurrences(of: "\n", with: " ")
+            .split(separator: " ")
+            .map { $0.trimmingCharacters(in: .punctuationCharacters).lowercased() }
+            .filter { !$0.isEmpty }
+        guard rawTokens.count >= 2 else { return nil }
+
+        let hitIndices = rawTokens.indices.filter { rawTokens[$0] == cleanedTarget }
+        guard let centerIdx = hitIndices.first else { return nil }
+
+        let summaries = SyllabusLexiconService.shared.summaries
+
+        // Check 4-word, 3-word, then 2-word windows containing `centerIdx` (longest match wins!)
+        for winLen in [4, 3, 2] {
+            let minStart = max(0, centerIdx - winLen + 1)
+            let maxStart = min(centerIdx, rawTokens.count - winLen)
+            guard minStart <= maxStart else { continue }
+
+            for start in minStart...maxStart {
+                let slice = Array(rawTokens[start..<(start + winLen)])
+                let exactCandidate = slice.joined(separator: " ")
+                let headLemmas = candidateLemmas(word: slice[0], in: sentence)
+                var variants: [String] = [exactCandidate]
+                for hl in headLemmas where hl != slice[0] {
+                    variants.append(([hl] + slice.dropFirst()).joined(separator: " "))
+                }
+
+                for cand in variants {
+                    if let sylHit = summaries[cand] {
+                        return MatchedPhraseHit(
+                            phrase: cand,
+                            phonetic: sylHit.phonetic,
+                            definition: sylHit.briefDefinition
+                        )
+                    }
+                    if let builtIn = commonCollocationGlossary[cand] {
+                        return MatchedPhraseHit(
+                            phrase: cand,
+                            phonetic: "",
+                            definition: builtIn
+                        )
+                    }
+                }
+            }
+        }
+        return nil
+    }
+
     static func lookup(token: String, inSentence sentence: String) -> WordLookupEntry {
         let cleaned = token.trimmingCharacters(in: .punctuationCharacters)
         let candidates = candidateLemmas(word: cleaned, in: sentence)
+        let phraseHit = detectSurroundingPhrase(token: cleaned, inSentence: sentence)
 
         for candidate in candidates {
             if let sylHit = SyllabusLexiconService.shared.summary(for: candidate) {
@@ -37,7 +145,8 @@ enum DictionaryLookupService {
                     surface: cleaned,
                     lemma: candidate,
                     phonetic: sylHit.phonetic,
-                    definition: sylHit.briefDefinition
+                    definition: sylHit.briefDefinition,
+                    matchedPhrase: phraseHit
                 )
             }
             if let sqliteHit = queryECDICT(word: candidate) {
@@ -45,7 +154,8 @@ enum DictionaryLookupService {
                     surface: cleaned,
                     lemma: candidate,
                     phonetic: sqliteHit.phonetic,
-                    definition: sqliteHit.definition
+                    definition: sqliteHit.definition,
+                    matchedPhrase: phraseHit
                 )
             }
             if let hit = builtInGlossary[candidate] {
@@ -53,7 +163,8 @@ enum DictionaryLookupService {
                     surface: cleaned,
                     lemma: candidate,
                     phonetic: hit.phonetic,
-                    definition: hit.definition
+                    definition: hit.definition,
+                    matchedPhrase: phraseHit
                 )
             }
         }
@@ -64,7 +175,8 @@ enum DictionaryLookupService {
             surface: cleaned,
             lemma: primary,
             phonetic: "",
-            definition: "词干：\(primary) · \(morphHint)"
+            definition: "词干：\(primary) · \(morphHint)",
+            matchedPhrase: phraseHit
         )
     }
 
@@ -86,7 +198,6 @@ enum DictionaryLookupService {
         let summaries = SyllabusLexiconService.shared.summaries
         let allLemmas = SyllabusLexiconService.shared.sortedAllLemmas
 
-        // 1. Find same-stem derivatives from the 12,142-headword syllabus pool
         let stem = w.count >= 6 ? String(w.prefix(max(5, w.count - 3))) : w
         var seenDerivs = Set<String>()
         var derivs: [VocabRelatedItem] = []
@@ -103,7 +214,6 @@ enum DictionaryLookupService {
             derivs = synthesizeInflectionHints(for: w)
         }
 
-        // 2. Find orthographically similar look-alikes (edit distance <= 2)
         var seenLooks = Set<String>()
         var looks: [VocabRelatedItem] = []
         let firstChar = w.first
@@ -227,6 +337,17 @@ enum DictionaryLookupService {
             }
         }
 
+        let irregularVerbs: [String: String] = [
+            "took": "take", "taken": "take", "gave": "give", "given": "give",
+            "came": "come", "went": "go", "gone": "go", "made": "make",
+            "kept": "keep", "put": "put", "brought": "bring", "led": "lead",
+            "laid": "lay", "cast": "cast", "set": "set", "held": "hold"
+        ]
+        let lower = word.lowercased()
+        if let irr = irregularVerbs[lower] {
+            appendUnique(irr)
+        }
+
         let tagger = NLTagger(tagSchemes: [.lemma])
         tagger.string = sentence
         tagger.setLanguage(.english, range: sentence.startIndex..<sentence.endIndex)
@@ -237,7 +358,6 @@ enum DictionaryLookupService {
             }
         }
 
-        let lower = word.lowercased()
         appendUnique(lower)
         if lower.hasSuffix("ies") && lower.count > 4 {
             appendUnique(String(lower.dropLast(3)) + "y")

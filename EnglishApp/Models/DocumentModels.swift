@@ -162,10 +162,11 @@ struct QuestionGroup: Codable, Identifiable, Hashable, Sendable {
     let instruction: String
     let imageFilename: String?
     let sharedOptions: [QuestionOption]?
+    let noteSheetLines: [String]?
     let questions: [QuestionItem]
 
     enum CodingKeys: String, CodingKey {
-        case id, type, title, instruction, imageFilename, sharedOptions, questions
+        case id, type, title, instruction, imageFilename, sharedOptions, noteSheetLines, questions
     }
 
     init(
@@ -175,6 +176,7 @@ struct QuestionGroup: Codable, Identifiable, Hashable, Sendable {
         instruction: String,
         imageFilename: String? = nil,
         sharedOptions: [QuestionOption]? = nil,
+        noteSheetLines: [String]? = nil,
         questions: [QuestionItem]
     ) {
         self.id = id
@@ -183,6 +185,7 @@ struct QuestionGroup: Codable, Identifiable, Hashable, Sendable {
         self.instruction = instruction
         self.imageFilename = imageFilename
         self.sharedOptions = sharedOptions
+        self.noteSheetLines = noteSheetLines
         self.questions = questions
     }
 
@@ -194,7 +197,22 @@ struct QuestionGroup: Codable, Identifiable, Hashable, Sendable {
         instruction = try c.decode(String.self, forKey: .instruction)
         imageFilename = try c.decodeIfPresent(String.self, forKey: .imageFilename)
         sharedOptions = try c.decodeIfPresent([QuestionOption].self, forKey: .sharedOptions)
+        noteSheetLines = try c.decodeIfPresent([String].self, forKey: .noteSheetLines)
         questions = try c.decode([QuestionItem].self, forKey: .questions)
+    }
+
+    var isListOfHeadingsGroup: Bool {
+        guard type == .matching else { return false }
+        let combined = "\(title) \(instruction)".lowercased()
+        if combined.contains("heading") { return true }
+        let keys = (sharedOptions ?? []).map { $0.key.lowercased() }
+        return keys.contains("i") && keys.contains("ii") && keys.contains("iii")
+    }
+
+    var isSummaryCompletionGroup: Bool {
+        guard type == .gapFill else { return false }
+        let combined = "\(title) \(instruction)".lowercased()
+        return combined.contains("summary") || combined.contains("摘要")
     }
 
     var isYesNoNotGiven: Bool {
@@ -656,6 +674,20 @@ extension ArticleDocument {
         }
         return max(1, total)
     }
+
+    /// Layout category key used by v1.3.0 per-section-kind split ratio memory ("listening", "writing", "cloze", "reading").
+    var sectionLayoutKey: String {
+        let qtg = questionTypeGroup
+        if audioFilename != nil || qtg.contains("听力") { return "listening" }
+        if qtg.contains("写作") || qtg.contains("翻译") || qtg.contains("口语") { return "writing" }
+        if qtg.contains("完形") || qtg.contains("选词") { return "cloze" }
+        return "reading"
+    }
+
+    /// Computes the 1:1 acoustic clock scale (never stretches across trailing 30-70s silent IELTS answer-checking pauses).
+    static func effectiveAudioTimestampScale(theoreticalMax: Double, actualDuration: Double) -> Double {
+        (theoreticalMax > actualDuration + 2.0 && actualDuration > 10.0) ? (actualDuration / theoreticalMax) : 1.0
+    }
 }
 
 extension ArticleSentence {
@@ -669,5 +701,21 @@ extension ArticleSentence {
         let clauseBoundaries = "(?i)(?<=[a-z0-9\"”’)])\\s+(?=(?:which|that|who|whom|whose|where|although|though|whereas|while|because|unless|whether|provided\\s+that|so\\s+that|in\\s+order\\s+to|rather\\s+than|as\\s+well\\s+as)\\b)"
         out = out.replacingOccurrences(of: clauseBoundaries, with: " / ", options: .regularExpression)
         return out
+    }
+
+    /// Splits dialogue speaker tags (e.g. "WOMAN: Good morning..." or "Tutor: Right, let's...") for v1.3.0 speaker-turn UI pills.
+    var speakerDialogueSplit: (speaker: String, utterance: String)? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let pattern = "^(?:[A-Z][A-Z0-9 &'()./\\-]{1,24}|(?:Woman|Man|Tutor|Student|Advisor|Interviewer|Presenter|Lecturer|Speaker|Receptionist|Officer|Manager|Agent|Customer|Caller|Host|Guide|Assistant|Doctor|Nurse|Professor)(?:\\s+\\d+)?):\\s+"
+        guard let range = trimmed.range(of: pattern, options: .regularExpression) else {
+            return nil
+        }
+        let prefix = trimmed[range]
+        let speaker = prefix
+            .replacingOccurrences(of: ":", with: "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let rest = String(trimmed[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !speaker.isEmpty, !rest.isEmpty else { return nil }
+        return (speaker, rest)
     }
 }

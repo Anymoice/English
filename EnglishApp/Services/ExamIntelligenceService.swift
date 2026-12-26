@@ -811,9 +811,6 @@ enum CETAudioMatcherService {
     nonisolated(unsafe) private static var cachedSignatureMap: [String: URL] = [:]
 
     /// Normalizes diverse real-world CET & Cambridge IELTS audio filenames into a canonical key.
-    /// Examples:
-    ///   "2024年12月英语六级听力第1套.mp3" / "CET6_202412_Set1.mp3" / "cet6_2024_12_s1.mp3" -> "cet6_2024_12_s1"
-    ///   "剑20_Test3_Part2.mp3" / "T3S2.mp3" (inside Cam20 folder) / "cam20_t3_l2.m4a" -> "cam20_t3_l2"
     static func canonicalSignature(from rawName: String, parentFolderHint: String = "") -> String? {
         let combined = "\(parentFolderHint)/\(rawName)".lowercased()
         let base = (rawName as NSString).deletingPathExtension.lowercased()
@@ -829,23 +826,29 @@ enum CETAudioMatcherService {
             if let yrMatch = combined.range(of: "20[12]\\d", options: .regularExpression) {
                 yearStr = String(combined[yrMatch])
                 let afterYr = String(combined[yrMatch.upperBound...])
-                if afterYr.hasPrefix("12") || combined.contains("12月") || combined.contains("_12_") || combined.contains("-12-") {
+                if afterYr.hasPrefix("12") || afterYr.hasPrefix(".12") || afterYr.hasPrefix("-12") || combined.contains("12月") || combined.contains("_12_") || combined.contains("-12-") {
                     monthInt = 12
-                } else if afterYr.hasPrefix("06") || combined.contains("6月") || combined.contains("_06_") || combined.contains("-06-") || combined.contains("_6_") {
+                } else if afterYr.hasPrefix("06") || afterYr.hasPrefix(".06") || afterYr.hasPrefix(".6") || afterYr.hasPrefix("-06") || combined.contains("6月") || combined.contains("_06_") || combined.contains("-06-") || combined.contains("_6_") {
                     monthInt = 6
                 } else if afterYr.hasPrefix("09") || combined.contains("9月") || combined.contains("_09_") {
                     monthInt = 9
                 } else if afterYr.hasPrefix("03") || combined.contains("3月") || combined.contains("_03_") {
                     monthInt = 3
                 }
+            } else if let shortMatch = combined.range(of: "(?:^|[^0-9])([12]\\d)(?:年|[.\\-_])?(0?6|12|0?9|0?3)(?:月|[^0-9]|$)", options: .regularExpression) {
+                let sub = String(combined[shortMatch]).filter(\.isNumber)
+                if sub.count >= 3 {
+                    yearStr = "20" + String(sub.prefix(2))
+                    monthInt = Int(String(sub.dropFirst(2)))
+                }
             }
             guard let yr = yearStr else { return nil }
             let mo = monthInt ?? 6
 
             var setNum = 1
-            if base.range(of: "(?:_s2|set\\s*2|第\\s*2\\s*套|第二套|[-_]2$)", options: .regularExpression) != nil {
+            if base.range(of: "(?:_s2|set\\s*2|第\\s*2\\s*套|第二套|卷二|卷2|（二）|\\(二\\)|[-_]2$)", options: .regularExpression) != nil {
                 setNum = 2
-            } else if base.range(of: "(?:_s3|set\\s*3|第\\s*3\\s*套|第三套|[-_]3$)", options: .regularExpression) != nil {
+            } else if base.range(of: "(?:_s3|set\\s*3|第\\s*3\\s*套|第三套|卷三|卷3|（三）|\\(三\\)|[-_]3$)", options: .regularExpression) != nil {
                 setNum = 3
             }
             return String(format: "%@_%@_%02d_s%d", level, yr, mo, setNum)
@@ -853,7 +856,7 @@ enum CETAudioMatcherService {
 
         // 2. Check Cambridge IELTS 4–21 pattern
         var bookNum: Int?
-        if let m = combined.range(of: "(?:cam|cambridge[_\\s-]*ielts[_\\s-]*|ielts[_\\s-]*|剑桥雅思|剑)\\s*(0?[4-9]|1\\d|2[01])\\b", options: .regularExpression) {
+        if let m = combined.range(of: "(?:cam|cambridge[_\\s-]*ielts[_\\s-]*|ielts[_\\s-]*|剑桥雅思|剑|c)\\s*(0?[4-9]|1\\d|2[01])(?:\\b|(?=t[1-4]))", options: .regularExpression) {
             let sub = String(combined[m])
             let digits = sub.filter(\.isNumber)
             bookNum = Int(digits)
@@ -861,14 +864,14 @@ enum CETAudioMatcherService {
         if let b = bookNum {
             var testNum: Int?
             var partNum: Int?
-            if let tm = base.range(of: "(?:test\\s*|t)([1-4])", options: .regularExpression) {
+            if let tm = base.range(of: "(?:test[_\\s-]*|t)([1-4])", options: .regularExpression) {
                 testNum = Int(String(base[tm]).filter(\.isNumber))
-            } else if let tm2 = combined.range(of: "(?:test\\s*|/t)([1-4])", options: .regularExpression) {
+            } else if let tm2 = combined.range(of: "(?:test[_\\s-]*|/t)([1-4])", options: .regularExpression) {
                 testNum = Int(String(combined[tm2]).filter(\.isNumber))
             }
-            if let pm = base.range(of: "(?:part\\s*|section\\s*|l|s|p)([1-4])$", options: .regularExpression) {
-                partNum = Int(String(base[pm]).filter(\.isNumber))
-            } else if let pm2 = base.range(of: "t[1-4][lsp]([1-4])", options: .regularExpression) {
+            if let pm = base.range(of: "(?:part[_\\s-]*|section[_\\s-]*|track[_\\s-]*0?|audio[_\\s-]*0?|l|s|p)([1-4])$", options: .regularExpression) {
+                partNum = Int(String(base[pm]).filter(\.isNumber).suffix(1))
+            } else if let pm2 = base.range(of: "t[1-4][_-]?[lsp]?([1-4])", options: .regularExpression) {
                 partNum = Int(String(base[pm2]).suffix(1))
             }
             if let t = testNum, let p = partNum {
@@ -943,5 +946,333 @@ enum CETAudioMatcherService {
         try data.write(to: dest, options: .atomic)
         invalidateCache()
         return dest
+    }
+}
+
+// MARK: - 7. v1.3.0 Offline Real-Time Writing Spellcheck (NSSpellChecker / UITextChecker)
+
+struct WritingSpellingIssue: Identifiable, Hashable, Sendable {
+    let id: String
+    let word: String
+    let suggestions: [String]
+    let occurrenceCount: Int
+}
+
+enum WritingOfflineSpellChecker {
+    private static let whitelistedTokens: Set<String> = [
+        "ielts", "cet", "kaoyan", "ai", "covid", "uk", "usa", "eu", "un", "unesco",
+        "gdp", "co2", "internet", "online", "offline", "smartphone", "smartphones",
+        "e-commerce", "eco-friendly", "well-being", "post-pandemic", "cybersecurity",
+        "urbanisation", "globalisation", "modernisation", "organisation", "organisations",
+        "behaviour", "behaviours", "colour", "favour", "honour", "labour", "neighbour",
+        "programme", "programmes", "centre", "centres", "travelling", "cancelled", "fulfil"
+    ]
+
+    @MainActor
+    static func check(draft: String, maxIssues: Int = 8) -> [WritingSpellingIssue] {
+        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 6 else { return [] }
+
+        let pattern = "[A-Za-z][A-Za-z'\\-]{2,24}"
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return [] }
+        let ns = trimmed as NSString
+        let matches = regex.matches(in: trimmed, range: NSRange(location: 0, length: ns.length))
+
+        var countsByLower: [String: Int] = [:]
+        var sampleSurfaceByLower: [String: String] = [:]
+        var orderedLowers: [String] = []
+
+        for m in matches {
+            let tok = ns.substring(with: m.range)
+            if tok.allSatisfy({ !$0.isLetter || $0.isUppercase }) { continue }
+            let low = tok.lowercased()
+            if whitelistedTokens.contains(low) { continue }
+            if countsByLower[low] == nil {
+                orderedLowers.append(low)
+                sampleSurfaceByLower[low] = tok
+            }
+            countsByLower[low, default: 0] += 1
+        }
+
+        var issues: [WritingSpellingIssue] = []
+        #if os(macOS)
+        let checker = NSSpellChecker.shared
+        for low in orderedLowers {
+            guard let surface = sampleSurfaceByLower[low] else { continue }
+            let missRange = checker.checkSpelling(
+                of: surface,
+                startingAt: 0,
+                language: "en_US",
+                wrap: false,
+                inSpellDocumentWithTag: 0,
+                wordCount: nil
+            )
+            if missRange.location != NSNotFound {
+                let guesses = checker.guesses(
+                    forWordRange: NSRange(location: 0, length: (surface as NSString).length),
+                    in: surface,
+                    language: "en_US",
+                    inSpellDocumentWithTag: 0
+                ) ?? []
+                issues.append(
+                    WritingSpellingIssue(
+                        id: low,
+                        word: surface,
+                        suggestions: Array(guesses.prefix(3)),
+                        occurrenceCount: countsByLower[low] ?? 1
+                    )
+                )
+                if issues.count >= maxIssues { break }
+            }
+        }
+        #elseif os(iOS)
+        let checker = UITextChecker()
+        for low in orderedLowers {
+            guard let surface = sampleSurfaceByLower[low] else { continue }
+            let fullRange = NSRange(location: 0, length: (surface as NSString).length)
+            let missRange = checker.rangeOfMisspelledWord(
+                in: surface,
+                range: fullRange,
+                startingAt: 0,
+                wrap: false,
+                language: "en_US"
+            )
+            if missRange.location != NSNotFound {
+                let guesses = checker.guesses(forWordRange: fullRange, in: surface, language: "en_US") ?? []
+                issues.append(
+                    WritingSpellingIssue(
+                        id: low,
+                        word: surface,
+                        suggestions: Array(guesses.prefix(3)),
+                        occurrenceCount: countsByLower[low] ?? 1
+                    )
+                )
+                if issues.count >= maxIssues { break }
+            }
+        }
+        #endif
+        return issues
+    }
+
+    static func replacingWord(_ target: String, with replacement: String, in draft: String) -> String {
+        let escaped = NSRegularExpression.escapedPattern(for: target)
+        guard let regex = try? NSRegularExpression(pattern: "(?i)\\b\(escaped)\\b") else {
+            return draft.replacingOccurrences(of: target, with: replacement)
+        }
+        let range = NSRange(location: 0, length: (draft as NSString).length)
+        return regex.stringByReplacingMatches(in: draft, range: range, withTemplate: replacement)
+    }
+}
+
+// MARK: - 8. v1.3.0 4-Block Model Essay Structural Breakdown Parser
+
+struct EssayStructuralBlock: Identifiable, Hashable, Sendable {
+    let id: String
+    let stageBadge: String
+    let roleSummary: String
+    let englishParagraph: String
+    let connectors: [String]
+}
+
+enum ModelEssayStructureParser {
+    private static let connectorPatterns: [String] = [
+        "on the one hand", "on the other hand", "in conclusion", "to sum up", "all in all",
+        "in contrast", "by contrast", "for instance", "for example", "as a result",
+        "in addition", "moreover", "furthermore", "however", "nevertheless", "nonetheless",
+        "consequently", "therefore", "admittedly", "undoubtedly", "notably", "overall",
+        "meanwhile", "conversely", "specifically", "ultimately", "whereas", "although", "while"
+    ]
+
+    static func parseBlocks(from explanation: String) -> [EssayStructuralBlock] {
+        let rawParagraphs = explanation
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { line in
+                guard line.count >= 75 else { return false }
+                let asciiLetters = line.filter { $0.isASCII && $0.isLetter }.count
+                let cjkChars = line.unicodeScalars.filter { $0.value >= 0x4E00 && $0.value <= 0x9FFF }.count
+                return asciiLetters >= 55 && asciiLetters > cjkChars * 3
+            }
+
+        var paragraphs = rawParagraphs
+        if paragraphs.count == 1, let only = paragraphs.first {
+            let sentences = only
+                .replacingOccurrences(of: "([.?!])\\s+(?=[A-Z])", with: "$1\n", options: .regularExpression)
+                .components(separatedBy: "\n")
+                .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                .filter { !$0.isEmpty }
+            if sentences.count >= 4 {
+                let quarter = max(1, (sentences.count + 3) / 4)
+                var chunked: [String] = []
+                var idx = 0
+                while idx < sentences.count {
+                    let end = min(sentences.count, idx + quarter)
+                    chunked.append(sentences[idx..<end].joined(separator: " "))
+                    idx = end
+                }
+                paragraphs = chunked
+            }
+        }
+
+        guard !paragraphs.isEmpty else { return [] }
+        let total = paragraphs.count
+
+        return paragraphs.prefix(5).enumerated().map { index, para in
+            let (badge, role): (String, String) = {
+                if index == 0 {
+                    return ("1 · 破题引入", "背景改写 + 核心立场 / 图表总体趋势总括")
+                } else if index == total - 1 && total >= 3 {
+                    return ("\(min(4, index + 1)) · 结论升华", "重申核心论点 + 归纳权衡 / 提出务实展望")
+                } else if index == 1 {
+                    return ("2 · 核心论点展开", "首段分论点 + 因果机制推导与具体例证支撑")
+                } else {
+                    return ("3 · 对比/递进论证", "让步转折或第二维度横向对比，体现思辨深度")
+                }
+            }()
+
+            let low = para.lowercased()
+            var hits: [String] = []
+            for conn in connectorPatterns {
+                if low.range(of: "\\b" + NSRegularExpression.escapedPattern(for: conn) + "\\b", options: .regularExpression) != nil {
+                    hits.append(conn)
+                    if hits.count >= 4 { break }
+                }
+            }
+
+            return EssayStructuralBlock(
+                id: "essay_blk_\(index)",
+                stageBadge: badge,
+                roleSummary: role,
+                englishParagraph: para,
+                connectors: hits
+            )
+        }
+    }
+}
+
+// MARK: - 9. v1.3.0 Post-Submission Blind-Spot Vocabulary & Paraphrase Harvester
+
+struct BlindSpotHarvestCandidate: Identifiable, Hashable, Sendable {
+    let id: String
+    let lemma: String
+    let surface: String
+    let phonetic: String
+    let definition: String
+    let paraphrasePair: String?
+    let sourceQuestionNumber: Int
+    let sentence: ArticleSentence
+    let paragraphTranslation: String
+}
+
+enum PostSubmitBlindSpotHarvester {
+    private static let trivialWords: Set<String> = [
+        "which", "where", "there", "their", "these", "those", "about", "after", "before",
+        "under", "between", "through", "people", "other", "first", "second", "third",
+        "would", "could", "should", "might", "because", "however", "although", "while",
+        "passage", "author", "following", "according", "paragraph", "question", "section",
+        "number", "letter", "correct", "answer", "statement", "information", "given"
+    ]
+
+    @MainActor
+    static func extractCandidates(
+        document: ArticleDocument,
+        userAnswers: [Int: String],
+        dataStore: EnglishDataStore,
+        limit: Int = 10
+    ) -> [BlindSpotHarvestCandidate] {
+        guard !document.allQuestions.isEmpty else { return [] }
+        let lexicon = SyllabusLexiconService.shared
+        let alreadyCollected = dataStore.collectedOrStarredLemmas
+
+        var sentenceLookup: [String: (ArticleSentence, String)] = [:]
+        for p in document.paragraphs {
+            for s in p.sentences {
+                sentenceLookup[s.id] = (s, p.translation)
+            }
+        }
+        let fallbackPair: (ArticleSentence, String) = {
+            if let p = document.paragraphs.first, let s = p.sentences.first {
+                return (s, p.translation)
+            }
+            return (
+                ArticleSentence(id: "\(document.id)_s0", text: document.title, audioStart: nil, audioEnd: nil),
+                document.collectionTitle
+            )
+        }()
+
+        let wrongQuestions = document.allQuestions.filter { q in
+            guard !q.acceptedAnswers.isEmpty else { return false }
+            let ans = userAnswers[q.number] ?? ""
+            return !AnswerEvaluator.isCorrect(userAnswer: ans, acceptedAnswers: q.acceptedAnswers)
+        }
+        let targetQuestions = wrongQuestions.isEmpty ? Array(document.allQuestions.prefix(6)) : wrongQuestions
+
+        var results: [BlindSpotHarvestCandidate] = []
+        var seenLemmas = Set<String>()
+
+        func considerToken(
+            _ rawToken: String,
+            paraphraseNote: String?,
+            qNum: Int,
+            contextPair: (ArticleSentence, String)
+        ) {
+            guard results.count < limit else { return }
+            let clean = rawToken
+                .lowercased()
+                .trimmingCharacters(in: CharacterSet.letters.inverted)
+            guard clean.count >= 5, !trivialWords.contains(clean) else { return }
+
+            let entry = DictionaryLookupService.lookup(token: clean, inSentence: contextPair.0.text)
+            let lemma = entry.lemma.lowercased()
+            guard lemma.count >= 4,
+                  !trivialWords.contains(lemma),
+                  !seenLemmas.contains(lemma),
+                  !alreadyCollected.contains(lemma) else { return }
+
+            guard let sum = lexicon.summary(for: lemma) else { return }
+            let activeWid = "\(dataStore.activeWordBookId)_\(lemma)"
+            if let rec = dataStore.wordProgress[activeWid], rec.isMastered {
+                return
+            }
+
+            seenLemmas.insert(lemma)
+            results.append(
+                BlindSpotHarvestCandidate(
+                    id: "\(document.id)_\(qNum)_\(lemma)",
+                    lemma: lemma,
+                    surface: rawToken.trimmingCharacters(in: .punctuationCharacters),
+                    phonetic: sum.phonetic,
+                    definition: sum.briefDefinition,
+                    paraphrasePair: paraphraseNote,
+                    sourceQuestionNumber: qNum,
+                    sentence: contextPair.0,
+                    paragraphTranslation: contextPair.1
+                )
+            )
+        }
+
+        for q in targetQuestions {
+            let evidencePair: (ArticleSentence, String) = q.evidenceSentenceIds
+                .compactMap { sentenceLookup[$0] }
+                .first ?? fallbackPair
+
+            for pp in q.paraphrases {
+                let badge = "\(pp.questionPhrase) ⇄ \(pp.passagePhrase)"
+                let combinedTokens = "\(pp.questionPhrase) \(pp.passagePhrase)"
+                    .components(separatedBy: CharacterSet.letters.inverted)
+                for tok in combinedTokens {
+                    considerToken(tok, paraphraseNote: badge, qNum: q.number, contextPair: evidencePair)
+                }
+            }
+
+            let evidenceTokens = "\(q.prompt) \(evidencePair.0.text)"
+                .components(separatedBy: CharacterSet.letters.inverted)
+            for tok in evidenceTokens {
+                considerToken(tok, paraphraseNote: nil, qNum: q.number, contextPair: evidencePair)
+            }
+            if results.count >= limit { break }
+        }
+
+        return results
     }
 }

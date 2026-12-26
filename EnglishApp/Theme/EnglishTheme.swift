@@ -4,8 +4,8 @@ import UIKit
 #endif
 
 enum AppVersion {
-    static let current = "1.2.0"
-    static let build = "16"
+    static let current = "1.3.0"
+    static let build = "17"
     static let repoSlug = "Anymoice/English"
     static let releasesPageURL = URL(string: "https://github.com/Anymoice/English/releases")!
     static let latestDirectIPAURL = URL(string: "https://github.com/Anymoice/English/releases/latest/download/English.ipa")!
