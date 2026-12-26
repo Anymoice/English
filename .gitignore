@@ -8,6 +8,6 @@ DerivedData/
 *.xcodeproj/xcuserdata/
 ecdict.sqlite
 *.extracted.txt
-English.ipa
+*.ipa
 LocalIELTS/
 UserPacks/
