@@ -385,6 +385,7 @@ enum VocabBookKind: String, Codable, CaseIterable, Identifiable, Sendable {
 enum VocabStage: String, Codable, CaseIterable, Identifiable, Sendable {
     case gaokao = "高考阶段"
     case cet = "四六级阶段"
+    case tem = "专四专八"
     case kaoyan = "考研阶段"
     case toeflIelts = "托福雅思"
     case collected = "真题生词本"
@@ -392,13 +393,14 @@ enum VocabStage: String, Codable, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
 
     static var standardStages: [VocabStage] {
-        [.gaokao, .cet, .kaoyan, .toeflIelts]
+        [.gaokao, .cet, .tem, .kaoyan, .toeflIelts]
     }
 
     var shortTitle: String {
         switch self {
         case .gaokao: return "高考"
         case .cet: return "四六级"
+        case .tem: return "专四专八"
         case .kaoyan: return "考研"
         case .toeflIelts: return "托福雅思"
         case .collected: return "生词本"
@@ -409,6 +411,7 @@ enum VocabStage: String, Codable, CaseIterable, Identifiable, Sendable {
         switch self {
         case .gaokao: return "GK"
         case .cet: return "CET"
+        case .tem: return "TEM"
         case .kaoyan: return "KY"
         case .toeflIelts: return "INTL"
         case .collected: return "NOTE"
@@ -419,6 +422,7 @@ enum VocabStage: String, Codable, CaseIterable, Identifiable, Sendable {
 enum VocabDeskFilterTab: String, CaseIterable, Identifiable, Sendable {
     case gaokao = "高考"
     case cet = "四六级"
+    case tem = "专四专八"
     case kaoyan = "考研"
     case toeflIelts = "托福雅思"
     case phrases = "短语"
@@ -432,6 +436,7 @@ enum VocabDeskFilterTab: String, CaseIterable, Identifiable, Sendable {
         switch book.stage {
         case .gaokao: return .gaokao
         case .cet: return .cet
+        case .tem: return .tem
         case .kaoyan: return .kaoyan
         case .toeflIelts: return .toeflIelts
         case .collected: return .collected
@@ -703,10 +708,10 @@ extension ArticleSentence {
         return out
     }
 
-    /// Splits dialogue speaker tags (e.g. "WOMAN: Good morning..." or "Tutor: Right, let's...") for v1.3.0 speaker-turn UI pills.
+    /// Splits dialogue speaker tags (e.g. "W: ...", "M: ...", "WOMAN: Good morning...", or "Tutor: Right, let's...") for speaker-turn UI pills & multi-voice TTS.
     var speakerDialogueSplit: (speaker: String, utterance: String)? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        let pattern = "^(?:[A-Z][A-Z0-9 &'()./\\-]{1,24}|(?:Woman|Man|Tutor|Student|Advisor|Interviewer|Presenter|Lecturer|Speaker|Receptionist|Officer|Manager|Agent|Customer|Caller|Host|Guide|Assistant|Doctor|Nurse|Professor)(?:\\s+\\d+)?):\\s+"
+        let pattern = "^(?:[A-Z][A-Z0-9 &'()./\\-]{0,24}|(?:Woman|Man|Tutor|Student|Advisor|Interviewer|Presenter|Lecturer|Speaker|Receptionist|Officer|Manager|Agent|Customer|Caller|Host|Guide|Assistant|Doctor|Nurse|Professor)(?:\\s+\\d+)?):\\s+"
         guard let range = trimmed.range(of: pattern, options: .regularExpression) else {
             return nil
         }

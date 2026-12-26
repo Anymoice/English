@@ -81,6 +81,26 @@
       "pairedPhraseBookId": "phrase_ielts"
     },
     {
+      "id": "tem4_core",
+      "stage": "专四专八",
+      "kind": "word",
+      "title": "英语专业四级（TEM-4）大纲核心全表",
+      "subtitle": "完整收录英语专业四级考纲核心 8080 词，强化完形辨析、听写与修辞考点",
+      "tag": "专四大纲全表",
+      "level": "TEM-4 优秀",
+      "pairedPhraseBookId": "phrase_tem"
+    },
+    {
+      "id": "tem8_advanced",
+      "stage": "专四专八",
+      "kind": "word",
+      "title": "英语专业八级（TEM-8）高阶外刊与人文全表",
+      "subtitle": "深度覆盖专八外刊精读、人文语言学、英美文学与改错高阶词汇共 10564 词",
+      "tag": "专八全量大纲",
+      "level": "TEM-8 冲刺",
+      "pairedPhraseBookId": "phrase_tem"
+    },
+    {
       "id": "phrase_gk",
       "stage": "高考阶段",
       "kind": "phrase",
@@ -118,6 +138,16 @@
       "subtitle": "精选剑雅阅读替换词伙与学术写作高分短语共 360 项",
       "tag": "学术词伙",
       "level": "Band 7.5+",
+      "pairedPhraseBookId": null
+    },
+    {
+      "id": "phrase_tem",
+      "stage": "专四专八",
+      "kind": "phrase",
+      "title": "专四专八（TEM-4/8）高阶词伙、习语与改错搭配",
+      "subtitle": "精选专四语法完形、专八 Proofreading 改错与汉译英核心习语搭配共 400 项",
+      "tag": "专四专八词组",
+      "level": "专业级词伙",
       "pairedPhraseBookId": null
     }
   ],

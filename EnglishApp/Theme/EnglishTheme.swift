@@ -1,11 +1,13 @@
 import SwiftUI
 #if os(iOS)
 import UIKit
+#elseif os(macOS)
+import AppKit
 #endif
 
 enum AppVersion {
-    static let current = "1.4.0"
-    static let build = "18"
+    static let current = "1.5.0"
+    static let build = "19"
     static let repoSlug = "Anymoice/English"
     static let releasesPageURL = URL(string: "https://github.com/Anymoice/English/releases")!
     static let latestDirectIPAURL = URL(string: "https://github.com/Anymoice/English/releases/latest/download/English.ipa")!
@@ -383,5 +385,21 @@ extension View {
 
     func englishEditorialLeftRule(useAccent: Bool = true, fillBackground: Bool = true) -> some View {
         modifier(EnglishEditorialLeftRuleModifier(useAccent: useAccent, fillBackground: fillBackground))
+    }
+
+    /// Displays native macOS resize cursor when hovering split-pane dividers (no-op on iOS/iPadOS).
+    @ViewBuilder
+    func englishResizeCursor(horizontal: Bool) -> some View {
+        #if os(macOS)
+        self.onHover { inside in
+            if inside {
+                (horizontal ? NSCursor.resizeLeftRight : NSCursor.resizeUpDown).push()
+            } else {
+                NSCursor.pop()
+            }
+        }
+        #else
+        self
+        #endif
     }
 }

@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v1.4.0 120Hz AttributedString Engine, Unified Exam Core, Debounced Storage & Schema v12)
+    name: Build Unsigned English.ipa (v1.5.0 TEM-4/8 Lexicon, Vocab Word-Tap Popover, Virtual Dialogue & VAD Audio, Schema v13)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,11 +49,12 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles & v1.4.0 Suite (120Hz Engine, Debounced Schema v12, Phrase Lookup & 48-Pack Manifest)
+      - name: Verify Core Bundles & v1.5.0 Suite (15-Book TEM-4/8 SQLite, Hot/Cold Schema v13, Virtual Dialogue/VAD & FTS5 Concordance)
         run: |
           swiftc \
             EnglishApp/Theme/EnglishTheme.swift \
             EnglishApp/Models/DocumentModels.swift \
+            EnglishApp/Models/FSRSAndVocabModels.swift \
             EnglishApp/Models/PersistenceModels.swift \
             EnglishApp/Services/SpeechService.swift \
             EnglishApp/Services/SyllabusLexiconService.swift \
@@ -64,7 +65,7 @@ jobs:
             EnglishApp/Services/ExamResourceAndAudioEngine.swift \
             EnglishApp/Services/CorpusSearchAndPDFService.swift \
             Tools/verify_core.swift \
-            -framework SwiftUI -framework AppKit -framework AVFoundation -framework MediaPlayer -framework Speech -framework CoreSpotlight -framework AppIntents -framework NaturalLanguage -lsqlite3 \
+            -framework SwiftUI -framework AppKit -framework AVFoundation -framework CoreMedia -framework MediaPlayer -framework Speech -framework CoreSpotlight -framework AppIntents -framework NaturalLanguage -lsqlite3 \
             -o /tmp/verify_core
           /tmp/verify_core
 
@@ -139,18 +140,18 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v1.4.0) to GitHub Releases
+      - name: Publish English.ipa (v1.5.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v1.4.0"
+            TAG_NAME="v1.5.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
             gh release create "$TAG_NAME" English.ipa \
-              --title "English ${TAG_NAME} — 120Hz AttributedString Reader, Unified Exam Core, Debounced Storage & Editorial UI" \
-              --notes "English v1.4.0 正式版（流畅度、架构解耦、交互与极简排版全面升级，Build 18，Schema v12）：1) 120Hz 极速渲染与性能热路径重构：剥离 1Hz 独立时钟 ExamClockState 与进度条状态，音频引擎仅在跨句切换瞬间触发局部更新；正文段落升级为原生 AttributedString 链接命中渲染（单篇视图节点从 ~3,000 个精简至 ~15 个）；500ms 后台异步防抖落盘与手写笔迹独立 .stroke 分文件存储，搭配按科目按需懒加载（冷启动内存占用下降约 70%）与 NSCache 原卷插图缓存；2) 架构解耦与双模统一内核：将原 5,036 行巨石视图拆分为 5 个高内聚模块，统一单篇精练与全真模考渲染内核（砍掉约 550 行重复 UI，模考交卷后直接解锁完整点词查词、双下划线同义替换定位、四段式范文拆解与盲区词收获）；3) 交互顺手度升级：精简 4 锚点防误触顶栏 + 阅读工具面板、无痕重刷 6 秒一键撤销保护、软键盘上方『上一题/下一题/定位/收起』快捷栏、精听原文句首 ▶ 一键单句点读与再点 AB 循环、查词弹窗连续左右扩词（2–6 词短语一键入库），以及『仅看严格模考 / 全部练习』成绩隔离看板；4) 极简书卷 UI 秩序：消除多层嵌套描边（推行外框 0.5pt 发丝线 + 内层无框色块 + 左侧 2.2pt 陶土棕书卷竖线）、静态元数据去胶囊化、宽屏 680pt 最佳学术阅读版心与全局 4 级圆角规范。"
+              --title "English ${TAG_NAME} — TEM-4/8 Official Lexicon, Vocab Inline Word-Tap Popover, Virtual Multi-Voice Listening & Schema v13" \
+              --notes "English v1.5.0 正式版（专四专八官方词库、背单词全场景点词弹窗、全库同义替换、离线多声线虚拟听力/VAD 对齐与冷热分仓架构全面升级，Build 19，Schema v13）：1) 专四（TEM-4）与专八（TEM-8）完整考纲词库：新增英语专业四级核心词（8,080 词）、英语专业八级高阶人文学术词（10,564 词）与专四专八人文修辞核心短语（400 条），全库扩展至 15 本官方词书/短语书、12,245 个完整 7 维词条、56,433 条考纲映射，并在词书案头与备考目标中原生集成『专四专八』；2) 背单词全场景即点即查弹窗：在闪卡正反面例句、四选一速刷语境句、分组拼写例句、7 维详解（派生词/形近词/近义辨析/高频搭配/双语例句）、真题语料库原句及词表行中，轻触任意英文单词或词组即弹出与真题阅读器一致的查词浮窗（支持英美发音、← 左扩 / 右扩 → 连续选短语、7 维速览、一键收入真题生词本与跳转完整详解）；3) 全库 12,659 题同义替换与双模听力补全：为考研一/二、四六级与雅思新增补全 7,667 道客观题同义替换（paraphrases）；为 161 篇无内置 MP3 的四六级/雅思听力真题提供多声线（女声/男声/旁白）离线虚拟时间轴点读、单句 AB 循环与听写舱，并支持外置导入 MP3 的离线能量包络 VAD 自动句子时间戳对齐；4) 性能与交互细节打磨：Schema v13 冷热分仓存储（KB 级高频草稿/批注热文件与冷词库隔离）+ 后台脱离主线程 iCloud 同步、持久化流式 SQLite FTS5 毫秒级真题例句检索、FSRS 真实状态回滚（撤回/⌘Z）+ 四选一速刷模式、真题页内 ⌘F 查找高亮 + 句末一键高亮批注 + 写译采分点自评量表折算计分、零宏桌面交互小组件（换一词/标熟）与锁屏组件，以及 macOS 原生菜单栏、⌘/ 快捷键总览与分屏拖拽双向光标（双击恢复黄金比例）。"
           fi

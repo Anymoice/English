@@ -17,13 +17,15 @@ enum ICloudSyncStatus: Equatable, Sendable {
 @MainActor
 @Observable
 final class ICloudFolderSyncService {
-    private static let bookmarkDefaultsKey = "English.iCloudSyncFolderBookmark.v1"
-    private static let lastSyncTimestampKey = "English.iCloudSyncLastTime.v1"
-    private static let syncFilename = "english_sync_v8.json"
-    private static let v7SyncFilename = "english_sync_v7.json"
-    private static let legacySyncFilename = "english_store_v2.json"
-    private static let packsSubfolderName = "UserPacks"
-    private static let exportsSubfolderName = "StudyExports"
+    nonisolated private static let bookmarkDefaultsKey = "English.iCloudSyncFolderBookmark.v1"
+    nonisolated private static let lastSyncTimestampKey = "English.iCloudSyncLastTime.v1"
+    nonisolated private static let syncFilename = "english_sync_v9.json"
+    nonisolated private static let v8SyncFilename = "english_sync_v8.json"
+    nonisolated private static let v7SyncFilename = "english_sync_v7.json"
+    nonisolated private static let legacySyncFilename = "english_store_v2.json"
+    nonisolated private static let packsSubfolderName = "UserPacks"
+    nonisolated private static let strokesSubfolderName = "EnglishStrokes"
+    nonisolated private static let exportsSubfolderName = "StudyExports"
 
     var status: ICloudSyncStatus = .disconnected
     var boundFolderDisplayPath: String?
@@ -34,6 +36,7 @@ final class ICloudFolderSyncService {
     private var hasActiveSecurityScope: Bool = false
     private var lastObservedRemoteMTime: TimeInterval = 0
     private var lastForegroundProbeAt: Date = .distantPast
+    private var isSyncInFlight: Bool = false
 
     init() {
         restoreSavedFolderBinding()
@@ -52,17 +55,17 @@ final class ICloudFolderSyncService {
         case .disconnected:
             return "未绑定同步目录（点击下方选择或新建 iCloud 云盘文件夹）"
         case .syncing:
-            return "正在与 iCloud 云盘文件夹双向合并全量学习数据..."
+            return "后台异步合并 iCloud 云盘全量学习记录与涂鸦笔迹..."
         case .synced(let date):
             let fmt = DateFormatter()
             fmt.dateFormat = "MM-dd HH:mm:ss"
-            return "已自动同步全量数据 · 最近同步 \(fmt.string(from: date))"
+            return "已自动同步全量数据与笔迹 · 最近同步 \(fmt.string(from: date))"
         case .error(let msg):
             return "同步提示：\(msg)"
         }
     }
 
-    // MARK: - Folder Binding (User-Selected iCloud Drive Folder OR Auto-Created macOS / Ubiquity Folder)
+    // MARK: - Folder Binding
 
     func restoreSavedFolderBinding() {
         if let bookmarkData = UserDefaults.standard.data(forKey: Self.bookmarkDefaultsKey) {
@@ -203,126 +206,160 @@ final class ICloudFolderSyncService {
         return "iCloud 云盘 / \(url.lastPathComponent)"
     }
 
-    // MARK: - Foreground Incremental Auto-Pull (Zero-Click Cross-Device Resume)
+    // MARK: - Foreground Incremental Auto-Pull (Non-Blocking Background Probe!)
 
     func checkAndPullIfRemoteNewer(dataStore: EnglishDataStore, libraryStore: (any ExamPackSyncReloadable)? = nil) {
-        guard let folderURL = boundFolderURL else { return }
+        guard let folderURL = boundFolderURL, !isSyncInFlight else { return }
         let now = Date()
         guard now.timeIntervalSince(lastForegroundProbeAt) >= 2.5 else { return }
         lastForegroundProbeAt = now
 
-        let fm = FileManager.default
-        let v8URL = folderURL.appendingPathComponent(Self.syncFilename)
-        let v7URL = folderURL.appendingPathComponent(Self.v7SyncFilename)
-        try? fm.startDownloadingUbiquitousItem(at: v8URL)
-        try? fm.startDownloadingUbiquitousItem(at: v7URL)
-
-        let candidate = fm.fileExists(atPath: v8URL.path) ? v8URL : (fm.fileExists(atPath: v7URL.path) ? v7URL : nil)
-        if let candidate,
-           let attrs = try? fm.attributesOfItem(atPath: candidate.path),
-           let modDate = attrs[.modificationDate] as? Date {
-            let mtime = modDate.timeIntervalSince1970
-            if mtime > lastObservedRemoteMTime + 0.5 || lastObservedRemoteMTime == 0 {
-                syncNow(dataStore: dataStore, libraryStore: libraryStore)
+        let prevMTime = lastObservedRemoteMTime
+        Task.detached(priority: .utility) { [weak self] in
+            let fm = FileManager.default
+            let candidates = [Self.syncFilename, Self.v8SyncFilename, Self.v7SyncFilename]
+                .map { folderURL.appendingPathComponent($0) }
+            for u in candidates {
+                try? fm.startDownloadingUbiquitousItem(at: u)
             }
-        } else if lastObservedRemoteMTime == 0 {
-            syncNow(dataStore: dataStore, libraryStore: libraryStore)
-        }
-    }
-
-    // MARK: - Bidirectional Coordinated Full-Data Sync (Snapshot v8 + UserPacks)
-
-    func syncNow(dataStore: EnglishDataStore, libraryStore: (any ExamPackSyncReloadable)? = nil) {
-        guard let folderURL = boundFolderURL else { return }
-        status = .syncing
-
-        let fm = FileManager.default
-        try? fm.createDirectory(at: folderURL, withIntermediateDirectories: true)
-
-        let syncFileURL = folderURL.appendingPathComponent(Self.syncFilename)
-        let v7FileURL = folderURL.appendingPathComponent(Self.v7SyncFilename)
-        let legacyFileURL = folderURL.appendingPathComponent(Self.legacySyncFilename)
-
-        try? fm.startDownloadingUbiquitousItem(at: syncFileURL)
-        try? fm.startDownloadingUbiquitousItem(at: v7FileURL)
-
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-
-        var remoteSnapshot: EnglishPersistedSnapshot?
-        var coordinatorError: NSError?
-        let coordinator = NSFileCoordinator(filePresenter: nil)
-
-        let candidateReadURL: URL? = [syncFileURL, v7FileURL, legacyFileURL].first { fm.fileExists(atPath: $0.path) }
-        if let readTarget = candidateReadURL {
-            coordinator.coordinate(readingItemAt: readTarget, options: [], error: &coordinatorError) { readURL in
-                if let data = try? Data(contentsOf: readURL) {
-                    remoteSnapshot = try? decoder.decode(EnglishPersistedSnapshot.self, from: data)
+            let existing = candidates.first { fm.fileExists(atPath: $0.path) }
+            var shouldSync = (prevMTime == 0)
+            if let existing,
+               let attrs = try? fm.attributesOfItem(atPath: existing.path),
+               let modDate = attrs[.modificationDate] as? Date {
+                if modDate.timeIntervalSince1970 > prevMTime + 0.5 {
+                    shouldSync = true
+                }
+            }
+            if shouldSync {
+                await MainActor.run {
+                    self?.syncNow(dataStore: dataStore, libraryStore: libraryStore)
                 }
             }
         }
+    }
 
-        if let remoteSnapshot {
-            dataStore.mergeRemoteSnapshot(remoteSnapshot, applyLocallyWithoutCloudLoop: true)
+    // MARK: - Off-Main-Thread Coordinated Bidirectional Sync (Compact JSON + .stroke Ink + mtime Packs)
+
+    func syncNow(dataStore: EnglishDataStore, libraryStore: (any ExamPackSyncReloadable)? = nil) {
+        guard let folderURL = boundFolderURL, !isSyncInFlight else { return }
+        isSyncInFlight = true
+        status = .syncing
+        let localStrokesDir = dataStore.activeStrokesDirectoryURL
+
+        Task.detached(priority: .utility) { [weak self] in
+            let fm = FileManager.default
+            try? fm.createDirectory(at: folderURL, withIntermediateDirectories: true)
+
+            let v9URL = folderURL.appendingPathComponent(Self.syncFilename)
+            let v8URL = folderURL.appendingPathComponent(Self.v8SyncFilename)
+            let v7URL = folderURL.appendingPathComponent(Self.v7SyncFilename)
+            let legacyURL = folderURL.appendingPathComponent(Self.legacySyncFilename)
+
+            for u in [v9URL, v8URL, v7URL] {
+                try? fm.startDownloadingUbiquitousItem(at: u)
+            }
+
+            let decoder = JSONDecoder()
+            decoder.dateDecodingStrategy = .iso8601
+            var remoteSnapshot: EnglishPersistedSnapshot?
+            let coordinator = NSFileCoordinator(filePresenter: nil)
+            var coordErr: NSError?
+
+            if let readTarget = [v9URL, v8URL, v7URL, legacyURL].first(where: { fm.fileExists(atPath: $0.path) }) {
+                coordinator.coordinate(readingItemAt: readTarget, options: [], error: &coordErr) { readURL in
+                    if let data = try? Data(contentsOf: readURL) {
+                        remoteSnapshot = try? decoder.decode(EnglishPersistedSnapshot.self, from: data)
+                    }
+                }
+            }
+
+            // Merge remote snapshot onto MainActor cleanly without blocking file I/O
+            let mergedSnapshot: EnglishPersistedSnapshot = await MainActor.run {
+                if let remoteSnapshot {
+                    dataStore.mergeRemoteSnapshot(remoteSnapshot, applyLocallyWithoutCloudLoop: true)
+                }
+                return dataStore.currentPersistedSnapshot(includeStrokes: false)
+            }
+
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            var writeErrorMessage: String?
+            var observedMTime = Date().timeIntervalSince1970
+
+            if let encoded = try? encoder.encode(mergedSnapshot) {
+                var wErr: NSError?
+                coordinator.coordinate(writingItemAt: v9URL, options: .forReplacing, error: &wErr) { writeURL in
+                    try? encoded.write(to: writeURL, options: .atomic)
+                }
+                if let wErr {
+                    writeErrorMessage = wErr.localizedDescription
+                } else if let attrs = try? fm.attributesOfItem(atPath: v9URL.path),
+                          let modDate = attrs[.modificationDate] as? Date {
+                    observedMTime = modDate.timeIntervalSince1970
+                }
+            }
+
+            // Bidirectional mtime-aware sync for EnglishStrokes/*.stroke & UserPacks/*.json
+            Self.syncDirectoryByMTime(
+                localDir: localStrokesDir,
+                cloudDir: folderURL.appendingPathComponent(Self.strokesSubfolderName, isDirectory: true),
+                allowedExtensions: ["stroke"]
+            )
+            let importedPacks = Self.syncCustomExamPacksInBackground(in: folderURL)
+
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.isSyncInFlight = false
+                if let writeErrorMessage {
+                    self.status = .error(writeErrorMessage)
+                    return
+                }
+                if importedPacks {
+                    libraryStore?.loadAllDocuments()
+                    libraryStore?.syncValidSidebarYear()
+                }
+                let now = Date()
+                self.lastObservedRemoteMTime = observedMTime
+                UserDefaults.standard.set(now.timeIntervalSince1970, forKey: Self.lastSyncTimestampKey)
+                self.status = .synced(now)
+            }
         }
-
-        let mergedSnapshot = dataStore.currentPersistedSnapshot()
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-
-        if let encodedData = try? encoder.encode(mergedSnapshot) {
-            var writeErr: NSError?
-            coordinator.coordinate(writingItemAt: syncFileURL, options: .forReplacing, error: &writeErr) { writeURL in
-                try? encodedData.write(to: writeURL, options: .atomic)
-            }
-            if let writeErr {
-                status = .error(writeErr.localizedDescription)
-                return
-            }
-            if let attrs = try? fm.attributesOfItem(atPath: syncFileURL.path),
-               let modDate = attrs[.modificationDate] as? Date {
-                lastObservedRemoteMTime = modDate.timeIntervalSince1970
-            } else {
-                lastObservedRemoteMTime = Date().timeIntervalSince1970
-            }
-        }
-
-        syncCustomExamPacks(in: folderURL, libraryStore: libraryStore)
-
-        let now = Date()
-        UserDefaults.standard.set(now.timeIntervalSince1970, forKey: Self.lastSyncTimestampKey)
-        status = .synced(now)
     }
 
     func pushLocalChangesIfConnected(dataStore: EnglishDataStore) {
         guard let folderURL = boundFolderURL else { return }
         let syncFileURL = folderURL.appendingPathComponent(Self.syncFilename)
-        let snapshot = dataStore.currentPersistedSnapshot()
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        encoder.dateEncodingStrategy = .iso8601
-        guard let data = try? encoder.encode(snapshot) else { return }
+        let snapshot = dataStore.currentPersistedSnapshot(includeStrokes: false)
+        let localStrokesDir = dataStore.activeStrokesDirectoryURL
 
-        let coordinator = NSFileCoordinator(filePresenter: nil)
-        var err: NSError?
-        coordinator.coordinate(writingItemAt: syncFileURL, options: .forReplacing, error: &err) { writeURL in
-            try? data.write(to: writeURL, options: .atomic)
-        }
-        if err == nil {
-            let now = Date()
-            if let attrs = try? FileManager.default.attributesOfItem(atPath: syncFileURL.path),
-               let modDate = attrs[.modificationDate] as? Date {
-                lastObservedRemoteMTime = modDate.timeIntervalSince1970
-            } else {
-                lastObservedRemoteMTime = now.timeIntervalSince1970
+        Task.detached(priority: .utility) { [weak self] in
+            let encoder = JSONEncoder()
+            encoder.dateEncodingStrategy = .iso8601
+            guard let data = try? encoder.encode(snapshot) else { return }
+
+            let coordinator = NSFileCoordinator(filePresenter: nil)
+            var err: NSError?
+            coordinator.coordinate(writingItemAt: syncFileURL, options: .forReplacing, error: &err) { writeURL in
+                try? data.write(to: writeURL, options: .atomic)
             }
-            UserDefaults.standard.set(now.timeIntervalSince1970, forKey: Self.lastSyncTimestampKey)
-            status = .synced(now)
+            Self.syncDirectoryByMTime(
+                localDir: localStrokesDir,
+                cloudDir: folderURL.appendingPathComponent(Self.strokesSubfolderName, isDirectory: true),
+                allowedExtensions: ["stroke"]
+            )
+            guard err == nil else { return }
+            let now = Date()
+            let mtime = ((try? FileManager.default.attributesOfItem(atPath: syncFileURL.path))?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? now.timeIntervalSince1970
+            await MainActor.run { [weak self] in
+                self?.lastObservedRemoteMTime = mtime
+                UserDefaults.standard.set(now.timeIntervalSince1970, forKey: Self.lastSyncTimestampKey)
+                self?.status = .synced(now)
+            }
         }
     }
 
-    // MARK: - 1-Tap Markdown Study Booklet Export to iCloud Drive / Documents
+    // MARK: - 1-Tap Markdown Study Booklet Export
 
     @discardableResult
     func exportMarkdownBooklet(filename: String, content: String) -> (url: URL, displayPath: String)? {
@@ -354,62 +391,63 @@ final class ICloudFolderSyncService {
         return (targetURL, display)
     }
 
-    private func syncCustomExamPacks(in cloudFolder: URL, libraryStore: (any ExamPackSyncReloadable)?) {
+    // MARK: - Background mtime-Aware Directory Sync Helpers
+
+    @discardableResult
+    nonisolated private static func syncDirectoryByMTime(
+        localDir: URL,
+        cloudDir: URL,
+        allowedExtensions: Set<String>
+    ) -> Bool {
         let fm = FileManager.default
-        guard let appSupport = fm.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else { return }
-        let localPacksDir = appSupport.appendingPathComponent("EnglishPacks", isDirectory: true)
-        let cloudPacksDir = cloudFolder.appendingPathComponent(Self.packsSubfolderName, isDirectory: true)
-        let localFiguresDir = localPacksDir.appendingPathComponent("Figures", isDirectory: true)
-        let cloudFiguresDir = cloudPacksDir.appendingPathComponent("Figures", isDirectory: true)
-        try? fm.createDirectory(at: localPacksDir, withIntermediateDirectories: true)
-        try? fm.createDirectory(at: cloudPacksDir, withIntermediateDirectories: true)
-        try? fm.createDirectory(at: localFiguresDir, withIntermediateDirectories: true)
-        try? fm.createDirectory(at: cloudFiguresDir, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: localDir, withIntermediateDirectories: true)
+        try? fm.createDirectory(at: cloudDir, withIntermediateDirectories: true)
 
-        let localFiles = (try? fm.contentsOfDirectory(at: localPacksDir, includingPropertiesForKeys: nil))?
-            .filter { $0.pathExtension.lowercased() == "json" } ?? []
-        for lf in localFiles {
-            let dst = cloudPacksDir.appendingPathComponent(lf.lastPathComponent)
-            if !fm.fileExists(atPath: dst.path) {
-                try? fm.copyItem(at: lf, to: dst)
+        func mtime(of url: URL) -> Date {
+            (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+        }
+
+        let localItems = (try? fm.contentsOfDirectory(at: localDir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for item in localItems where allowedExtensions.contains(item.pathExtension.lowercased()) {
+            let dst = cloudDir.appendingPathComponent(item.lastPathComponent)
+            if !fm.fileExists(atPath: dst.path) || mtime(of: item) > mtime(of: dst).addingTimeInterval(1.0) {
+                try? fm.removeItem(at: dst)
+                try? fm.copyItem(at: item, to: dst)
             }
         }
 
-        let localFigs = (try? fm.contentsOfDirectory(at: localFiguresDir, includingPropertiesForKeys: nil))?
-            .filter { ["jpg", "jpeg", "png"].contains($0.pathExtension.lowercased()) } ?? []
-        for fig in localFigs {
-            let dst = cloudFiguresDir.appendingPathComponent(fig.lastPathComponent)
-            if !fm.fileExists(atPath: dst.path) {
-                try? fm.copyItem(at: fig, to: dst)
-            }
-        }
-
-        var importedNewFromCloud = false
-        let cloudFiles = (try? fm.contentsOfDirectory(at: cloudPacksDir, includingPropertiesForKeys: nil)) ?? []
-        for cf in cloudFiles {
-            try? fm.startDownloadingUbiquitousItem(at: cf)
-            guard cf.pathExtension.lowercased() == "json" else { continue }
-            let dst = localPacksDir.appendingPathComponent(cf.lastPathComponent)
-            if !fm.fileExists(atPath: dst.path) {
-                if (try? fm.copyItem(at: cf, to: dst)) != nil {
-                    importedNewFromCloud = true
+        var pulledNewerToLocal = false
+        let cloudItems = (try? fm.contentsOfDirectory(at: cloudDir, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+        for cItem in cloudItems {
+            try? fm.startDownloadingUbiquitousItem(at: cItem)
+            guard allowedExtensions.contains(cItem.pathExtension.lowercased()) else { continue }
+            let dst = localDir.appendingPathComponent(cItem.lastPathComponent)
+            if !fm.fileExists(atPath: dst.path) || mtime(of: cItem) > mtime(of: dst).addingTimeInterval(1.0) {
+                try? fm.removeItem(at: dst)
+                if (try? fm.copyItem(at: cItem, to: dst)) != nil {
+                    pulledNewerToLocal = true
                 }
             }
         }
+        return pulledNewerToLocal
+    }
 
-        let cloudFigs = (try? fm.contentsOfDirectory(at: cloudFiguresDir, includingPropertiesForKeys: nil)) ?? []
-        for cfig in cloudFigs {
-            try? fm.startDownloadingUbiquitousItem(at: cfig)
-            guard ["jpg", "jpeg", "png"].contains(cfig.pathExtension.lowercased()) else { continue }
-            let dst = localFiguresDir.appendingPathComponent(cfig.lastPathComponent)
-            if !fm.fileExists(atPath: dst.path) {
-                try? fm.copyItem(at: cfig, to: dst)
-            }
+    nonisolated private static func syncCustomExamPacksInBackground(in cloudFolder: URL) -> Bool {
+        guard let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+            return false
         }
-
-        if importedNewFromCloud {
-            libraryStore?.loadAllDocuments()
-            libraryStore?.syncValidSidebarYear()
-        }
+        let localPacksDir = appSupport.appendingPathComponent("EnglishPacks", isDirectory: true)
+        let cloudPacksDir = cloudFolder.appendingPathComponent(Self.packsSubfolderName, isDirectory: true)
+        let pulledJSON = syncDirectoryByMTime(
+            localDir: localPacksDir,
+            cloudDir: cloudPacksDir,
+            allowedExtensions: ["json"]
+        )
+        _ = syncDirectoryByMTime(
+            localDir: localPacksDir.appendingPathComponent("Figures", isDirectory: true),
+            cloudDir: cloudPacksDir.appendingPathComponent("Figures", isDirectory: true),
+            allowedExtensions: ["jpg", "jpeg", "png"]
+        )
+        return pulledJSON
     }
 }

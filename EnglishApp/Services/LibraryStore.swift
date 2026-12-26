@@ -49,17 +49,14 @@ struct QuestionTypeSectionGroup: Identifiable {
     var id: String { groupTitle }
 }
 
-struct ExamCorpusHit: Identifiable, Hashable {
+struct ExamCorpusHit: Identifiable, Hashable, Sendable {
     let id: String
-    let document: ArticleDocument
+    let docId: String
+    let sourceBadge: String
     let paragraphId: String
-    let paragraphLabel: String?
-    let sentence: ArticleSentence
+    let sentenceId: String
+    let sentenceText: String
     let translation: String
-
-    var sourceBadge: String {
-        "\(document.displayYearOrBookLabel) \(document.sourceType.badgeTitle) · \(document.sectionName)"
-    }
 }
 
 struct YearScaledScoreSummary {
@@ -262,10 +259,13 @@ final class MockExamSessionController: Identifiable {
     func prepareAudioForActiveSection(autoPlayIfListening: Bool = false, useSerif: Bool = true) {
         let doc = activeDocument
         let sess = sectionSession(for: doc, useSerif: useSerif)
-        if let audioFile = doc.audioFilename, !audioFile.isEmpty {
+        let isListening = (doc.audioFilename?.isEmpty == false) || doc.sectionBadge.hasPrefix("L") || doc.sectionBadge == "听" || doc.questionTypeGroup.contains("听力")
+        if isListening {
+            let fname = (doc.audioFilename?.isEmpty == false) ? (doc.audioFilename ?? "") : "virtual_\(doc.id).mp3"
             sess.audioPlayer.prepareIfNeeded(
-                filename: audioFile,
-                paperTitle: "\(doc.displayYearOrBookLabel) · \(doc.sectionName)"
+                filename: fname,
+                paperTitle: "\(doc.displayYearOrBookLabel) · \(doc.sectionName)",
+                document: doc
             )
             sess.audioPlayer.didFinishTrackNaturally = false
             if autoPlayIfListening && sess.audioPlayer.isAvailable && !sess.audioPlayer.isPlaying && !isSubmitted {
@@ -289,6 +289,42 @@ final class MockExamSessionController: Identifiable {
         guard !isSubmitted, clock.timerActive else { return }
         clock.tickOneSecond(isSubmitted: false)
         elapsedByDoc[doc.id, default: 0] += 1
+    }
+
+    func effectiveSectionRatio(for d: ArticleDocument, session sess: ExamSessionController?, dataStore: EnglishDataStore? = nil) -> (correct: Int, ratio: Double) {
+        let qs = d.allQuestions
+        guard !qs.isEmpty else { return (0, 0) }
+        let secAns = sess?.userAnswers ?? [:]
+        let secDrafts = sess?.subjectiveDrafts ?? [:]
+        var earnedUnits = 0.0
+        var corrCount = 0
+
+        for q in qs {
+            let grpType = d.group(forQuestionNumber: q.number)?.type ?? .singleChoice
+            if grpType == .subjective {
+                let draft = (secDrafts[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if let rubricRatio = sess?.subjectiveRubricRatio(for: q.number) ?? dataStore?.subjectiveRubricRatio(documentId: d.id, questionNumber: q.number) {
+                    earnedUnits += rubricRatio
+                    if rubricRatio >= 0.5 { corrCount += 1 }
+                } else if !draft.isEmpty {
+                    let eval = WritingKeyPhraseEvaluator.evaluate(draft: draft, explanation: q.explanation)
+                    let autoRatio = eval.totalTracked > 0
+                        ? min(0.95, max(0.55, 0.52 + 0.43 * (Double(eval.hitPhrases.count) / Double(eval.totalTracked))))
+                        : 0.72
+                    earnedUnits += autoRatio
+                    corrCount += 1
+                } else if AnswerEvaluator.isCorrect(userAnswer: secAns[q.number] ?? "", acceptedAnswers: q.acceptedAnswers) {
+                    earnedUnits += 0.75
+                    corrCount += 1
+                }
+            } else {
+                if AnswerEvaluator.isCorrect(userAnswer: secAns[q.number] ?? "", acceptedAnswers: q.acceptedAnswers) {
+                    earnedUnits += 1.0
+                    corrCount += 1
+                }
+            }
+        }
+        return (corrCount, min(1.0, max(0.0, earnedUnits / Double(qs.count))))
     }
 
     func submitAll(dataStore: EnglishDataStore, library: LibraryStore) {
@@ -316,18 +352,17 @@ final class MockExamSessionController: Identifiable {
             }
 
             let qs = d.allQuestions
-            let corr = qs.filter {
-                AnswerEvaluator.isCorrect(userAnswer: secAnswers[$0.number] ?? "", acceptedAnswers: $0.acceptedAnswers)
-            }.count
+            let eval = effectiveSectionRatio(for: d, session: sess, dataStore: dataStore)
             let rec = AttemptRecord(
                 documentId: d.id,
                 documentTitle: "\(String(d.year)) · \(d.sectionName) (全真模考)",
                 sourceRaw: d.sourceType.badgeTitle,
                 elapsedSeconds: max(1, elapsedByDoc[d.id] ?? 1),
-                correctCount: corr,
+                correctCount: eval.correct,
                 totalCount: qs.count,
                 answers: secAnswers,
-                practiceKind: .strictTimedMock
+                practiceKind: .strictTimedMock,
+                weightedScoreRatio: eval.ratio
             )
             dataStore.recordAttempt(rec)
         }
@@ -337,10 +372,7 @@ final class MockExamSessionController: Identifiable {
     func sectionBreakdowns(library: LibraryStore) -> [MockSectionBreakdownRow] {
         docs.map { d in
             let qs = d.allQuestions
-            let secAns = sectionSessions[d.id]?.userAnswers ?? [:]
-            let corr = qs.filter {
-                AnswerEvaluator.isCorrect(userAnswer: secAns[$0.number] ?? "", acceptedAnswers: $0.acceptedAnswers)
-            }.count
+            let eval = effectiveSectionRatio(for: d, session: sectionSessions[d.id])
             let maxPts: Double
             if d.sourceType == .cet4 || d.sourceType == .cet6 {
                 maxPts = LibraryStore.cetSectionMaxPoints710(for: d)
@@ -349,15 +381,14 @@ final class MockExamSessionController: Identifiable {
             } else {
                 maxPts = Double(qs.count)
             }
-            let ratio = Double(corr) / Double(max(1, qs.count))
             return MockSectionBreakdownRow(
                 id: d.id,
                 sectionBadge: d.sectionBadge,
                 sectionName: d.sectionName,
-                correct: corr,
+                correct: eval.correct,
                 total: qs.count,
                 elapsedSeconds: elapsedByDoc[d.id] ?? 0,
-                earnedScaled: maxPts * ratio,
+                earnedScaled: maxPts * eval.ratio,
                 maxScaled: maxPts
             )
         }
@@ -400,6 +431,13 @@ final class MockExamSessionController: Identifiable {
 }
 
 
+enum VocabStudyInteractionMode: String, CaseIterable, Identifiable, Sendable {
+    case flashcard = "闪卡精背"
+    case fourChoice = "四选一速刷"
+
+    var id: String { rawValue }
+}
+
 enum VocabSessionPhase: Equatable {
     case memorizing
     case spelling
@@ -410,6 +448,152 @@ enum VocabSpellingFeedback: Equatable {
     case typing
     case correct(String)
     case wrong(expected: String, typed: String)
+}
+
+/// Shared inline word-tap & continuous phrase-expansion lookup state for Vocab pages (mirrors Exam reader's WordLookupPopoverView!).
+@MainActor
+@Observable
+final class VocabWordTapLookupController {
+    var activeContextId: String = ""
+    var selectedWordEntry: WordLookupEntry?
+    var selectedContextSentenceEn: String = ""
+    var selectedContextSentenceZh: String = ""
+    var selectedContextSource: String = "考纲词书语境"
+    var selectedWords: [String] = []
+    var anchorWordIndex: Int = 0
+    var spanStart: Int = 0
+    var spanEnd: Int = 0
+    var inspectingFullWord: VocabWord?
+    var toastMessage: String?
+
+    var isPresented: Bool {
+        selectedWordEntry != nil
+    }
+
+    var selectedSpanWordCount: Int {
+        max(1, spanEnd - spanStart + 1)
+    }
+
+    var canExpandLeft: Bool {
+        spanStart > 0 && selectedSpanWordCount < 6
+    }
+
+    var canExpandRight: Bool {
+        spanEnd + 1 < selectedWords.count && selectedSpanWordCount < 6
+    }
+
+    func isWordSelected(contextId: String, wordIndex: Int) -> Bool {
+        guard isPresented, activeContextId == contextId, !selectedWords.isEmpty else { return false }
+        return wordIndex >= spanStart && wordIndex <= spanEnd
+    }
+
+    func tapWord(
+        contextId: String,
+        sentenceEn: String,
+        sentenceZh: String = "",
+        sourceTitle: String = "词书例句精读",
+        wordIndex: Int
+    ) {
+        let words = sentenceEn
+            .replacingOccurrences(of: "\n", with: " ")
+            .split(separator: " ", omittingEmptySubsequences: true)
+            .map(String.init)
+        guard !words.isEmpty else { return }
+        let safeIdx = min(max(0, wordIndex), words.count - 1)
+        let tok = words[safeIdx]
+        let cleanAlpha = tok.trimmingCharacters(in: CharacterSet.letters.inverted)
+        guard cleanAlpha.count >= 1 else { return }
+
+        activeContextId = contextId
+        selectedWords = words
+        anchorWordIndex = safeIdx
+        spanStart = safeIdx
+        spanEnd = safeIdx
+        selectedContextSentenceEn = sentenceEn
+        selectedContextSentenceZh = sentenceZh
+        selectedContextSource = sourceTitle
+        selectedWordEntry = DictionaryLookupService.lookup(token: tok, inSentence: sentenceEn)
+    }
+
+    func tapDirectExpression(
+        contextId: String,
+        expression: String,
+        contextZh: String = "",
+        sourceTitle: String = "词书关联词"
+    ) {
+        let cleaned = expression
+            .replacingOccurrences(of: "...", with: " ")
+            .replacingOccurrences(of: "sb.", with: " ")
+            .replacingOccurrences(of: "sth.", with: " ")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let words = cleaned.split(separator: " ", omittingEmptySubsequences: true).map(String.init)
+        guard !words.isEmpty else { return }
+        activeContextId = contextId
+        selectedWords = words
+        anchorWordIndex = 0
+        spanStart = 0
+        spanEnd = words.count - 1
+        selectedContextSentenceEn = expression
+        selectedContextSentenceZh = contextZh
+        selectedContextSource = sourceTitle
+        refreshEntryForCurrentSpan()
+    }
+
+    func expandSpan(leftDelta: Int, rightDelta: Int) {
+        guard !selectedWords.isEmpty else { return }
+        let nextStart = max(0, spanStart + leftDelta)
+        let nextEnd = min(selectedWords.count - 1, spanEnd + rightDelta)
+        guard nextEnd >= nextStart, (nextEnd - nextStart + 1) <= 6 else { return }
+        spanStart = nextStart
+        spanEnd = nextEnd
+        refreshEntryForCurrentSpan()
+    }
+
+    func resetSpanToAnchor() {
+        guard !selectedWords.isEmpty else { return }
+        spanStart = anchorWordIndex
+        spanEnd = anchorWordIndex
+        refreshEntryForCurrentSpan()
+    }
+
+    private func refreshEntryForCurrentSpan() {
+        guard !selectedWords.isEmpty else { return }
+        if spanStart == spanEnd {
+            let single = selectedWords[spanStart]
+            selectedWordEntry = DictionaryLookupService.lookup(token: single, inSentence: selectedContextSentenceEn)
+            return
+        }
+        let slice = selectedWords[spanStart...spanEnd]
+            .map { $0.trimmingCharacters(in: CharacterSet(charactersIn: ".,;:!?\"'“”‘’()[]")) }
+            .filter { !$0.isEmpty }
+        let surface = slice.joined(separator: " ")
+        let low = surface.lowercased()
+        if let syl = SyllabusLexiconService.shared.fullEntry(forLemma: low) {
+            selectedWordEntry = WordLookupEntry(surface: surface, lemma: low, phonetic: syl.phonetic, definition: syl.briefDefinition)
+        } else if let anchorHit = DictionaryLookupService.lookup(
+            token: selectedWords[min(anchorWordIndex, selectedWords.count - 1)],
+            inSentence: selectedContextSentenceEn
+        ).matchedPhrase, anchorHit.phrase.lowercased() == low {
+            selectedWordEntry = WordLookupEntry(surface: surface, lemma: anchorHit.phrase, phonetic: anchorHit.phonetic, definition: anchorHit.definition)
+        } else {
+            selectedWordEntry = WordLookupEntry(surface: surface, lemma: low, phonetic: "", definition: "语境连续词伙（可直接收藏入生词/短语本）")
+        }
+    }
+
+    func clear() {
+        selectedWordEntry = nil
+        activeContextId = ""
+        selectedWords = []
+    }
+
+    func showToast(_ msg: String) {
+        toastMessage = msg
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.9) { [weak self] in
+            if self?.toastMessage == msg {
+                self?.toastMessage = nil
+            }
+        }
+    }
 }
 
 @MainActor
@@ -424,8 +608,14 @@ final class VocabStudySessionController: Identifiable {
     var isRevealed: Bool = false
     var showContextHintOnFront: Bool = true
     var frontHintMode: VocabFrontHintMode = .example
+    var interactionMode: VocabStudyInteractionMode = .flashcard
+    var selectedChoiceDefinition: String? = nil
     var completedCount: Int = 0
     var spelledCount: Int = 0
+
+    // True FSRS Rollback Stack (restores exact FSRS & daily counts on `上一词` / `⌘Z`!)
+    private var undoStack: [VocabReviewUndoSnapshot] = []
+    private var appendedForgotWordFlags: [Bool] = []
 
     // Animated "标熟" icon micro-state
     var isMasterAnimating: Bool = false
@@ -470,7 +660,7 @@ final class VocabStudySessionController: Identifiable {
     }
 
     var canGoBack: Bool {
-        phase == .memorizing && currentIndex > 0
+        phase == .memorizing && !undoStack.isEmpty
     }
 
     var progressFraction: Double {
@@ -482,8 +672,22 @@ final class VocabStudySessionController: Identifiable {
         return min(1.0, Double(currentIndex) / Double(wordIds.count))
     }
 
-    func recordGradeAndAdvance(grade: Int) {
+    func pushUndoSnapshot(_ snapshot: VocabReviewUndoSnapshot, appendedForgotTail: Bool) {
+        undoStack.append(snapshot)
+        appendedForgotWordFlags.append(appendedForgotTail)
+    }
+
+    func recordGradeAndAdvance(grade: Int, dataStore: EnglishDataStore? = nil) {
         if let cid = currentWordId {
+            if let dataStore {
+                let snap = dataStore.captureWordUndoSnapshot(
+                    forId: cid,
+                    cardIndex: currentIndex,
+                    completedCount: completedCount
+                )
+                dataStore.reviewWord(id: cid, grade: grade)
+                pushUndoSnapshot(snap, appendedForgotTail: grade == 1)
+            }
             if grade == 1 {
                 wordIds.append(cid)
             } else {
@@ -493,13 +697,24 @@ final class VocabStudySessionController: Identifiable {
                 }
             }
         }
+        selectedChoiceDefinition = nil
         isRevealed = false
         currentIndex += 1
         checkTransitionAfterMemorizingStep()
     }
 
-    func skipMasteredAndAdvance() {
+    func skipMasteredAndAdvance(wordId: String? = nil, dataStore: EnglishDataStore? = nil) {
+        if let wid = wordId ?? currentWordId, let dataStore {
+            let snap = dataStore.captureWordUndoSnapshot(
+                forId: wid,
+                cardIndex: currentIndex,
+                completedCount: completedCount
+            )
+            dataStore.markWordMastered(id: wid)
+            pushUndoSnapshot(snap, appendedForgotTail: false)
+        }
         completedCount += 1
+        selectedChoiceDefinition = nil
         isRevealed = false
         currentIndex += 1
         checkTransitionAfterMemorizingStep()
@@ -518,16 +733,19 @@ final class VocabStudySessionController: Identifiable {
         }
     }
 
-    func goBack() {
-        guard phase == .memorizing, currentIndex > 0 else { return }
-        currentIndex -= 1
-        if completedCount > 0 {
-            completedCount -= 1
+    /// Rolls back both card cursor AND persisted FSRS review state + daily study counters!
+    func undoLastReview(dataStore: EnglishDataStore?) {
+        guard phase == .memorizing, let snap = undoStack.popLast() else { return }
+        let didAppendTail = appendedForgotWordFlags.popLast() ?? false
+        if didAppendTail, wordIds.last == snap.wordId, wordIds.count > snap.cardIndexBeforeAdvance + 1 {
+            wordIds.removeLast()
         }
-        if let cid = currentWordId {
-            pendingGroupSpellingIds.removeAll { $0 == cid }
-        }
-        isRevealed = true
+        dataStore?.restoreWordUndoSnapshot(snap)
+        currentIndex = snap.cardIndexBeforeAdvance
+        completedCount = snap.completedCountBeforeAdvance
+        pendingGroupSpellingIds.removeAll { $0 == snap.wordId }
+        selectedChoiceDefinition = nil
+        isRevealed = false
     }
 
     // MARK: - Spelling Consolidation Mechanics (Phrase & Hyphen Tolerant)
@@ -748,16 +966,19 @@ final class LibraryStore: ExamPackSyncReloadable {
     var showingGlobalSpotlight: Bool = false
     var showingParaphraseHub: Bool = false
     var showingWritingVault: Bool = false
+    var showingShortcutCheatSheet: Bool = false
     var todayPlanCollapsed: Bool = false
     var expandedClauseSentenceIds: Set<String> = []
     var spotlightController = CorpusSpotlightController()
     var paraphraseController = ParaphraseHubController()
     var writingVaultController = WritingVaultController()
+    var vocabLookup = VocabWordTapLookupController()
     var pendingWritingInsertCallback: ((String) -> Void)?
 
     private var examSessions: [String: ExamSessionController] = [:]
     private var deferredPackURLs: [URL] = []
     private var hydratedSubjects: Set<DocumentSourceType> = []
+    private var activeManifestFingerprint: String = ""
 
     init() {
         if let savedRaw = UserDefaults.standard.string(forKey: Self.subjectDefaultsKey),
@@ -817,15 +1038,33 @@ final class LibraryStore: ExamPackSyncReloadable {
         }
     }
 
-    // MARK: - Full-Corpus Real Exam Concordance Search ("这个词在哪年真题考过")
+    // MARK: - Sub-2ms FTS5-Backed Real Exam Concordance Search (Zero Forced 5-Subject RAM Hydration!)
 
     func examCorpusHits(forLemma rawQuery: String, limit: Int = 8) -> [ExamCorpusHit] {
-        ensureAllSubjectsHydratedIfNeeded()
         let base = rawQuery
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
         guard base.count >= 2 else { return [] }
 
+        // Fast path: query persistent SQLite FTS5 directly (< 2ms, zero cross-subject JSON hydration!)
+        if let ftsHits = CorpusFTSIndexService.shared.searchLemmaConcordance(lemma: base, limit: limit), !ftsHits.isEmpty {
+            return ftsHits.map { h in
+                ExamCorpusHit(
+                    id: h.id,
+                    docId: h.docId,
+                    sourceBadge: h.paperBadge,
+                    paragraphId: h.paragraphId ?? "",
+                    sentenceId: h.sentenceId ?? "",
+                    sentenceText: h.primaryText,
+                    translation: h.secondaryText
+                )
+            }
+        }
+
+        // Fallback: scan currently hydrated documents without forcing multi-hundred-MB full hydration if FTS5 is already complete
+        if CorpusFTSIndexService.shared.readyDocumentCount == 0 {
+            ensureAllSubjectsHydratedIfNeeded()
+        }
         let isPhrase = base.contains(" ")
         var candidateForms: Set<String> = [base]
         if !isPhrase {
@@ -848,6 +1087,7 @@ final class LibraryStore: ExamPackSyncReloadable {
 
         var results: [ExamCorpusHit] = []
         for doc in documents {
+            let badge = "\(doc.displayYearOrBookLabel) \(doc.sourceType.badgeTitle) · \(doc.sectionName)"
             for para in doc.paragraphs {
                 for sent in para.sentences {
                     let lowerText = sent.text.lowercased()
@@ -865,10 +1105,11 @@ final class LibraryStore: ExamPackSyncReloadable {
                         results.append(
                             ExamCorpusHit(
                                 id: "\(doc.id)|\(sent.id)",
-                                document: doc,
+                                docId: doc.id,
+                                sourceBadge: badge,
                                 paragraphId: para.id,
-                                paragraphLabel: para.label,
-                                sentence: sent,
+                                sentenceId: sent.id,
+                                sentenceText: sent.text,
                                 translation: para.translation
                             )
                         )
@@ -882,16 +1123,45 @@ final class LibraryStore: ExamPackSyncReloadable {
         return results
     }
 
+    /// Resolves a document by ID, hydrating ONLY its matching subject if not yet in memory.
+    func resolveDocumentOnDemand(id docId: String) -> ArticleDocument? {
+        if let loaded = documents.first(where: { $0.id == docId }) {
+            return loaded
+        }
+        let low = docId.lowercased()
+        if low.hasPrefix("cam") || low.hasPrefix("ielts") {
+            ensureSubjectHydrated(.ielts)
+        } else if low.hasPrefix("cet4") {
+            ensureSubjectHydrated(.cet4)
+        } else if low.hasPrefix("cet6") {
+            ensureSubjectHydrated(.cet6)
+        } else if low.hasPrefix("kaoyan2") {
+            ensureSubjectHydrated(.kaoyan2)
+        } else if low.hasPrefix("kaoyan") {
+            ensureSubjectHydrated(.kaoyan)
+        } else {
+            ensureAllSubjectsHydratedIfNeeded()
+        }
+        return documents.first(where: { $0.id == docId })
+    }
+
     func openExamAtCorpusHit(_ hit: ExamCorpusHit, dataStore: EnglishDataStore) {
+        guard let doc = resolveDocumentOnDemand(id: hit.docId) else { return }
         inspectingWordDetail = nil
+        vocabLookup.inspectingFullWord = nil
+        vocabLookup.clear()
+        activeStudySession = nil
         activeExamNotebookSheet = nil
         selectedTab = .questionBank
-        let session = examSession(for: hit.document, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
-        session.activeEvidenceSentenceIds = [hit.sentence.id]
+        let session = examSession(for: doc, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
+        if !hit.sentenceId.isEmpty {
+            session.activeEvidenceSentenceIds = [hit.sentenceId]
+        }
+        let targetPid = hit.paragraphId.isEmpty ? doc.paragraphId(containingSentenceId: hit.sentenceId) : hit.paragraphId
         session.scrollTargetParagraphId = nil
-        activeExamDocument = hit.document
+        activeExamDocument = doc
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
-            session.scrollTargetParagraphId = hit.paragraphId
+            session.scrollTargetParagraphId = targetPid
         }
     }
 
@@ -904,7 +1174,7 @@ final class LibraryStore: ExamPackSyncReloadable {
     }
 
     func openExamAtSavedSentence(_ saved: SavedExamSentence, dataStore: EnglishDataStore) {
-        guard let doc = documents.first(where: { $0.id == saved.documentId }) else { return }
+        guard let doc = resolveDocumentOnDemand(id: saved.documentId) else { return }
         activeExamNotebookSheet = nil
         selectedTab = .questionBank
         let session = examSession(for: doc, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
@@ -1008,8 +1278,7 @@ final class LibraryStore: ExamPackSyncReloadable {
         for doc in yearPapers {
             if let best = dataStore.bestAttempt(forDocument: doc.id) {
                 let secMax = sectionMaxPoints(for: doc)
-                let ratio = Double(best.correctCount) / Double(max(1, best.totalCount))
-                earned += secMax * ratio
+                earned += secMax * best.effectiveAccuracyRatio
                 attemptedMax += secMax
                 completed += 1
             }
@@ -1096,8 +1365,7 @@ final class LibraryStore: ExamPackSyncReloadable {
             for d in orderedDocs {
                 if let best = dataStore.bestAttempt(forDocument: d.id) {
                     let w = Self.cetSectionMaxPoints710(for: d)
-                    let ratio = Double(best.correctCount) / Double(max(1, best.totalCount))
-                    earned += w * ratio
+                    earned += w * best.effectiveAccuracyRatio
                     attMax += w
                     comp += 1
                 }
@@ -1776,7 +2044,7 @@ final class LibraryStore: ExamPackSyncReloadable {
             switch dataStore.targetGoal {
             case .kaoyan: return .kaoyan
             case .kaoyan2: return .kaoyan2
-            case .ielts: return .ielts
+            case .ielts, .tem: return .ielts
             case .cet, .gaokao: return (selectedExamSubject == .cet4 || selectedExamSubject == .cet6) ? selectedExamSubject : .cet6
             }
         }()
@@ -1788,7 +2056,7 @@ final class LibraryStore: ExamPackSyncReloadable {
     }
 
     func openSpotlightHit(_ hit: CorpusSpotlightHit, dataStore: EnglishDataStore) {
-        guard let doc = documents.first(where: { $0.id == hit.docId }) else { return }
+        guard let doc = resolveDocumentOnDemand(id: hit.docId) else { return }
         selectedTab = .questionBank
         let session = examSession(for: doc, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
         if let qNum = hit.questionNumber {
@@ -1807,7 +2075,7 @@ final class LibraryStore: ExamPackSyncReloadable {
     func handleDeepLinkCommand(_ cmd: EnglishDeepLinkCommand, dataStore: EnglishDataStore) {
         switch cmd {
         case .openDocument(let docId):
-            if let doc = documents.first(where: { $0.id == docId }) {
+            if let doc = resolveDocumentOnDemand(id: docId) {
                 selectedTab = .questionBank
                 activeExamDocument = doc
             }
@@ -1857,11 +2125,13 @@ final class LibraryStore: ExamPackSyncReloadable {
         let subURLs = Bundle.main.urls(forResourcesWithExtension: "json", subdirectory: "SampleBundles") ?? []
         let allBundledURLs = rootURLs + subURLs
 
-        // 0. Load lightweight pack_manifest.json (< 160 KB) for instant counts across all subjects
+        // 0. Load lightweight pack_manifest.json (< 160 KB) for instant counts & persistent FTS5 fingerprint
         if let mURL = allBundledURLs.first(where: { $0.lastPathComponent == "pack_manifest.json" }),
            let mData = try? Data(contentsOf: mURL),
            let manifest = try? JSONDecoder().decode(PackManifestFile.self, from: mData) {
             self.manifestEntries = manifest.packs
+            let docSum = manifest.packs.reduce(0) { $0 + $1.documentCount }
+            self.activeManifestFingerprint = "\(manifest.version)|\(manifest.packs.count)|\(docSum)"
         }
 
         var externalURLs: [URL] = []
@@ -1923,6 +2193,11 @@ final class LibraryStore: ExamPackSyncReloadable {
             if lhs.year != rhs.year { return lhs.year > rhs.year }
             return lhs.sectionOrder < rhs.sectionOrder
         }
+
+        // Stream-index all pack JSONs into persistent SQLite FTS5 once per manifest version without keeping deferred subjects in RAM!
+        let allCleanPackURLs = cleanExternal + cleanBundled
+        let fp = activeManifestFingerprint.isEmpty ? "packs_\(allCleanPackURLs.count)" : activeManifestFingerprint
+        CorpusFTSIndexService.shared.indexPackURLsInBackgroundIfNeeded(packURLs: allCleanPackURLs, fingerprint: fp)
     }
 
     /// Decodes a single subject's deferred packs on demand when the user selects that subject.
@@ -1987,7 +2262,7 @@ final class LibraryStore: ExamPackSyncReloadable {
                 return lhs.sectionOrder < rhs.sectionOrder
             }
         }
-        CorpusFTSIndexService.shared.indexDocumentsInBackgroundIfNeeded(documents)
+        CorpusFTSIndexService.shared.indexDocumentsInBackgroundIfNeeded(documents, fingerprint: activeManifestFingerprint)
     }
 
     @discardableResult

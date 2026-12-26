@@ -75,9 +75,14 @@ final class ExamSessionController {
     var isDownloadingMirrorAudio: Bool = false
     var mirrorAudioError: String?
 
-    // Answer Sheet Matrix, Blind-Spot Harvester & 350ms Debounced Writing Spellcheck Cache
+    // Answer Sheet Matrix, Blind-Spot Harvester, In-Passage Search (⌘F), Subjective Rubric & 350ms Debounced Writing Spellcheck Cache
     var showingAnswerSheetMatrix: Bool = false
     var blindSpotDismissed: Bool = false
+    var showingPassageSearch: Bool = false
+    var passageSearchQuery: String = ""
+    var passageSearchCurrentIndex: Int = 0
+    var subjectiveRubricChecks: [Int: Set<String>] = [:]
+    private var subjectiveRubricLatestRatio: [Int: Double] = [:]
     var debouncedSpellingIssuesByQ: [Int: [WritingSpellingIssue]] = [:]
     private var spellcheckTask: Task<Void, Never>?
     private var undoToastTask: Task<Void, Never>?
@@ -97,6 +102,20 @@ final class ExamSessionController {
         set { clock.timerActive = newValue }
     }
 
+    static func isListeningDocument(_ document: ArticleDocument) -> Bool {
+        (document.audioFilename?.isEmpty == false)
+            || document.sectionBadge.hasPrefix("L")
+            || document.sectionBadge == "听"
+            || document.questionTypeGroup.contains("听力")
+    }
+
+    static func effectiveAudioFilename(for document: ArticleDocument) -> String {
+        if let name = document.audioFilename, !name.isEmpty {
+            return name
+        }
+        return "virtual_\(document.id).mp3"
+    }
+
     init(document: ArticleDocument, useSerif: Bool = true, restoredDraft: InProgressExamDraft? = nil) {
         let restoredElapsed = restoredDraft?.elapsedSeconds ?? 0
         self.clock = ExamClockState(
@@ -104,16 +123,28 @@ final class ExamSessionController {
             restoredElapsedSeconds: restoredElapsed
         )
         self.useSerifTypography = useSerif
+        let firstQ = document.allQuestions.first?.number ?? 1
+        self.currentQuestionNumber = firstQ
         if let restoredDraft {
             self.userAnswers = restoredDraft.userAnswers
             self.subjectiveDrafts = restoredDraft.subjectiveDrafts
             self.flaggedQuestions = restoredDraft.flaggedQuestions
             self.wordBankPOSTags = restoredDraft.wordBankPOSTags
+            self.subjectiveRubricChecks = restoredDraft.subjectiveRubricChecks
+            let isWritingSec = document.sectionName.contains("写作") || document.sectionName.contains("Writing") || document.id.contains("writing") || document.sectionBadge.hasPrefix("W") || document.sectionBadge == "作"
+            for (qNum, checked) in restoredDraft.subjectiveRubricChecks where !checked.isEmpty {
+                if let q = document.allQuestions.first(where: { $0.number == qNum }) {
+                    let tot = max(1, WritingKeyPhraseEvaluator.extractRubricPoints(from: q.explanation, isWriting: isWritingSec).count)
+                    self.subjectiveRubricLatestRatio[qNum] = min(1.0, max(0.0, Double(checked.count) / Double(tot)))
+                }
+            }
         }
-        let firstQ = document.allQuestions.first?.number ?? 1
-        self.currentQuestionNumber = firstQ
-        if let audioFile = document.audioFilename, !audioFile.isEmpty {
-            self.audioPlayer.prepareIfNeeded(filename: audioFile)
+        if Self.isListeningDocument(document) {
+            self.audioPlayer.prepareIfNeeded(
+                filename: Self.effectiveAudioFilename(for: document),
+                paperTitle: "\(document.displayYearOrBookLabel) · \(document.sectionName)",
+                document: document
+            )
         }
         if document.sectionBadge == "完" || document.sectionBadge == "B" || document.sectionBadge == "译" {
             if let q = document.allQuestions.first {
@@ -124,7 +155,7 @@ final class ExamSessionController {
 
     func currentDraftSnapshot() -> InProgressExamDraft? {
         guard !isSubmitted else { return nil }
-        if userAnswers.isEmpty && subjectiveDrafts.isEmpty && flaggedQuestions.isEmpty && wordBankPOSTags.isEmpty {
+        if userAnswers.isEmpty && subjectiveDrafts.isEmpty && flaggedQuestions.isEmpty && wordBankPOSTags.isEmpty && subjectiveRubricChecks.isEmpty {
             return nil
         }
         return InProgressExamDraft(
@@ -132,9 +163,87 @@ final class ExamSessionController {
             subjectiveDrafts: subjectiveDrafts,
             flaggedQuestions: flaggedQuestions,
             wordBankPOSTags: wordBankPOSTags,
+            subjectiveRubricChecks: subjectiveRubricChecks,
             elapsedSeconds: clock.elapsedSeconds,
             updatedAt: .now
         )
+    }
+
+    func subjectiveRubricRatio(for questionNumber: Int) -> Double? {
+        subjectiveRubricLatestRatio[questionNumber]
+    }
+
+    func toggleSubjectiveRubricPoint(
+        _ pointId: String,
+        totalPoints: Int,
+        for questionNumber: Int,
+        documentId: String,
+        dataStore: EnglishDataStore?
+    ) {
+        var set = subjectiveRubricChecks[questionNumber] ?? []
+        if set.contains(pointId) {
+            set.remove(pointId)
+        } else {
+            set.insert(pointId)
+        }
+        if set.isEmpty {
+            subjectiveRubricChecks.removeValue(forKey: questionNumber)
+            subjectiveRubricLatestRatio.removeValue(forKey: questionNumber)
+            dataStore?.setSubjectiveRubricRatio(documentId: documentId, questionNumber: questionNumber, ratio: nil)
+        } else {
+            subjectiveRubricChecks[questionNumber] = set
+            let ratio = min(1.0, max(0.0, Double(set.count) / Double(max(1, totalPoints))))
+            subjectiveRubricLatestRatio[questionNumber] = ratio
+            dataStore?.setSubjectiveRubricRatio(documentId: documentId, questionNumber: questionNumber, ratio: ratio)
+        }
+        dataStore?.saveInProgressExam(documentId: documentId, draft: currentDraftSnapshot())
+    }
+
+    // MARK: - In-Passage Keyword Search (⌘F)
+
+    func matchingParagraphIds(in document: ArticleDocument) -> [String] {
+        let q = passageSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return [] }
+        return document.paragraphs.compactMap { para in
+            let enText = para.sentences.map(\.text).joined(separator: " ").lowercased()
+            if enText.contains(q) { return para.id }
+            if translationMode == .visible && para.translation.lowercased().contains(q) {
+                return para.id
+            }
+            return nil
+        }
+    }
+
+    func togglePassageSearch() {
+        showingPassageSearch.toggle()
+        if !showingPassageSearch {
+            passageSearchQuery = ""
+            passageSearchCurrentIndex = 0
+        }
+    }
+
+    func updatePassageSearchQuery(_ query: String, in document: ArticleDocument) {
+        passageSearchQuery = query
+        passageSearchCurrentIndex = 0
+        let hits = matchingParagraphIds(in: document)
+        if let first = hits.first {
+            scrollTargetParagraphId = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+                self.scrollTargetParagraphId = first
+            }
+        }
+    }
+
+    func stepPassageSearch(delta: Int, in document: ArticleDocument) {
+        let hits = matchingParagraphIds(in: document)
+        guard !hits.isEmpty else { return }
+        let next = (passageSearchCurrentIndex + delta + hits.count) % hits.count
+        passageSearchCurrentIndex = next
+        let target = hits[next]
+        scrollTargetParagraphId = nil
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) {
+            self.scrollTargetParagraphId = target
+        }
     }
 
     /// Unified answer mutation entry point — replaces 19 scattered saveInProgressExam blocks and auto-debounces disk I/O!
@@ -230,6 +339,8 @@ final class ExamSessionController {
     func resetSession(document: ArticleDocument) {
         userAnswers = [:]
         subjectiveDrafts = [:]
+        subjectiveRubricChecks = [:]
+        subjectiveRubricLatestRatio = [:]
         revealedQuestionNumbers = []
         flaggedQuestions = []
         revealedParagraphIds = []
@@ -577,10 +688,12 @@ struct ExamSplitWorkspaceView: View {
             let defaultMobile: Double = (layoutKey == "writing") ? 0.56 : 0.50
             session.leftSplitRatio = CGFloat(dataStore.splitRatio(forKey: "wide_\(layoutKey)", defaultValue: defaultWide))
             session.mobileDockRatio = CGFloat(dataStore.splitRatio(forKey: "mobile_\(layoutKey)", defaultValue: defaultMobile))
-            if let audioName = document.audioFilename, !audioName.isEmpty {
+            if ExamSessionController.isListeningDocument(document) {
                 session.audioPlayer.prepareIfNeeded(
-                    filename: audioName,
-                    paperTitle: "\(document.displayYearOrBookLabel) · \(document.sectionName)"
+                    filename: ExamSessionController.effectiveAudioFilename(for: document),
+                    paperTitle: "\(document.displayYearOrBookLabel) · \(document.sectionName)",
+                    document: document,
+                    accent: dataStore.pronunciationAccent
                 )
             }
         }
@@ -711,7 +824,7 @@ struct ExamSplitWorkspaceView: View {
             }
             .buttonStyle(.plain)
 
-            let hasActiveTool = session.freehandInk.isDrawingEnabled || session.cleanRetakeMode || session.showThoughtGroupChunks
+            let hasActiveTool = session.freehandInk.isDrawingEnabled || session.cleanRetakeMode || session.showThoughtGroupChunks || session.showingPassageSearch
             Button {
                 session.showingToolboxPopover.toggle()
             } label: {
@@ -796,8 +909,19 @@ struct ExamSplitWorkspaceView: View {
                     .font(.system(size: 14, weight: .bold))
                     .foregroundStyle(EnglishPalette.ink)
 
-                // Quick Toggles Row (Ink / Thought-Group / Split Axis / Protected Clean Retake)
+                // Quick Toggles Row (Search / Ink / Thought-Group / Split Axis / Protected Clean Retake)
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 7), GridItem(.flexible(), spacing: 7)], spacing: 7) {
+                    toolboxToggleButton(
+                        icon: "magnifyingglass",
+                        title: session.showingPassageSearch ? "页内查找 · 开" : "页内查找 (⌘F)",
+                        isActive: session.showingPassageSearch
+                    ) {
+                        withAnimation(EnglishMotion.snappy) {
+                            session.togglePassageSearch()
+                        }
+                        session.showingToolboxPopover = false
+                    }
+
                     toolboxToggleButton(
                         icon: "pencil.tip",
                         title: session.freehandInk.isDrawingEnabled ? "手写圈画 · 开" : "手写圈画",
@@ -1000,16 +1124,50 @@ struct ExamSplitWorkspaceView: View {
         .frame(width: 318)
     }
 
-    private var gradedScore: (correct: Int, total: Int) {
+    private var gradedScore: (correct: Int, total: Int, weightedRatio: Double) {
         let questions = orderedQuestions
-        let correct = questions.filter {
-            AnswerEvaluator.isCorrect(userAnswer: session.userAnswers[$0.number] ?? "", acceptedAnswers: $0.acceptedAnswers)
-        }.count
-        return (correct, questions.count)
+        guard !questions.isEmpty else { return (0, 0, 0) }
+        var correct = 0
+        var earnedUnits = 0.0
+        for q in questions {
+            let grpType = document.group(forQuestionNumber: q.number)?.type ?? .singleChoice
+            if grpType == .subjective {
+                let draft = (session.subjectiveDrafts[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+                if let rubricRatio = session.subjectiveRubricRatio(for: q.number) ?? dataStore.subjectiveRubricRatio(documentId: document.id, questionNumber: q.number) {
+                    earnedUnits += rubricRatio
+                    if rubricRatio >= 0.5 { correct += 1 }
+                } else if !draft.isEmpty {
+                    let eval = WritingKeyPhraseEvaluator.evaluate(draft: draft, explanation: q.explanation)
+                    let autoRatio = eval.totalTracked > 0
+                        ? min(0.95, max(0.55, 0.52 + 0.43 * (Double(eval.hitPhrases.count) / Double(eval.totalTracked))))
+                        : 0.72
+                    earnedUnits += autoRatio
+                    correct += 1
+                } else if AnswerEvaluator.isCorrect(userAnswer: session.userAnswers[q.number] ?? "", acceptedAnswers: q.acceptedAnswers) {
+                    earnedUnits += 0.75
+                    correct += 1
+                }
+            } else {
+                if AnswerEvaluator.isCorrect(userAnswer: session.userAnswers[q.number] ?? "", acceptedAnswers: q.acceptedAnswers) {
+                    earnedUnits += 1.0
+                    correct += 1
+                }
+            }
+        }
+        let ratio = min(1.0, max(0.0, earnedUnits / Double(questions.count)))
+        return (correct, questions.count, ratio)
     }
 
     private func submitExam() {
         session.clock.timerActive = false
+        for grp in document.questionGroups where grp.type == .subjective {
+            for q in grp.questions {
+                if (session.userAnswers[q.number] ?? "").isEmpty,
+                   !(session.subjectiveDrafts[q.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    session.userAnswers[q.number] = "[mastered]"
+                }
+            }
+        }
         session.isSubmitted = true
         session.translationMode = .visible
         let score = gradedScore
@@ -1022,7 +1180,8 @@ struct ExamSplitWorkspaceView: View {
             correctCount: score.correct,
             totalCount: score.total,
             answers: session.userAnswers,
-            practiceKind: wasStrictMock ? .strictTimedMock : .instantStudy
+            practiceKind: wasStrictMock ? .strictTimedMock : .instantStudy,
+            weightedScoreRatio: score.weightedRatio
         )
         dataStore.recordAttempt(record)
 
@@ -1056,8 +1215,8 @@ struct ExamWorkspaceSplitBodyView: View {
             let isWideLayout = canUseWideSplit && session.preferSideBySideOnWideScreen
 
             VStack(spacing: 0) {
-                if let audioName = document.audioFilename, !audioName.isEmpty {
-                    listeningAudioControlBar(audioFilename: audioName)
+                if ExamSessionController.isListeningDocument(document) {
+                    listeningAudioControlBar(audioFilename: ExamSessionController.effectiveAudioFilename(for: document))
                     if studyAidsUnlocked && session.dictationStudio.isExpanded {
                         ListeningDictationStudioPanel(document: document, session: session)
                     }
@@ -1246,6 +1405,10 @@ struct ExamWorkspaceSplitBodyView: View {
                 }
                 .buttonStyle(.plain)
 
+                if ap.isVirtualDialogueMode {
+                    EnglishPlainMetaText(text: "离线多声线", highlight: true)
+                }
+
                 if policy.isFullMockAutoSequencing && !session.isSubmitted {
                     EnglishPlainMetaText(text: "播完自动切节", highlight: true)
                 }
@@ -1343,6 +1506,14 @@ struct ExamWorkspaceSplitBodyView: View {
         .overlay(alignment: .top) { Divider() }
         .overlay(alignment: .bottom) { Divider() }
         .contentShape(Rectangle())
+        .englishResizeCursor(horizontal: false)
+        .onTapGesture(count: 2) {
+            let resetVal: CGFloat = (document.sectionLayoutKey == "writing") ? 0.56 : 0.50
+            withAnimation(EnglishMotion.snappy) {
+                session.mobileDockRatio = resetVal
+            }
+            dataStore.setSplitRatio(forKey: "mobile_\(document.sectionLayoutKey)", ratio: Double(resetVal))
+        }
         .gesture(
             DragGesture(coordinateSpace: .global)
                 .onChanged { value in
@@ -1389,6 +1560,14 @@ struct ExamWorkspaceSplitBodyView: View {
                     .frame(width: 3, height: 34)
             }
             .contentShape(Rectangle())
+            .englishResizeCursor(horizontal: true)
+            .onTapGesture(count: 2) {
+                let resetVal: CGFloat = (document.sectionLayoutKey == "writing") ? 0.46 : 0.52
+                withAnimation(EnglishMotion.snappy) {
+                    session.leftSplitRatio = resetVal
+                }
+                dataStore.setSplitRatio(forKey: "wide_\(document.sectionLayoutKey)", ratio: Double(resetVal))
+            }
             .gesture(
                 DragGesture(coordinateSpace: .global)
                     .onChanged { value in
@@ -2506,6 +2685,13 @@ struct ExamWorkspaceSplitBodyView: View {
 
         ZStack {
             if studyAidsUnlocked {
+                Button("") {
+                    withAnimation(EnglishMotion.snappy) {
+                        session.togglePassageSearch()
+                    }
+                }
+                .keyboardShortcut("f", modifiers: [.command])
+
                 Button("") {
                     session.translationMode = session.translationMode.nextMode
                 }

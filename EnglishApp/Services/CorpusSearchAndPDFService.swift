@@ -52,10 +52,11 @@ struct CorpusSpotlightHit: Identifiable, Hashable, Sendable {
 final class CorpusFTSIndexService: @unchecked Sendable {
     static let shared = CorpusFTSIndexService()
 
-    private let queue = DispatchQueue(label: "com.anymoice.english.fts5.v120", qos: .utility)
+    private let queue = DispatchQueue(label: "com.anymoice.english.fts5.v150", qos: .utility)
     private let lock = NSLock()
     private let dbURL: URL
     private var indexedDocCount: Int = 0
+    private var storedFingerprint: String = ""
     private var isIndexing: Bool = false
 
     init(customDatabaseURL: URL? = nil) {
@@ -66,9 +67,11 @@ final class CorpusFTSIndexService: @unchecked Sendable {
                 ?? FileManager.default.temporaryDirectory
             let folder = base.appendingPathComponent("English", isDirectory: true)
             try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            self.dbURL = folder.appendingPathComponent("corpus_fts_v120.sqlite")
+            self.dbURL = folder.appendingPathComponent("corpus_fts_v150.sqlite")
         }
-        self.indexedDocCount = Self.readStoredDocCount(at: dbURL)
+        let meta = Self.readStoredMeta(at: dbURL)
+        self.indexedDocCount = meta.docCount
+        self.storedFingerprint = meta.fingerprint
     }
 
     var readyDocumentCount: Int {
@@ -77,34 +80,75 @@ final class CorpusFTSIndexService: @unchecked Sendable {
         return indexedDocCount
     }
 
-    private static func readStoredDocCount(at url: URL) -> Int {
-        guard FileManager.default.fileExists(atPath: url.path) else { return 0 }
+    var activeManifestFingerprint: String {
+        lock.lock()
+        defer { lock.unlock() }
+        return storedFingerprint
+    }
+
+    private static func readStoredMeta(at url: URL) -> (docCount: Int, fingerprint: String) {
+        guard FileManager.default.fileExists(atPath: url.path) else { return (0, "") }
         var db: OpaquePointer?
         guard sqlite3_open_v2(url.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db else {
             if let db { sqlite3_close(db) }
-            return 0
+            return (0, "")
         }
         defer { sqlite3_close(db) }
         var stmt: OpaquePointer?
-        let sql = "SELECT val FROM index_meta WHERE key = 'doc_count' LIMIT 1;"
-        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { return 0 }
+        let sql = "SELECT key, val FROM index_meta;"
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { return (0, "") }
         defer { sqlite3_finalize(stmt) }
-        if sqlite3_step(stmt) == SQLITE_ROW, let cStr = sqlite3_column_text(stmt, 0) {
-            return Int(String(cString: cStr)) ?? 0
+        var count = 0
+        var fp = ""
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let k = sqlite3_column_text(stmt, 0).map { String(cString: $0) } ?? ""
+            let v = sqlite3_column_text(stmt, 1).map { String(cString: $0) } ?? ""
+            if k == "doc_count" { count = Int(v) ?? 0 }
+            else if k == "manifest_fingerprint" { fp = v }
         }
-        return 0
+        return (count, fp)
     }
 
-    /// Synchronously builds FTS5 index (used in CLI verification tests) or schedules background indexing in UI.
-    func indexDocumentsSynchronously(_ documents: [ArticleDocument]) {
+    /// Synchronously builds FTS5 index (used in CLI verification tests).
+    func indexDocumentsSynchronously(_ documents: [ArticleDocument], fingerprint: String = "cli_sync") {
         guard !documents.isEmpty else { return }
-        buildIndexOnCurrentThread(documents)
+        buildIndexOnCurrentThread(documents: documents, packURLs: nil, fingerprint: fingerprint)
     }
 
-    func indexDocumentsInBackgroundIfNeeded(_ documents: [ArticleDocument]) {
+    /// Synchronously stream-indexes pack JSON URLs (used in CLI verification tests).
+    func indexPackURLsSynchronously(packURLs: [URL], fingerprint: String = "cli_url_sync") {
+        guard !packURLs.isEmpty else { return }
+        buildIndexOnCurrentThread(documents: nil, packURLs: packURLs, fingerprint: fingerprint)
+    }
+
+    /// Streams all pack JSON URLs one-by-one into persistent FTS5 without hydrating all 5 subjects into RAM,
+    /// skipping rebuild completely (`0ms`) when `manifest_fingerprint` already matches!
+    func indexPackURLsInBackgroundIfNeeded(packURLs: [URL], fingerprint: String) {
+        guard !packURLs.isEmpty, !fingerprint.isEmpty else { return }
+        lock.lock()
+        if isIndexing || (storedFingerprint == fingerprint && indexedDocCount > 0) {
+            lock.unlock()
+            return
+        }
+        isIndexing = true
+        lock.unlock()
+
+        let urlsCopy = packURLs
+        queue.async { [weak self] in
+            guard let self else { return }
+            self.buildIndexOnCurrentThread(documents: nil, packURLs: urlsCopy, fingerprint: fingerprint)
+            self.lock.lock()
+            self.isIndexing = false
+            self.lock.unlock()
+        }
+    }
+
+    func indexDocumentsInBackgroundIfNeeded(_ documents: [ArticleDocument], fingerprint: String = "") {
         guard !documents.isEmpty else { return }
         lock.lock()
-        if isIndexing || indexedDocCount == documents.count {
+        if isIndexing
+            || (!fingerprint.isEmpty && storedFingerprint == fingerprint && indexedDocCount > 0)
+            || (fingerprint.isEmpty && indexedDocCount >= documents.count) {
             lock.unlock()
             return
         }
@@ -114,14 +158,18 @@ final class CorpusFTSIndexService: @unchecked Sendable {
         let snapshot = documents
         queue.async { [weak self] in
             guard let self else { return }
-            self.buildIndexOnCurrentThread(snapshot)
+            self.buildIndexOnCurrentThread(documents: snapshot, packURLs: nil, fingerprint: fingerprint)
             self.lock.lock()
             self.isIndexing = false
             self.lock.unlock()
         }
     }
 
-    private func buildIndexOnCurrentThread(_ documents: [ArticleDocument]) {
+    private func buildIndexOnCurrentThread(
+        documents: [ArticleDocument]?,
+        packURLs: [URL]?,
+        fingerprint: String
+    ) {
         var db: OpaquePointer?
         guard sqlite3_open(dbURL.path, &db) == SQLITE_OK, let db else {
             if let db { sqlite3_close(db) }
@@ -181,7 +229,7 @@ final class CorpusFTSIndexService: @unchecked Sendable {
             _ = sqlite3_step(stmt)
         }
 
-        for doc in documents {
+        func indexSingleDocument(_ doc: ArticleDocument) {
             let badge = "\(doc.displayYearOrBookLabel) \(doc.sourceType.badgeTitle) · \(doc.sectionName)"
             let subjRaw = doc.sourceType.rawValue
             for para in doc.paragraphs {
@@ -232,15 +280,136 @@ final class CorpusFTSIndexService: @unchecked Sendable {
                 }
             }
         }
+
+        var totalIndexedDocs = 0
+        var seenDocIds = Set<String>()
+
+        if let documents {
+            for doc in documents where !seenDocIds.contains(doc.id) {
+                seenDocIds.insert(doc.id)
+                indexSingleDocument(doc)
+                totalIndexedDocs += 1
+            }
+        } else if let packURLs {
+            let decoder = JSONDecoder()
+            for url in packURLs {
+                autoreleasepool {
+                    guard let data = try? Data(contentsOf: url) else { return }
+                    if let arr = try? decoder.decode([ArticleDocument].self, from: data) {
+                        for d in arr where !seenDocIds.contains(d.id) {
+                            seenDocIds.insert(d.id)
+                            indexSingleDocument(d)
+                            totalIndexedDocs += 1
+                        }
+                    } else if let single = try? decoder.decode(ArticleDocument.self, from: data),
+                              !seenDocIds.contains(single.id) {
+                        seenDocIds.insert(single.id)
+                        indexSingleDocument(single)
+                        totalIndexedDocs += 1
+                    }
+                }
+            }
+        }
+
         sqlite3_finalize(stmt)
 
-        let metaSQL = "INSERT OR REPLACE INTO index_meta (key, val) VALUES ('doc_count', '\(documents.count)');"
+        let safeFP = fingerprint.replacingOccurrences(of: "'", with: "")
+        let metaSQL = """
+        INSERT OR REPLACE INTO index_meta (key, val) VALUES ('doc_count', '\(totalIndexedDocs)');
+        INSERT OR REPLACE INTO index_meta (key, val) VALUES ('manifest_fingerprint', '\(safeFP)');
+        """
         sqlite3_exec(db, metaSQL, nil, nil, nil)
         sqlite3_exec(db, "COMMIT;", nil, nil, nil)
 
         lock.lock()
-        indexedDocCount = documents.count
+        indexedDocCount = totalIndexedDocs
+        storedFingerprint = fingerprint
         lock.unlock()
+    }
+
+    /// Sub-2ms SQLite FTS5 inflection-aware concordance query — never forces 5-subject RAM hydration!
+    func searchLemmaConcordance(lemma rawLemma: String, limit: Int = 8) -> [CorpusSpotlightHit]? {
+        guard readyDocumentCount > 0, FileManager.default.fileExists(atPath: dbURL.path) else {
+            return nil
+        }
+        let base = rawLemma
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .replacingOccurrences(of: "\"", with: "")
+        guard base.count >= 2, base.allSatisfy({ $0.isASCII }) else {
+            return nil
+        }
+
+        var db: OpaquePointer?
+        guard sqlite3_open_v2(dbURL.path, &db, SQLITE_OPEN_READONLY, nil) == SQLITE_OK, let db else {
+            if let db { sqlite3_close(db) }
+            return nil
+        }
+        defer { sqlite3_close(db) }
+
+        let ftsExpr: String
+        if base.contains(" ") {
+            ftsExpr = "\"\(base)\""
+        } else {
+            var forms: [String] = [
+                "\"\(base)\"", "\"\(base)s\"", "\"\(base)es\"",
+                "\"\(base)ed\"", "\"\(base)ing\"", "\"\(base)er\"", "\"\(base)ers\""
+            ]
+            if base.hasSuffix("e") && base.count > 3 {
+                let st = String(base.dropLast())
+                forms.append("\"\(st)ed\"")
+                forms.append("\"\(st)ing\"")
+                forms.append("\"\(base)d\"")
+                forms.append("\"\(base)r\"")
+                forms.append("\"\(base)rs\"")
+            } else if base.hasSuffix("y") && base.count > 3 {
+                let st = String(base.dropLast())
+                forms.append("\"\(st)ies\"")
+                forms.append("\"\(st)ied\"")
+            }
+            ftsExpr = forms.joined(separator: " OR ")
+        }
+
+        let fetchLimit = min(160, limit * 5)
+        let sql = "SELECT doc_id, para_id, sent_id, kind, subject_raw, badge, content, translation FROM corpus_fts WHERE corpus_fts MATCH ? LIMIT ?;"
+        var stmt: OpaquePointer?
+        guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK, let stmt else { return nil }
+        defer { sqlite3_finalize(stmt) }
+        sqlite3_bind_text(stmt, 1, ftsExpr, -1, SQLITE_TRANSIENT_V120)
+        sqlite3_bind_int(stmt, 2, Int32(fetchLimit))
+
+        var hits: [CorpusSpotlightHit] = []
+        var idx = 0
+        let stemCheck = String(base.prefix(max(2, base.count - 1)))
+        while sqlite3_step(stmt) == SQLITE_ROW {
+            let kindStr = sqlite3_column_text(stmt, 3).map { String(cString: $0) } ?? ""
+            guard kindStr == "sentence" else { continue }
+            let content = sqlite3_column_text(stmt, 6).map { String(cString: $0) } ?? ""
+            guard content.lowercased().contains(stemCheck) else { continue }
+            let docId = sqlite3_column_text(stmt, 0).map { String(cString: $0) } ?? ""
+            let paraId = sqlite3_column_text(stmt, 1).map { String(cString: $0) } ?? ""
+            let sentId = sqlite3_column_text(stmt, 2).map { String(cString: $0) } ?? ""
+            let subjRaw = sqlite3_column_text(stmt, 4).map { String(cString: $0) } ?? ""
+            let badge = sqlite3_column_text(stmt, 5).map { String(cString: $0) } ?? ""
+            let trans = sqlite3_column_text(stmt, 7).map { String(cString: $0) } ?? ""
+            idx += 1
+            hits.append(
+                CorpusSpotlightHit(
+                    id: "\(docId)|fts_conc|\(sentId)|\(idx)",
+                    docId: docId,
+                    paragraphId: paraId.isEmpty ? nil : paraId,
+                    sentenceId: sentId.isEmpty ? nil : sentId,
+                    questionNumber: nil,
+                    kind: .sentence,
+                    subjectBadge: subjRaw,
+                    paperBadge: badge,
+                    primaryText: content,
+                    secondaryText: trans
+                )
+            )
+            if hits.count >= limit { break }
+        }
+        return hits
     }
 
     func search(

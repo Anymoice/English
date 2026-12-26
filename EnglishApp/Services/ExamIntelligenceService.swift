@@ -64,6 +64,12 @@ struct KeyPhraseCheckResult: Sendable {
     }
 }
 
+struct SubjectiveRubricPoint: Identifiable, Hashable, Sendable {
+    let id: String
+    let label: String
+    let detail: String
+}
+
 enum WritingKeyPhraseEvaluator {
     private static let stopWords: Set<String> = [
         "there", "their", "these", "those", "which", "where", "while", "about", "after",
@@ -73,6 +79,55 @@ enum WritingKeyPhraseEvaluator {
         "essay", "write", "words", "passage", "paragraph", "according", "directions",
         "chinese", "english", "translate", "translation", "model", "sample", "answer"
     ]
+
+    static func extractRubricPoints(from explanation: String, isWriting: Bool) -> [SubjectiveRubricPoint] {
+        var points: [SubjectiveRubricPoint] = []
+        let lines = explanation
+            .components(separatedBy: .newlines)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+
+        // Extract numbered or bulleted scoring/analysis points if present
+        for line in lines {
+            let stripped = line.replacingOccurrences(
+                of: "^(?:[0-9]{1,2}[.、）)]|[①②③④⑤⑥]|[-•*])\\s*",
+                with: "",
+                options: .regularExpression
+            )
+            if stripped != line && stripped.count >= 8 && stripped.count <= 110 {
+                let idx = points.count + 1
+                points.append(
+                    SubjectiveRubricPoint(
+                        id: "pt_\(idx)",
+                        label: "采分点 \(idx)",
+                        detail: stripped
+                    )
+                )
+                if points.count >= 5 { break }
+            }
+        }
+
+        if points.count < 3 {
+            let targetExprs = extractTargetExpressions(from: explanation)
+            let exprHint = targetExprs.prefix(3).joined(separator: " / ")
+            if isWriting {
+                points = [
+                    SubjectiveRubricPoint(id: "w_1", label: "切题与任务覆盖", detail: "完整回应题干全部指令要点，核心立场清晰且无偏题遗漏"),
+                    SubjectiveRubricPoint(id: "w_2", label: "段落推进与衔接", detail: "具备总-分-总清晰层次，恰当运用让步、因果或对比逻辑连接词"),
+                    SubjectiveRubricPoint(id: "w_3", label: "高阶词伙命中", detail: exprHint.isEmpty ? "准确运用至少 3 组学术动词搭配与书面同义替换" : "灵活运用核心表达（如 \(exprHint)）"),
+                    SubjectiveRubricPoint(id: "w_4", label: "句法多样与零硬伤", detail: "兼具定语/状语从句或非谓语结构，主谓一致与时态拼写准确")
+                ]
+            } else {
+                points = [
+                    SubjectiveRubricPoint(id: "t_1", label: "主干句架切分", detail: "准确识别长难句主谓宾主干，语序重组自然且符合中文/英文习惯"),
+                    SubjectiveRubricPoint(id: "t_2", label: "修饰与从句转换", detail: "定语、状语从句及后置介词短语逻辑关系顺畅，无漏译错译"),
+                    SubjectiveRubricPoint(id: "t_3", label: "核心术语与词伙", detail: exprHint.isEmpty ? "专有名词、核心抽象名词与动词词伙选词地道" : "准确译出关键表达（如 \(exprHint)）"),
+                    SubjectiveRubricPoint(id: "t_4", label: "时态语态与规范", detail: "时态、被动语态转换及单复数冠词零语法硬伤")
+                ]
+            }
+        }
+        return points
+    }
 
     static func extractTargetExpressions(from explanation: String) -> [String] {
         var candidates: [String] = []
@@ -503,7 +558,15 @@ private extension AVAudioRecorder {
     }
 }
 
-// MARK: - 4. Widget Shared Snapshot & NSUbiquitousKeyValueStore Real-Time Bridge
+// MARK: - 4. Interactive & Lock-Screen Widget Shared Snapshot + NSUbiquitousKeyValueStore Bridge
+
+struct WidgetWordCardItem: Codable, Hashable, Sendable {
+    let lemma: String
+    let phonetic: String
+    let definition: String
+    let clozeSentence: String
+    let sourceBadge: String
+}
 
 struct EnglishWidgetSharedPayload: Codable, Sendable {
     let updatedAt: Date
@@ -518,11 +581,14 @@ struct EnglishWidgetSharedPayload: Codable, Sendable {
     let featuredClozeSentence: String
     let featuredSourceBadge: String
     let recent28Heatmap: [Int]
+    var featuredPool: [WidgetWordCardItem]? = nil
 }
 
 enum WidgetAndKVSSyncBridge {
     static let appGroupSuite = "group.com.anymoice.english"
     static let widgetPayloadKey = "English.widgetPayload.v1"
+    static let widgetPoolIndexKey = "English.widgetPoolIndex.v1"
+    static let widgetMasteredLemmasKey = "English.widgetMasteredLemmas.v1"
     static let kvsSnapshotKey = "English.kvsLightweightSync.v1"
 
     struct KVSLightweightRecord: Codable, Sendable {
@@ -535,9 +601,19 @@ enum WidgetAndKVSSyncBridge {
         let dismissedWrongQuestionKeys: [String]
     }
 
+    private static func makeMaskedCloze(sentence: String, lemma: String) -> String {
+        let prefixLen = max(3, lemma.count - 1)
+        let stem = String(lemma.prefix(prefixLen))
+        return sentence.replacingOccurrences(
+            of: "(?i)\\b" + NSRegularExpression.escapedPattern(for: stem) + "[a-z]*",
+            with: "______",
+            options: .regularExpression
+        ).replacingOccurrences(of: "\n", with: " ")
+    }
+
     @MainActor
     static func publishFromDataStore(_ store: EnglishDataStore) {
-        // 1. Build Widget Payload (stored in both standard & App Group UserDefaults)
+        let groupDefaults = UserDefaults(suiteName: appGroupSuite)
         let cal = Calendar.current
         let today = Date()
         let heat28: [Int] = (0..<28).reversed().map { off in
@@ -548,18 +624,65 @@ enum WidgetAndKVSSyncBridge {
             max(0, cal.dateComponents([.day], from: cal.startOfDay(for: today), to: cal.startOfDay(for: target)).day ?? 0)
         }
 
-        let sampleWord = store.collectedWords.first
-        let lemma = sampleWord?.lemma ?? "resilience"
-        let phonetic = sampleWord?.phonetic ?? "/rɪˈzɪliəns/"
-        let definition = sampleWord?.briefDefinition ?? "n. 韧性；恢复力；适应逆境的能力"
-        let rawSent = sampleWord?.occurrences.first?.sentenceText
-            ?? "Psychological resilience enables individuals to adapt constructively to unexpected academic challenges."
-        let source = sampleWord?.occurrences.first?.sourceTitle ?? "剑雅与考研高频学术核心词"
-        let masked = rawSent.replacingOccurrences(
-            of: "(?i)\\b" + NSRegularExpression.escapedPattern(for: String(lemma.prefix(max(3, lemma.count - 1)))) + "[a-z]*",
-            with: "______",
-            options: .regularExpression
-        )
+        let pendingWidgetMastered = Set(groupDefaults?.stringArray(forKey: widgetMasteredLemmasKey) ?? [])
+
+        var pool: [WidgetWordCardItem] = []
+        var seenLemmas = Set<String>()
+
+        for cw in store.collectedWords where !cw.isMastered && !pendingWidgetMastered.contains(cw.lemma.lowercased()) {
+            let low = cw.lemma.lowercased()
+            guard !seenLemmas.contains(low) else { continue }
+            seenLemmas.insert(low)
+            let rawSent = cw.occurrences.first?.sentenceText ?? cw.examples.first?.en ?? ""
+            let src = cw.occurrences.first?.sourceTitle ?? "真题精读生词本"
+            pool.append(
+                WidgetWordCardItem(
+                    lemma: cw.lemma,
+                    phonetic: cw.phonetic,
+                    definition: cw.briefDefinition,
+                    clozeSentence: rawSent.isEmpty ? "Tap to review in context." : makeMaskedCloze(sentence: rawSent, lemma: cw.lemma),
+                    sourceBadge: src
+                )
+            )
+            if pool.count >= 8 { break }
+        }
+
+        if pool.count < 12 {
+            let bookId = store.activeWordBookId
+            let bookTitle = store.activeBook.title
+            let candidateIds = store.studyQueueIds(forBook: bookId)
+            for wid in candidateIds {
+                guard pool.count < 12, let w = store.fullWord(forId: wid), !w.isMastered else { continue }
+                let low = w.lemma.lowercased()
+                guard !seenLemmas.contains(low), !pendingWidgetMastered.contains(low) else { continue }
+                seenLemmas.insert(low)
+                let rawSent = w.primaryFrontExample?.en ?? ""
+                pool.append(
+                    WidgetWordCardItem(
+                        lemma: w.lemma,
+                        phonetic: w.phonetic,
+                        definition: w.briefDefinition,
+                        clozeSentence: rawSent.isEmpty ? bookTitle : makeMaskedCloze(sentence: rawSent, lemma: w.lemma),
+                        sourceBadge: bookTitle
+                    )
+                )
+            }
+        }
+
+        if pool.isEmpty {
+            pool.append(
+                WidgetWordCardItem(
+                    lemma: "resilience",
+                    phonetic: "/rɪˈzɪliəns/",
+                    definition: "n. 韧性；恢复力；适应逆境的能力",
+                    clozeSentence: "Psychological ______ enables individuals to adapt constructively to unexpected academic challenges.",
+                    sourceBadge: "剑雅与专八考研高频核心词"
+                )
+            )
+        }
+
+        let poolIdx = max(0, groupDefaults?.integer(forKey: widgetPoolIndexKey) ?? 0) % pool.count
+        let primary = pool[poolIdx]
 
         let payload = EnglishWidgetSharedPayload(
             updatedAt: today,
@@ -568,23 +691,23 @@ enum WidgetAndKVSSyncBridge {
             todayActivity: store.todayActivityCount,
             dailyGoal: store.dailyWordGoal,
             activeDays: store.activeStudyDaysCount,
-            featuredLemma: lemma,
-            featuredPhonetic: phonetic,
-            featuredDefinition: definition,
-            featuredClozeSentence: masked.replacingOccurrences(of: "\n", with: " "),
-            featuredSourceBadge: source,
-            recent28Heatmap: heat28
+            featuredLemma: primary.lemma,
+            featuredPhonetic: primary.phonetic,
+            featuredDefinition: primary.definition,
+            featuredClozeSentence: primary.clozeSentence,
+            featuredSourceBadge: primary.sourceBadge,
+            recent28Heatmap: heat28,
+            featuredPool: pool
         )
 
         if let data = try? JSONEncoder().encode(payload) {
             UserDefaults.standard.set(data, forKey: widgetPayloadKey)
-            UserDefaults(suiteName: appGroupSuite)?.set(data, forKey: widgetPayloadKey)
+            groupDefaults?.set(data, forKey: widgetPayloadKey)
             #if canImport(WidgetKit)
             WidgetCenter.shared.reloadAllTimelines()
             #endif
         }
 
-        // 2. Push lightweight real-time state to NSUbiquitousKeyValueStore
         let kvsRec = KVSLightweightRecord(
             updatedAt: store.preferencesUpdatedAt,
             activeWordBookId: store.activeWordBookId,
@@ -601,25 +724,42 @@ enum WidgetAndKVSSyncBridge {
 
     @MainActor
     static func pullFromKVSIfNeeded(into store: EnglishDataStore) {
-        guard let data = NSUbiquitousKeyValueStore.default.data(forKey: kvsSnapshotKey),
-              let rec = try? JSONDecoder().decode(KVSLightweightRecord.self, from: data) else {
-            return
-        }
         var changed = false
-        for (day, val) in rec.dailyActivityCounts {
-            let cur = store.dailyActivityCounts[day] ?? 0
-            if val > cur {
-                store.dailyActivityCounts[day] = val
-                changed = true
-            }
-        }
-        let beforeBM = store.bookmarkedQuestionKeys.count
-        store.bookmarkedQuestionKeys.formUnion(rec.bookmarkedQuestionKeys)
-        if store.bookmarkedQuestionKeys.count != beforeBM { changed = true }
 
-        let beforeDM = store.dismissedWrongQuestionKeys.count
-        store.dismissedWrongQuestionKeys.formUnion(rec.dismissedWrongQuestionKeys)
-        if store.dismissedWrongQuestionKeys.count != beforeDM { changed = true }
+        let groupDefaults = UserDefaults(suiteName: appGroupSuite)
+        if let widgetMastered = groupDefaults?.stringArray(forKey: widgetMasteredLemmasKey), !widgetMastered.isEmpty {
+            for rawLemma in widgetMastered {
+                let low = rawLemma.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+                guard !low.isEmpty else { continue }
+                if let cw = store.collectedWords.first(where: { $0.lemma.lowercased() == low }) {
+                    store.markWordMastered(id: cw.id)
+                    changed = true
+                } else {
+                    let activeWid = "\(store.activeWordBookId)_\(low)"
+                    store.markWordMastered(id: activeWid)
+                    changed = true
+                }
+            }
+            groupDefaults?.removeObject(forKey: widgetMasteredLemmasKey)
+        }
+
+        if let data = NSUbiquitousKeyValueStore.default.data(forKey: kvsSnapshotKey),
+           let rec = try? JSONDecoder().decode(KVSLightweightRecord.self, from: data) {
+            for (day, val) in rec.dailyActivityCounts {
+                let cur = store.dailyActivityCounts[day] ?? 0
+                if val > cur {
+                    store.dailyActivityCounts[day] = val
+                    changed = true
+                }
+            }
+            let beforeBM = store.bookmarkedQuestionKeys.count
+            store.bookmarkedQuestionKeys.formUnion(rec.bookmarkedQuestionKeys)
+            if store.bookmarkedQuestionKeys.count != beforeBM { changed = true }
+
+            let beforeDM = store.dismissedWrongQuestionKeys.count
+            store.dismissedWrongQuestionKeys.formUnion(rec.dismissedWrongQuestionKeys)
+            if store.dismissedWrongQuestionKeys.count != beforeDM { changed = true }
+        }
 
         if changed {
             store.saveToDisk(pushToCloud: false)

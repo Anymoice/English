@@ -90,6 +90,7 @@ struct EnglishMainApp: App {
                 }
                 #if os(macOS)
                 .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                    WidgetAndKVSSyncBridge.pullFromKVSIfNeeded(into: dataStore)
                     if cloudSync.isConnected {
                         cloudSync.checkAndPullIfRemoteNewer(dataStore: dataStore, libraryStore: libraryStore)
                     }
@@ -99,5 +100,55 @@ struct EnglishMainApp: App {
                 }
                 #endif
         }
+        #if os(macOS)
+        .commands {
+            CommandMenu("备考导航") {
+                Button("全库真题与词库检索...") {
+                    libraryStore.showingGlobalSpotlight = true
+                }
+                .keyboardShortcut("k", modifiers: [.command])
+
+                Button("真题同义替换总库...") {
+                    libraryStore.showingParaphraseHub = true
+                }
+                .keyboardShortcut("p", modifiers: [.command, .shift])
+
+                Button("高分句式仿写夹...") {
+                    libraryStore.pendingWritingInsertCallback = nil
+                    libraryStore.showingWritingVault = true
+                }
+                .keyboardShortcut("w", modifiers: [.command, .shift])
+
+                Divider()
+
+                Button("单词模块") {
+                    libraryStore.selectedTab = .vocab
+                }
+                .keyboardShortcut("1", modifiers: [.command])
+
+                Button("题库模块") {
+                    libraryStore.selectedTab = .questionBank
+                }
+                .keyboardShortcut("2", modifiers: [.command])
+
+                Button("语法模块") {
+                    libraryStore.selectedTab = .grammar
+                }
+                .keyboardShortcut("3", modifiers: [.command])
+
+                Button("我的与同步") {
+                    libraryStore.selectedTab = .profile
+                }
+                .keyboardShortcut("4", modifiers: [.command])
+
+                Divider()
+
+                Button("键盘快捷键速查...") {
+                    libraryStore.showingShortcutCheatSheet.toggle()
+                }
+                .keyboardShortcut("/", modifiers: [.command])
+            }
+        }
+        #endif
     }
 }

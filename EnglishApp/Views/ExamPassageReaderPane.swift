@@ -92,6 +92,11 @@ struct ExamPassageReaderPane: View {
                     }
                     .padding(.horizontal, 2)
 
+                    // In-Passage Keyword Search Bar (⌘F)
+                    if studyAidsUnlocked && session.showingPassageSearch {
+                        passageInlineSearchBar
+                    }
+
                     // Freehand Ink Toolbar (only when drawing mode is active)
                     if session.freehandInk.isDrawingEnabled && !session.cleanRetakeMode {
                         freehandInkToolbar
@@ -143,6 +148,80 @@ struct ExamPassageReaderPane: View {
                 .presentationCompactAdaptation(.popover)
             }
         }
+    }
+
+    private var passageInlineSearchBar: some View {
+        let hits = session.matchingParagraphIds(in: document)
+        let queryTrimmed = session.passageSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        return HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.system(size: 12.5, weight: .bold))
+                .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+
+            TextField(
+                "页内查找英文词句或可见译文 (⌘F)...",
+                text: Binding(
+                    get: { session.passageSearchQuery },
+                    set: { session.updatePassageSearchQuery($0, in: document) }
+                )
+            )
+            .textFieldStyle(.plain)
+            .font(.system(size: 13))
+            .autocorrectionDisabled()
+            #if os(iOS)
+            .textInputAutocapitalization(.never)
+            #endif
+            .onSubmit {
+                session.stepPassageSearch(delta: 1, in: document)
+            }
+
+            if !queryTrimmed.isEmpty {
+                EnglishPlainMetaText(
+                    text: hits.isEmpty ? "0 匹配" : "\(min(hits.count, session.passageSearchCurrentIndex + 1))/\(hits.count) 段",
+                    highlight: !hits.isEmpty
+                )
+            }
+
+            Button {
+                session.stepPassageSearch(delta: -1, in: document)
+            } label: {
+                Image(systemName: "chevron.up")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 24, height: 24)
+                    .englishInnerSurface(cornerRadius: EnglishRadius.xs)
+                    .foregroundStyle(hits.isEmpty ? EnglishPalette.mutedInk(for: colorScheme).opacity(0.4) : EnglishPalette.ink)
+            }
+            .buttonStyle(.plain)
+            .disabled(hits.isEmpty)
+
+            Button {
+                session.stepPassageSearch(delta: 1, in: document)
+            } label: {
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 24, height: 24)
+                    .englishInnerSurface(cornerRadius: EnglishRadius.xs)
+                    .foregroundStyle(hits.isEmpty ? EnglishPalette.mutedInk(for: colorScheme).opacity(0.4) : EnglishPalette.ink)
+            }
+            .buttonStyle(.plain)
+            .disabled(hits.isEmpty)
+
+            Button {
+                withAnimation(EnglishMotion.micro) {
+                    session.togglePassageSearch()
+                }
+            } label: {
+                Image(systemName: "xmark")
+                    .font(.system(size: 11, weight: .bold))
+                    .frame(width: 22, height: 22)
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 11)
+        .padding(.vertical, 7.5)
+        .englishFlatCard(cornerRadius: EnglishRadius.md, highlightBorder: true)
     }
 
     private var freehandInkToolbar: some View {
@@ -301,16 +380,25 @@ struct ExamPassageReaderPane: View {
             }
 
             if studyAidsUnlocked && !session.cleanRetakeMode {
-                let notes = paragraph.sentences.compactMap { s -> (String, String)? in
+                let notes = paragraph.sentences.compactMap { s -> (String, String, String)? in
                     let n = dataStore.sentenceMarginNote(documentId: document.id, sentenceId: s.id)
-                    return n.isEmpty ? nil : (s.id, n)
+                    guard !n.isEmpty else { return nil }
+                    let cleanQuote = s.text.replacingOccurrences(of: "\n", with: " ")
+                    let snippet = cleanQuote.count > 38 ? "\(cleanQuote.prefix(36))…" : cleanQuote
+                    return (s.id, snippet, n)
                 }
                 if !notes.isEmpty {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(notes, id: \.0) { _, noteText in
-                            Text("批注：\(noteText)")
-                                .font(.system(size: 12))
-                                .foregroundStyle(EnglishPalette.ink.opacity(0.88))
+                    VStack(alignment: .leading, spacing: 5) {
+                        ForEach(notes, id: \.0) { _, snippet, noteText in
+                            VStack(alignment: .leading, spacing: 1.5) {
+                                Text("“\(snippet)”")
+                                    .font(dataStore.englishFontStyle.font(size: 11.5, weight: .medium))
+                                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                    .lineLimit(1)
+                                Text(noteText)
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .foregroundStyle(EnglishPalette.ink.opacity(0.92))
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -416,6 +504,10 @@ struct ExamPassageReaderPane: View {
         let activeParaphraseWords: Set<String> = (studyAidsUnlocked && showAnalysisForCur)
             ? ParaphraseHubService.activeParaphrasePassageWords(for: questionsByNumber[session.currentQuestionNumber])
             : []
+        let searchQueryLow: String = (studyAidsUnlocked && session.showingPassageSearch)
+            ? session.passageSearchQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            : ""
+        let searchQueryParts: [String] = searchQueryLow.split(whereSeparator: \.isWhitespace).map(String.init)
 
         var result = AttributedString()
 
@@ -435,8 +527,8 @@ struct ExamPassageReaderPane: View {
                 ? EnglishPalette.logoBrownSoft(for: colorScheme)
                 : (hlTone == 2 ? EnglishPalette.subtleFill(for: colorScheme) : nil)
 
-            // 1-Tap Inline Sentence Play / 2nd-Tap AB Loop Hotspot in Listening Transcript Mode
-            if isListeningPaper && studyAidsUnlocked && session.audioPlayer.isAvailable && sentence.audioStart != nil {
+            // 1-Tap Inline Sentence Play / 2nd-Tap AB Loop Hotspot in Listening Transcript Mode (Real MP3, VAD-Aligned, or Virtual Dialogue!)
+            if isListeningPaper && studyAidsUnlocked && session.audioPlayer.isAvailable && session.audioPlayer.hasPlayableTimestamp(for: sentence, in: document) {
                 var playGlyph = AttributedString(isLoopingThis ? "↻ " : (isSpokenNow ? "▮▮ " : "▶ "))
                 playGlyph.font = .system(size: 11.5, weight: .bold, design: .monospaced)
                 playGlyph.foregroundColor = (isSpokenNow || isLoopingThis)
@@ -465,6 +557,33 @@ struct ExamPassageReaderPane: View {
                 .split(separator: " ", omittingEmptySubsequences: true)
                 .map(String.init)
 
+            let nonNewlineWords = rawWords.filter { $0 != "\n" }
+            var matchedSearchWordIndices: Set<Int> = []
+            if !searchQueryParts.isEmpty {
+                if searchQueryParts.count == 1 {
+                    let needle = searchQueryParts[0]
+                    for (wIdx, w) in nonNewlineWords.enumerated() where w.lowercased().contains(needle) {
+                        matchedSearchWordIndices.insert(wIdx)
+                    }
+                } else if nonNewlineWords.count >= searchQueryParts.count {
+                    for start in 0...(nonNewlineWords.count - searchQueryParts.count) {
+                        var ok = true
+                        for offset in 0..<searchQueryParts.count {
+                            let cleanW = nonNewlineWords[start + offset].trimmingCharacters(in: .punctuationCharacters).lowercased()
+                            if !cleanW.contains(searchQueryParts[offset]) {
+                                ok = false
+                                break
+                            }
+                        }
+                        if ok {
+                            for offset in 0..<searchQueryParts.count {
+                                matchedSearchWordIndices.insert(start + offset)
+                            }
+                        }
+                    }
+                }
+            }
+
             // Build clean word list for multi-word phrase expansion
             var actualWordIndex = 0
             let encodedSid = sentence.id.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? sentence.id
@@ -486,24 +605,27 @@ struct ExamPassageReaderPane: View {
                     wordIndex: actualWordIndex,
                     fallbackKey: tokenKey
                 )
+                let isSearchHit = matchedSearchWordIndices.contains(actualWordIndex)
                 let cleanedLow = tok.trimmingCharacters(in: .punctuationCharacters).lowercased()
                 let isParaphraseMatch = isEvidence && !activeParaphraseWords.isEmpty && activeParaphraseWords.contains(cleanedLow)
                 let inNotebook = studyAidsUnlocked && !session.cleanRetakeMode && Self.matchesCollectedSet(token: tok, collectedSet: collectedSet)
                 let transQNum = transUnderlineMap[sentence.id]
 
                 var wordAttr = AttributedString(tok)
-                wordAttr.font = (isSelectedWord || isEvidence || isParaphraseMatch || tok == "Directions:") ? boldFont : regularFont
+                wordAttr.font = (isSelectedWord || isSearchHit || isEvidence || isParaphraseMatch || tok == "Directions:") ? boldFont : regularFont
                 wordAttr.foregroundColor = isSelectedWord
                     ? EnglishPalette.invertedInk(for: colorScheme)
-                    : (isParaphraseMatch ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink)
+                    : (isSearchHit ? Color.white : (isParaphraseMatch ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.ink))
 
                 if isSelectedWord {
                     wordAttr.backgroundColor = EnglishPalette.ink
+                } else if isSearchHit {
+                    wordAttr.backgroundColor = EnglishPalette.logoBrown(for: colorScheme)
                 } else if let sentBg {
                     wordAttr.backgroundColor = sentBg
                 }
 
-                if !isSelectedWord {
+                if !isSelectedWord && !isSearchHit {
                     if isParaphraseMatch || inNotebook {
                         wordAttr.underlineStyle = Text.LineStyle(pattern: .solid, color: EnglishPalette.logoBrown(for: colorScheme))
                     } else if hlTone == 3 || transQNum != nil {
@@ -524,6 +646,19 @@ struct ExamPassageReaderPane: View {
                 }
 
                 actualWordIndex += 1
+            }
+
+            // Subtle 1-Tap Sentence Highlighter Hotspot (✦ / ★)
+            if studyAidsUnlocked && !session.cleanRetakeMode {
+                var hlGlyph = AttributedString(hlTone > 0 ? " ★" : " ✦")
+                hlGlyph.font = .system(size: 10.5, weight: .semibold)
+                hlGlyph.foregroundColor = hlTone > 0
+                    ? EnglishPalette.logoBrown(for: colorScheme)
+                    : EnglishPalette.mutedInk(for: colorScheme).opacity(0.34)
+                if let hu = URL(string: "english-hl://\(encodedSid)") {
+                    hlGlyph.link = hu
+                }
+                result.append(hlGlyph)
             }
 
             if let qNums = reverseEvMap[sentence.id], !qNums.isEmpty {
@@ -563,6 +698,12 @@ struct ExamPassageReaderPane: View {
                     session.selectQuestion(qNum, in: document, forceScroll: false, lockBeforeSubmit: policy.lockStudyAidsBeforeSubmit)
                 }
             }
+        case "english-hl":
+            guard studyAidsUnlocked && !session.cleanRetakeMode else { return }
+            let sid = (url.host ?? "").removingPercentEncoding ?? (url.host ?? "")
+            guard let sent = sentencesById[sid] else { return }
+            EnglishHaptics.lightImpact()
+            _ = dataStore.cycleSentenceHighlightTone(documentId: document.id, sentenceId: sent.id)
         case "english-play":
             let sid = (url.host ?? "").removingPercentEncoding ?? (url.host ?? "")
             guard let sent = sentencesById[sid] else { return }
@@ -572,10 +713,10 @@ struct ExamPassageReaderPane: View {
                 session.audioPlayer.clearABLoop()
             } else if curSpoken == sent.id && session.audioPlayer.isPlaying {
                 // 2nd tap on currently playing sentence -> lock into single-sentence AB loop!
-                session.audioPlayer.playSentence(sent, theoreticalMax: document.theoreticalAudioDuration, enableLoop: true)
+                session.audioPlayer.playSentence(sent, theoreticalMax: document.theoreticalAudioDuration, enableLoop: true, documentId: document.id)
                 session.showToast("已开启本句 AB 循环精听（再点 ↻ 退出循环）")
             } else {
-                session.audioPlayer.playSentence(sent, theoreticalMax: document.theoreticalAudioDuration, enableLoop: false)
+                session.audioPlayer.playSentence(sent, theoreticalMax: document.theoreticalAudioDuration, enableLoop: false, documentId: document.id)
             }
         case "english-tok":
             guard studyAidsUnlocked else { return }

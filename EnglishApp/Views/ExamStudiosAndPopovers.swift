@@ -192,10 +192,10 @@ struct WordLookupPopoverView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(3)
 
-                    if session.audioPlayer.isAvailable, sentence.audioStart != nil {
+                    if session.audioPlayer.isAvailable, session.audioPlayer.hasPlayableTimestamp(for: sentence, in: document) {
                         HStack(spacing: 6) {
                             Button {
-                                session.audioPlayer.playSentence(sentence, theoreticalMax: document.theoreticalAudioDuration, enableLoop: false)
+                                session.audioPlayer.playSentence(sentence, theoreticalMax: document.theoreticalAudioDuration, enableLoop: false, documentId: document.id)
                             } label: {
                                 Label("单句点读", systemImage: "play.fill")
                                     .font(.system(size: 11, weight: .bold))
@@ -212,7 +212,7 @@ struct WordLookupPopoverView: View {
                                 if isLoopingThis {
                                     session.audioPlayer.clearABLoop()
                                 } else {
-                                    session.audioPlayer.playSentence(sentence, theoreticalMax: document.theoreticalAudioDuration, enableLoop: true)
+                                    session.audioPlayer.playSentence(sentence, theoreticalMax: document.theoreticalAudioDuration, enableLoop: true, documentId: document.id)
                                 }
                             } label: {
                                 Label(isLoopingThis ? "停止AB循环" : "AB复读本句", systemImage: "repeat")
@@ -450,8 +450,8 @@ struct ListeningDictationStudioPanel: View {
 
                 if let activeSent {
                     Button {
-                        if session.audioPlayer.isAvailable, activeSent.audioStart != nil {
-                            session.audioPlayer.playSentence(activeSent, theoreticalMax: document.theoreticalAudioDuration, enableLoop: true)
+                        if session.audioPlayer.isAvailable, session.audioPlayer.hasPlayableTimestamp(for: activeSent, in: document) {
+                            session.audioPlayer.playSentence(activeSent, theoreticalMax: document.theoreticalAudioDuration, enableLoop: true, documentId: document.id)
                         } else {
                             SpeechService.shared.speak(activeSent.text, accent: dataStore.pronunciationAccent)
                         }
@@ -722,16 +722,88 @@ struct WritingCritiqueAndStructureView: View {
     let question: QuestionItem
     var session: ExamSessionController
 
+    @Environment(LibraryStore.self) private var library
     @Environment(EnglishDataStore.self) private var dataStore
     @Environment(\.colorScheme) private var colorScheme
+
+    private func formattedRubricScorePreview(checkedCount: Int, totalPoints: Int) -> String {
+        guard totalPoints > 0 else { return "自评计分" }
+        let ratio = Double(checkedCount) / Double(totalPoints)
+        if document.sourceType == .ielts {
+            let band = ((4.5 + ratio * 4.0) * 2.0).rounded() / 2.0
+            return String(format: "折算 Band %.1f", band)
+        } else if document.sourceType == .cet4 || document.sourceType == .cet6 {
+            let maxPts = LibraryStore.cetSectionMaxPoints710(for: document)
+            return String(format: "折算 %.1f/%.1f 分", maxPts * ratio, maxPts)
+        } else {
+            let qCount = max(1, document.allQuestions.count)
+            let maxPts = library.sectionMaxPoints(for: document) / Double(qCount)
+            return String(format: "折算 %.1f/%.1f 分", maxPts * ratio, maxPts)
+        }
+    }
 
     var body: some View {
         let draft = (session.subjectiveDrafts[question.number] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         let eval = WritingKeyPhraseEvaluator.evaluate(draft: draft, explanation: question.explanation)
         let cacheKey = "\(document.id)_q\(question.number)"
         let essayBlocks = ModelEssayStructureParser.parseBlocks(from: question.explanation)
+        let isWritingSec = document.sectionName.contains("写作") || document.sectionName.contains("Writing") || document.id.contains("writing") || document.sectionBadge.hasPrefix("W") || document.sectionBadge == "作"
+        let rubricPoints = WritingKeyPhraseEvaluator.extractRubricPoints(from: question.explanation, isWriting: isWritingSec)
+        let checkedSet = session.subjectiveRubricChecks[question.number] ?? []
 
         VStack(alignment: .leading, spacing: 10) {
+            if !rubricPoints.isEmpty {
+                VStack(alignment: .leading, spacing: 7) {
+                    HStack {
+                        EnglishPlainMetaText(
+                            text: "写译采分点自评量表 · 已达标 \(checkedSet.count)/\(rubricPoints.count)",
+                            highlight: true
+                        )
+                        Spacer()
+                        Text(formattedRubricScorePreview(checkedCount: checkedSet.count, totalPoints: rubricPoints.count))
+                            .font(.system(size: 11, weight: .bold, design: .monospaced))
+                            .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                    }
+
+                    ForEach(rubricPoints) { pt in
+                        let isChecked = checkedSet.contains(pt.id)
+                        Button {
+                            EnglishHaptics.lightImpact()
+                            session.toggleSubjectiveRubricPoint(
+                                pt.id,
+                                totalPoints: rubricPoints.count,
+                                for: question.number,
+                                documentId: document.id,
+                                dataStore: dataStore
+                            )
+                        } label: {
+                            HStack(alignment: .top, spacing: 8) {
+                                Image(systemName: isChecked ? "checkmark.circle.fill" : "circle")
+                                    .font(.system(size: 13.5, weight: .bold))
+                                    .foregroundStyle(isChecked ? EnglishPalette.logoBrown(for: colorScheme) : EnglishPalette.mutedInk(for: colorScheme))
+                                    .padding(.top, 1)
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(pt.label)
+                                        .font(.system(size: 12, weight: .bold))
+                                        .foregroundStyle(EnglishPalette.ink)
+                                    Text(pt.detail)
+                                        .font(.system(size: 11.5))
+                                        .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                                        .multilineTextAlignment(.leading)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 3)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .englishInnerSurface(cornerRadius: EnglishRadius.sm)
+            }
+
             if !draft.isEmpty && eval.totalTracked > 0 {
                 VStack(alignment: .leading, spacing: 6) {
                     EnglishPlainMetaText(
