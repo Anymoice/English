@@ -58,19 +58,8 @@ struct ExamCorpusHit: Identifiable, Hashable {
     let translation: String
 
     var sourceBadge: String {
-        "\(String(document.year)) \(document.sourceType.badgeTitle) · \(document.sectionName)"
+        "\(document.displayYearOrBookLabel) \(document.sourceType.badgeTitle) · \(document.sectionName)"
     }
-}
-
-struct AggregatedExamQuestionItem: Identifiable {
-    let key: String
-    let document: ArticleDocument
-    let group: QuestionGroup
-    let question: QuestionItem
-    let lastUserAnswer: String
-    let isBookmarked: Bool
-
-    var id: String { key }
 }
 
 struct YearScaledScoreSummary {
@@ -691,6 +680,17 @@ final class LibraryStore: ExamPackSyncReloadable {
     // Tab 4: Profile
     var showingResetConfirmation: Bool = false
     var exportedBookletToastMessage: String?
+
+    // v1.2.0 Global Spotlight (⌘K), Paraphrase Hub, Writing Imitation Vault & Today Plan
+    var showingGlobalSpotlight: Bool = false
+    var showingParaphraseHub: Bool = false
+    var showingWritingVault: Bool = false
+    var todayPlanCollapsed: Bool = false
+    var expandedClauseSentenceIds: Set<String> = []
+    var spotlightController = CorpusSpotlightController()
+    var paraphraseController = ParaphraseHubController()
+    var writingVaultController = WritingVaultController()
+    var pendingWritingInsertCallback: ((String) -> Void)?
 
     private var examSessions: [String: ExamSessionController] = [:]
 
@@ -1711,6 +1711,7 @@ final class LibraryStore: ExamPackSyncReloadable {
         }
         BundledExamAudioLoader.mountedExternalAudioFolderURL = url
         externalAudioFolderDisplayPath = url.lastPathComponent
+        CETAudioMatcherService.invalidateCache()
     }
 
     func clearExternalAudioFolder() {
@@ -1718,6 +1719,77 @@ final class LibraryStore: ExamPackSyncReloadable {
         BundledExamAudioLoader.mountedExternalAudioFolderURL = nil
         externalAudioFolderDisplayPath = nil
         UserDefaults.standard.removeObject(forKey: Self.externalAudioBookmarkKey)
+        CETAudioMatcherService.invalidateCache()
+    }
+
+    func toggleClauseTree(sentenceKey: String) {
+        if expandedClauseSentenceIds.contains(sentenceKey) {
+            expandedClauseSentenceIds.remove(sentenceKey)
+        } else {
+            expandedClauseSentenceIds.insert(sentenceKey)
+        }
+    }
+
+    func nextRecommendedPaper(dataStore: EnglishDataStore) -> ArticleDocument? {
+        let targetSubject: DocumentSourceType = {
+            switch dataStore.targetGoal {
+            case .kaoyan: return .kaoyan
+            case .kaoyan2: return .kaoyan2
+            case .ielts: return .ielts
+            case .cet, .gaokao: return (selectedExamSubject == .cet4 || selectedExamSubject == .cet6) ? selectedExamSubject : .cet6
+            }
+        }()
+        let subjectPapers = documents.filter { $0.sourceType == targetSubject && $0.isExamPaper }
+        if let unread = subjectPapers.first(where: { !dataStore.isDocumentCompleted($0.id) }) {
+            return unread
+        }
+        return papersForSelectedSubject.first(where: { !dataStore.isDocumentCompleted($0.id) }) ?? papersForSelectedSubject.first
+    }
+
+    func openSpotlightHit(_ hit: CorpusSpotlightHit, dataStore: EnglishDataStore) {
+        guard let doc = documents.first(where: { $0.id == hit.docId }) else { return }
+        selectedTab = .questionBank
+        let session = examSession(for: doc, defaultSerif: dataStore.preferSerifPassageFont, dataStore: dataStore)
+        if let qNum = hit.questionNumber {
+            session.selectQuestion(qNum, in: doc, forceScroll: true)
+        } else if let sid = hit.sentenceId, !sid.isEmpty {
+            session.activeEvidenceSentenceIds = [sid]
+            let pid = hit.paragraphId ?? doc.paragraphId(containingSentenceId: sid)
+            session.scrollTargetParagraphId = nil
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                session.scrollTargetParagraphId = pid
+            }
+        }
+        activeExamDocument = doc
+    }
+
+    func handleDeepLinkCommand(_ cmd: EnglishDeepLinkCommand, dataStore: EnglishDataStore) {
+        switch cmd {
+        case .openDocument(let docId):
+            if let doc = documents.first(where: { $0.id == docId }) {
+                selectedTab = .questionBank
+                activeExamDocument = doc
+            }
+        case .openGlobalSearch(let query):
+            if !query.isEmpty { spotlightController.queryText = query }
+            showingGlobalSpotlight = true
+        case .openWrongQuestionsDrill:
+            selectedTab = .questionBank
+            let pool = wrongQuestionItems(dataStore: dataStore)
+            if !pool.isEmpty {
+                startRandomWrongQuestionsDrill(count: 15, dataStore: dataStore)
+            } else {
+                activeExamNotebookSheet = .wrongQuestions
+            }
+        case .openTodayVocabStudy:
+            selectedTab = .vocab
+            startVocabStudySession(for: dataStore.activeBook, dataStore: dataStore)
+        case .openParaphraseHub:
+            showingParaphraseHub = true
+        case .openWritingVault:
+            pendingWritingInsertCallback = nil
+            showingWritingVault = true
+        }
     }
 
     private static func matchesFilenameSubject(_ filename: String, subject: DocumentSourceType) -> Bool {
@@ -1809,7 +1881,10 @@ final class LibraryStore: ExamPackSyncReloadable {
         }
 
         // 2. Hydrate remaining subject packs off the main thread asynchronously
-        guard !deferredURLs.isEmpty else { return }
+        guard !deferredURLs.isEmpty else {
+            CorpusFTSIndexService.shared.indexDocumentsInBackgroundIfNeeded(self.documents)
+            return
+        }
         isHydratingBackgroundPacks = true
         let initialSeen = seenIds
         Task.detached(priority: .userInitiated) {
@@ -1843,6 +1918,7 @@ final class LibraryStore: ExamPackSyncReloadable {
                 }
                 self.isHydratingBackgroundPacks = false
                 self.syncValidSidebarYear()
+                CorpusFTSIndexService.shared.indexDocumentsInBackgroundIfNeeded(self.documents)
             }
         }
     }

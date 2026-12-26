@@ -118,7 +118,24 @@ struct QuestionBankTabView: View {
             .buttonStyle(.plain)
 
             HStack {
+                Button {
+                    library.showingGlobalSpotlight = true
+                } label: {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(EnglishPalette.ink)
+                        .frame(width: 32, height: 32)
+                        .background(EnglishPalette.surface)
+                        .clipShape(Circle())
+                        .overlay(
+                            Circle()
+                                .strokeBorder(EnglishPalette.border(for: colorScheme), lineWidth: 0.6)
+                        )
+                }
+                .buttonStyle(.plain)
+
                 Spacer()
+
                 Button {
                     library.showingImporter = true
                 } label: {
@@ -171,10 +188,10 @@ struct QuestionBankTabView: View {
             .background(EnglishPalette.subtleFill(for: colorScheme))
             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
 
-            HStack(spacing: 6) {
+            HStack(spacing: 5) {
                 notebookQuickPill(
                     icon: "exclamationmark.triangle",
-                    title: "错题本",
+                    title: "错题",
                     count: wrongCount,
                     highlight: wrongCount > 0
                 ) {
@@ -185,7 +202,7 @@ struct QuestionBankTabView: View {
 
                 notebookQuickPill(
                     icon: "bookmark",
-                    title: "收藏题",
+                    title: "收藏",
                     count: bookmarkCount,
                     highlight: false
                 ) {
@@ -202,7 +219,28 @@ struct QuestionBankTabView: View {
                 ) {
                     library.activeExamNotebookSheet = .savedSentences
                 }
+
+                notebookQuickPill(
+                    icon: "arrow.left.arrow.right",
+                    title: "同义库",
+                    count: dataStore.starredParaphraseIds.count,
+                    highlight: false
+                ) {
+                    library.showingParaphraseHub = true
+                }
+
+                notebookQuickPill(
+                    icon: "text.append",
+                    title: "范文夹",
+                    count: dataStore.savedWritingTemplateIds.count,
+                    highlight: false
+                ) {
+                    library.pendingWritingInsertCallback = nil
+                    library.showingWritingVault = true
+                }
             }
+
+            TodayStudyPlanBannerView()
         }
         .padding(.horizontal, 16)
         .padding(.bottom, 7)
@@ -851,7 +889,7 @@ struct ExamNotebookSheetView: View {
 
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 6) {
-                Text("\(String(item.document.year)) \(item.document.sourceType.badgeTitle) · \(item.document.sectionName) · 第 \(item.question.number) 题")
+                Text("\(item.document.displayYearOrBookLabel) \(item.document.sourceType.badgeTitle) · \(item.document.sectionName) · 第 \(item.question.number) 题")
                     .font(.system(size: 11.5, weight: .bold))
                     .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
 
@@ -1043,6 +1081,10 @@ struct ExamNotebookSheetView: View {
                 .foregroundStyle(EnglishPalette.ink)
                 .textSelection(.enabled)
 
+            if library.expandedClauseSentenceIds.contains(saved.id) {
+                SentenceClauseTreeView(sentenceText: saved.englishText)
+            }
+
             if !saved.chineseTranslation.isEmpty {
                 Text(saved.chineseTranslation)
                     .font(.system(size: 13))
@@ -1068,7 +1110,22 @@ struct ExamNotebookSheetView: View {
                     .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
             }
 
-            HStack {
+            HStack(spacing: 12) {
+                Button {
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        library.toggleClauseTree(sentenceKey: saved.id)
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "point.3.connected.trianglepath.dotted")
+                            .font(.system(size: 10.5, weight: .bold))
+                        Text(library.expandedClauseSentenceIds.contains(saved.id) ? "收起拆解" : "主干拆解")
+                            .font(.system(size: 11.5, weight: .bold))
+                    }
+                    .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                }
+                .buttonStyle(.plain)
+
                 Button {
                     library.editingNoteDraftText = saved.note
                     library.editingNoteSentenceId = isEditingNote ? nil : saved.id

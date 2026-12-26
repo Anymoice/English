@@ -612,6 +612,17 @@ struct PackManifestFile: Codable, Sendable {
     let packs: [PackManifestEntry]
 }
 
+struct AggregatedExamQuestionItem: Identifiable, Sendable {
+    let key: String
+    let document: ArticleDocument
+    let group: QuestionGroup
+    let question: QuestionItem
+    let lastUserAnswer: String
+    let isBookmarked: Bool
+
+    var id: String { key }
+}
+
 extension ArticleDocument {
     var theoreticalAudioDuration: Double {
         var maxEnd: Double = 0
@@ -623,5 +634,40 @@ extension ArticleDocument {
             }
         }
         return maxEnd
+    }
+
+    /// Displays "剑4".."剑21" for Cambridge IELTS papers and standard 4-digit year for Kaoyan / CET papers.
+    var displayYearOrBookLabel: String {
+        if id.hasPrefix("cam"), id.count >= 5, let bookNum = Int(id.dropFirst(3).prefix(2)) {
+            return "剑\(bookNum)"
+        }
+        return String(year)
+    }
+
+    /// Exact ASCII English word count across all paragraphs in this passage (used by v1.2.0 Speed-Reading WPM Trainer).
+    var totalPassageWordCount: Int {
+        var total = 0
+        for p in paragraphs {
+            for s in p.sentences {
+                total += s.text.split { $0.isWhitespace || $0.isNewline }
+                    .filter { tok in tok.contains(where: { $0.isASCII && $0.isLetter }) }
+                    .count
+            }
+        }
+        return max(1, total)
+    }
+}
+
+extension ArticleSentence {
+    /// Inserts non-intrusive `/` thought-group pause markers at natural clause, relative, and prepositional phrase boundaries.
+    var thoughtGroupChunkedText: String {
+        let raw = text
+        guard raw.count >= 35 else { return raw }
+        var out = raw
+        out = out.replacingOccurrences(of: ",\\s+", with: ", / ", options: .regularExpression)
+        out = out.replacingOccurrences(of: ";\\s+", with: "; / ", options: .regularExpression)
+        let clauseBoundaries = "(?i)(?<=[a-z0-9\"”’)])\\s+(?=(?:which|that|who|whom|whose|where|although|though|whereas|while|because|unless|whether|provided\\s+that|so\\s+that|in\\s+order\\s+to|rather\\s+than|as\\s+well\\s+as)\\b)"
+        out = out.replacingOccurrences(of: clauseBoundaries, with: " / ", options: .regularExpression)
+        return out
     }
 }

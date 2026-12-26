@@ -43,6 +43,10 @@ final class ICloudFolderSyncService {
         boundFolderURL != nil
     }
 
+    var activeExportFolderURL: URL? {
+        boundFolderURL
+    }
+
     var statusSummaryText: String {
         switch status {
         case .disconnected:

@@ -2,6 +2,9 @@ import SwiftUI
 #if os(macOS)
 import AppKit
 #endif
+#if canImport(CoreSpotlight)
+import CoreSpotlight
+#endif
 
 @main
 struct EnglishMainApp: App {
@@ -38,11 +41,45 @@ struct EnglishMainApp: App {
                 .environment(updateChecker)
                 .environment(cloudSync)
                 .preferredColorScheme(dataStore.preferredScheme)
+                .onAppear {
+                    if let pending = SpotlightAndShortcutsBridge.consumePendingDeepLink() {
+                        libraryStore.handleDeepLinkCommand(pending, dataStore: dataStore)
+                    }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                        SpotlightAndShortcutsBridge.indexContentForSystemSpotlight(
+                            documents: libraryStore.documents,
+                            savedSentences: dataStore.savedSentences,
+                            collectedWords: dataStore.collectedWords
+                        )
+                    }
+                }
+                .onOpenURL { url in
+                    if let cmd = SpotlightAndShortcutsBridge.parse(url: url) {
+                        libraryStore.handleDeepLinkCommand(cmd, dataStore: dataStore)
+                    }
+                }
+                .onReceive(NotificationCenter.default.publisher(for: SpotlightAndShortcutsBridge.deepLinkNotification)) { _ in
+                    if let pending = SpotlightAndShortcutsBridge.consumePendingDeepLink() {
+                        libraryStore.handleDeepLinkCommand(pending, dataStore: dataStore)
+                    }
+                }
+                #if canImport(CoreSpotlight)
+                .onContinueUserActivity(CSSearchableItemActionType) { activity in
+                    if let idStr = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+                       let url = URL(string: idStr),
+                       let cmd = SpotlightAndShortcutsBridge.parse(url: url) {
+                        libraryStore.handleDeepLinkCommand(cmd, dataStore: dataStore)
+                    }
+                }
+                #endif
                 .onChange(of: scenePhase) { _, newPhase in
                     if newPhase == .active {
                         WidgetAndKVSSyncBridge.pullFromKVSIfNeeded(into: dataStore)
                         if cloudSync.isConnected {
                             cloudSync.checkAndPullIfRemoteNewer(dataStore: dataStore, libraryStore: libraryStore)
+                        }
+                        if let pending = SpotlightAndShortcutsBridge.consumePendingDeepLink() {
+                            libraryStore.handleDeepLinkCommand(pending, dataStore: dataStore)
                         }
                     }
                 }

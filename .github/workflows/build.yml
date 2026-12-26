@@ -30,7 +30,7 @@ env:
 
 jobs:
   build-ipa:
-    name: Build Unsigned English.ipa (v1.0.0 Full Exam Fidelity, Concordance, UK/US TTS, Notebooks & iCloud Auto-Pull)
+    name: Build Unsigned English.ipa (v1.2.0 Full 16-Feature Suite, SQLite FTS5, Vector A4 PDF, PencilKit, ASR & Schema v10)
     runs-on: ${{ inputs.runner || 'macos-26-intel' }}
     timeout-minutes: 15
     steps:
@@ -49,7 +49,7 @@ jobs:
           fi
           xcodebuild -version
 
-      - name: Verify Core Bundles (337 Exam Papers, 700 Clean Cloze Blanks, 70 Multi-Line Writing Prompts, 180 Grammar Drills & Schema v8)
+      - name: Verify Core Bundles & v1.2.0 Intelligence Suite (48-Pack Manifest, SQLite FTS5, Vector A4 PDF & Schema v10)
         run: |
           swiftc \
             EnglishApp/Theme/EnglishTheme.swift \
@@ -61,8 +61,9 @@ jobs:
             EnglishApp/Services/DictionaryLookupService.swift \
             EnglishApp/Services/GitHubUpdateChecker.swift \
             EnglishApp/Services/ExamIntelligenceService.swift \
+            EnglishApp/Services/CorpusSearchAndPDFService.swift \
             Tools/verify_core.swift \
-            -framework SwiftUI -framework AVFoundation -framework NaturalLanguage -lsqlite3 \
+            -framework SwiftUI -framework AppKit -framework AVFoundation -framework Speech -framework CoreSpotlight -framework AppIntents -framework NaturalLanguage -lsqlite3 \
             -o /tmp/verify_core
           /tmp/verify_core
 
@@ -137,18 +138,18 @@ jobs:
           path: English.ipa
           if-no-files-found: error
 
-      - name: Publish English.ipa (v1.0.0) to GitHub Releases
+      - name: Publish English.ipa (v1.2.0) to GitHub Releases
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG_NAME="${GITHUB_REF_NAME}"
           if [[ "$TAG_NAME" != v* ]]; then
-            TAG_NAME="v1.1.0"
+            TAG_NAME="v1.2.0"
           fi
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
             gh release upload "$TAG_NAME" English.ipa --clobber
           else
             gh release create "$TAG_NAME" English.ipa \
-              --title "English ${TAG_NAME} — 1:1 Authentic Exam Restoration, Real Exam Concordance, Offline UK/US TTS, Study Notebooks & iCloud Auto-Pull" \
-              --notes "English v1.0.0 正式版里程碑（全量 16 项升级）：1) 真题原卷 1:1 深度还原：全库 35 篇考研完形（700 处设空）彻底消除漏线与粘连，支持所选词原位回填与交卷错词对照；全部 70 篇考研英一/英二大小作文严格还原原卷真实分行与提纲缩进；考研英一翻译 19 年 95 句目标句全部渲染原卷级 (46)~(50) 角标与实线下划线；Part B 新题型补全排序题原文段落点词精读与交互选段框；新增无干扰计时胶囊与考研整卷 100 分制折算估分；2) 离线英美音朗读、听音拼写与历年真题考源检索：接入离线英音/美音朗读与拼写自动播报，拼写页自动聚焦弹起键盘并支持短语连字符容错与每组词数（5/10/15/关闭）调节；任意单词支持一键检索其在历年真题中出现过的全部原句并直跳原卷；3) 错题本、收藏题夹、真题长难句本与 Markdown 复习册导出：题库新增错题二刷、重点收藏题与长难句本（支持拆解笔记），支持一键将生词+长难句+错题导出为 Markdown 冲刺小册子直存 iCloud 同步目录；4) 跨端效率与 iCloud 无感增量拉取：iPad/Mac 宽屏双栏可自由切换并支持全键盘快捷键（背词 Space/1/2/3/M/S/P，刷题 ⌘←/⌘→），App 切回前台自动比对时间戳静默拉取合并最新 iCloud 进度（Schema v8），并扩充四六级与雅思代表性完整题型。"
+              --title "English ${TAG_NAME} — SQLite FTS5 Corpus Spotlight, Listening Dictation, Offline Speaking ASR, Clause Tree, Vector A4 PDF & PencilKit" \
+              --notes "English v1.2.0 正式版（全量 16 项功能与架构升级，Schema v10）：1) 全库 SQLite FTS5 毫秒级检索 (⌘K) 与真题同义替换总库，支持解析展开后原文替换词双下划线精准联动；2) 听力逐句精听听写舱（词尾单复数/时态与弱读冠词漏听诊断）、锁屏与灵动岛后台播放控制（MPNowPlayingInfoCenter）及外置音频模糊文件名自动匹配与镜像源拉取；3) 雅思口语本机离线语音转写（SFSpeechRecognizer）、WPM 语速达标诊断与口头禅统计；4) 长难句主干与从句层级可视化剥离树、高分写作句式盲译仿写与语料夹、阅读实时 WPM 配速与意群 / 分块辅助；5) 跨端矢量 A4 可打印 PDF 一键导出（生词默写单、无痕错题重刷卷、长难句与同义替换讲义）、iPad PencilKit / Mac 透明手写圈画批注层、动态倒计时「今日备考三件事」及系统 CoreSpotlight / 快捷指令深度直达。"
           fi

@@ -11,7 +11,7 @@ PLUGIN_DIR="/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins"
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$RES_DIR/SampleBundles"
 
-echo "[1/3] Compiling native macOS arm64 binary (English v1.1.0)..."
+echo "[1/3] Compiling native macOS arm64 binary (English v1.2.0 Build 16)..."
 SDK_PATH="$(xcrun --show-sdk-path)"
 SWIFT_FILES=()
 while IFS= read -r -d '' file; do
@@ -33,6 +33,10 @@ swiftc \
   -framework SwiftUI \
   -framework AppKit \
   -framework AVFoundation \
+  -framework MediaPlayer \
+  -framework Speech \
+  -framework CoreSpotlight \
+  -framework AppIntents \
   -framework Combine \
   -framework NaturalLanguage \
   -framework UniformTypeIdentifiers \
@@ -78,15 +82,28 @@ cat << 'EOF' > "$APP_BUNDLE/Contents/Info.plist"
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.0</string>
+    <string>1.2.0</string>
     <key>CFBundleVersion</key>
-    <string>15</string>
+    <string>16</string>
     <key>LSApplicationCategoryType</key>
     <string>public.app-category.education</string>
     <key>LSMinimumSystemVersion</key>
     <string>15.0</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>用于雅思口语真题本地计时录音与自我回放复盘（录音仅保存在本机）。</string>
+    <key>NSSpeechRecognitionUsageDescription</key>
+    <string>用于雅思口语录音本地离线语音转写、语速 WPM 与口头禅诊断（数据不出本机）。</string>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key>
+            <string>com.anymoice.english</string>
+            <key>CFBundleURLSchemes</key>
+            <array>
+                <string>english</string>
+            </array>
+        </dict>
+    </array>
     <key>NSHighResolutionCapable</key>
     <true/>
 </dict>

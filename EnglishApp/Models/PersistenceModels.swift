@@ -548,6 +548,11 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
     var sentenceMarginNotes: [String: String] = [:]
     var wrongQuestionStreaks: [String: Int] = [:]
     var examCountdownDate: Date? = nil
+    var savedWritingTemplateIds: Set<String> = []
+    var customWritingImitations: [String: String] = [:]
+    var passageFreehandStrokes: [String: Data] = [:]
+    var cetAudioMirrorBaseURL: String = ""
+    var starredParaphraseIds: Set<String> = []
 
     enum CodingKeys: String, CodingKey {
         case schemaVersion, preferencesUpdatedAt, activeWordBookId, smartWordOrderEnabled
@@ -558,10 +563,11 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         case pronunciationAccent, autoSpeakInSpelling, spellingGroupSize
         case savedSentences, bookmarkedQuestionKeys, dismissedWrongQuestionKeys
         case sentenceHighlights, sentenceMarginNotes, wrongQuestionStreaks, examCountdownDate
+        case savedWritingTemplateIds, customWritingImitations, passageFreehandStrokes, cetAudioMirrorBaseURL, starredParaphraseIds
     }
 
     init(
-        schemaVersion: Int = 9,
+        schemaVersion: Int = 10,
         preferencesUpdatedAt: Date = .now,
         activeWordBookId: String = "ky_core",
         smartWordOrderEnabled: Bool = true,
@@ -590,7 +596,12 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         sentenceHighlights: [String: Int] = [:],
         sentenceMarginNotes: [String: String] = [:],
         wrongQuestionStreaks: [String: Int] = [:],
-        examCountdownDate: Date? = nil
+        examCountdownDate: Date? = nil,
+        savedWritingTemplateIds: Set<String> = [],
+        customWritingImitations: [String: String] = [:],
+        passageFreehandStrokes: [String: Data] = [:],
+        cetAudioMirrorBaseURL: String = "",
+        starredParaphraseIds: Set<String> = []
     ) {
         self.schemaVersion = schemaVersion
         self.preferencesUpdatedAt = preferencesUpdatedAt
@@ -622,6 +633,11 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         self.sentenceMarginNotes = sentenceMarginNotes
         self.wrongQuestionStreaks = wrongQuestionStreaks
         self.examCountdownDate = examCountdownDate
+        self.savedWritingTemplateIds = savedWritingTemplateIds
+        self.customWritingImitations = customWritingImitations
+        self.passageFreehandStrokes = passageFreehandStrokes
+        self.cetAudioMirrorBaseURL = cetAudioMirrorBaseURL
+        self.starredParaphraseIds = starredParaphraseIds
     }
 
     init(from decoder: Decoder) throws {
@@ -694,11 +710,16 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         sentenceMarginNotes = try c.decodeIfPresent([String: String].self, forKey: .sentenceMarginNotes) ?? [:]
         wrongQuestionStreaks = try c.decodeIfPresent([String: Int].self, forKey: .wrongQuestionStreaks) ?? [:]
         examCountdownDate = try c.decodeIfPresent(Date.self, forKey: .examCountdownDate)
+        savedWritingTemplateIds = try c.decodeIfPresent(Set<String>.self, forKey: .savedWritingTemplateIds) ?? []
+        customWritingImitations = try c.decodeIfPresent([String: String].self, forKey: .customWritingImitations) ?? [:]
+        passageFreehandStrokes = try c.decodeIfPresent([String: Data].self, forKey: .passageFreehandStrokes) ?? [:]
+        cetAudioMirrorBaseURL = try c.decodeIfPresent(String.self, forKey: .cetAudioMirrorBaseURL) ?? ""
+        starredParaphraseIds = try c.decodeIfPresent(Set<String>.self, forKey: .starredParaphraseIds) ?? []
     }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        try c.encode(9, forKey: .schemaVersion)
+        try c.encode(10, forKey: .schemaVersion)
         try c.encode(preferencesUpdatedAt, forKey: .preferencesUpdatedAt)
         try c.encode(activeWordBookId, forKey: .activeWordBookId)
         try c.encode(smartWordOrderEnabled, forKey: .smartWordOrderEnabled)
@@ -728,6 +749,11 @@ struct EnglishPersistedSnapshot: Codable, Sendable {
         try c.encode(sentenceMarginNotes, forKey: .sentenceMarginNotes)
         try c.encode(wrongQuestionStreaks, forKey: .wrongQuestionStreaks)
         try c.encodeIfPresent(examCountdownDate, forKey: .examCountdownDate)
+        try c.encode(savedWritingTemplateIds, forKey: .savedWritingTemplateIds)
+        try c.encode(customWritingImitations, forKey: .customWritingImitations)
+        try c.encode(passageFreehandStrokes, forKey: .passageFreehandStrokes)
+        try c.encode(cetAudioMirrorBaseURL, forKey: .cetAudioMirrorBaseURL)
+        try c.encode(starredParaphraseIds, forKey: .starredParaphraseIds)
     }
 }
 
@@ -783,6 +809,11 @@ final class EnglishDataStore {
     var sentenceMarginNotes: [String: String] = [:]
     var wrongQuestionStreaks: [String: Int] = [:]
     var examCountdownDate: Date? = nil
+    var savedWritingTemplateIds: Set<String> = []
+    var customWritingImitations: [String: String] = [:]
+    var passageFreehandStrokes: [String: Data] = [:]
+    var cetAudioMirrorBaseURL: String = ""
+    var starredParaphraseIds: Set<String> = []
 
     /// Attached iCloud Drive Folder Sync Service (pushes automatically on study mutations)
     weak var cloudSyncService: ICloudFolderSyncService?
@@ -1611,6 +1642,58 @@ final class EnglishDataStore {
         saveToDisk()
     }
 
+    // MARK: - v1.2.0 Writing Templates, Paraphrase Stars, Freehand Ink & CET Audio Mirror
+
+    func toggleSavedWritingTemplate(_ templateId: String) {
+        if savedWritingTemplateIds.contains(templateId) {
+            savedWritingTemplateIds.remove(templateId)
+        } else {
+            savedWritingTemplateIds.insert(templateId)
+            bumpTodayActivity(by: 1)
+        }
+        saveToDisk()
+    }
+
+    func saveCustomWritingImitation(templateId: String, text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if trimmed.isEmpty {
+            customWritingImitations.removeValue(forKey: templateId)
+        } else {
+            customWritingImitations[templateId] = trimmed
+            bumpTodayActivity(by: 1)
+        }
+        saveToDisk()
+    }
+
+    func toggleStarredParaphrase(_ entryId: String) {
+        if starredParaphraseIds.contains(entryId) {
+            starredParaphraseIds.remove(entryId)
+        } else {
+            starredParaphraseIds.insert(entryId)
+            bumpTodayActivity(by: 1)
+        }
+        saveToDisk()
+    }
+
+    func freehandStrokeData(forDocument documentId: String) -> Data? {
+        passageFreehandStrokes[documentId]
+    }
+
+    func setFreehandStrokeData(forDocument documentId: String, data: Data?) {
+        if let data, !data.isEmpty {
+            passageFreehandStrokes[documentId] = data
+        } else {
+            passageFreehandStrokes.removeValue(forKey: documentId)
+        }
+        saveToDisk()
+    }
+
+    func setCETAudioMirrorBaseURL(_ urlString: String) {
+        cetAudioMirrorBaseURL = urlString.trimmingCharacters(in: .whitespacesAndNewlines)
+        preferencesUpdatedAt = .now
+        saveToDisk()
+    }
+
 
     func isSentenceSaved(documentId: String, sentenceId: String) -> Bool {
         let sid = "\(documentId)|\(sentenceId)"
@@ -1733,6 +1816,10 @@ final class EnglishDataStore {
         sentenceHighlights = [:]
         sentenceMarginNotes = [:]
         wrongQuestionStreaks = [:]
+        savedWritingTemplateIds = []
+        customWritingImitations = [:]
+        passageFreehandStrokes = [:]
+        starredParaphraseIds = []
         preferencesUpdatedAt = .now
         saveToDisk()
     }
@@ -1854,6 +1941,17 @@ final class EnglishDataStore {
         if examCountdownDate == nil, let rDate = remote.examCountdownDate {
             examCountdownDate = rDate
         }
+        savedWritingTemplateIds.formUnion(remote.savedWritingTemplateIds)
+        starredParaphraseIds.formUnion(remote.starredParaphraseIds)
+        for (k, v) in remote.customWritingImitations where (customWritingImitations[k] ?? "").isEmpty {
+            customWritingImitations[k] = v
+        }
+        for (k, v) in remote.passageFreehandStrokes where passageFreehandStrokes[k] == nil {
+            passageFreehandStrokes[k] = v
+        }
+        if cetAudioMirrorBaseURL.isEmpty && !remote.cetAudioMirrorBaseURL.isEmpty {
+            cetAudioMirrorBaseURL = remote.cetAudioMirrorBaseURL
+        }
 
         // 8. Daily Check-in & Heatmap Counts: take max per day
         for (day, val) in remote.dailyActivityCounts {
@@ -1874,7 +1972,7 @@ final class EnglishDataStore {
         dailyActivityCounts[key, default: 0] += delta
     }
 
-    static func dayKey(for date: Date) -> String {
+    nonisolated static func dayKey(for date: Date) -> String {
         let cal = Calendar.current
         let comps = cal.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", comps.year ?? 2026, comps.month ?? 1, comps.day ?? 1)
@@ -1903,7 +2001,7 @@ final class EnglishDataStore {
 
     func currentPersistedSnapshot() -> EnglishPersistedSnapshot {
         EnglishPersistedSnapshot(
-            schemaVersion: 9,
+            schemaVersion: 10,
             preferencesUpdatedAt: preferencesUpdatedAt,
             activeWordBookId: activeWordBookId,
             smartWordOrderEnabled: smartWordOrderEnabled,
@@ -1932,7 +2030,12 @@ final class EnglishDataStore {
             sentenceHighlights: sentenceHighlights,
             sentenceMarginNotes: sentenceMarginNotes,
             wrongQuestionStreaks: wrongQuestionStreaks,
-            examCountdownDate: examCountdownDate
+            examCountdownDate: examCountdownDate,
+            savedWritingTemplateIds: savedWritingTemplateIds,
+            customWritingImitations: customWritingImitations,
+            passageFreehandStrokes: passageFreehandStrokes,
+            cetAudioMirrorBaseURL: cetAudioMirrorBaseURL,
+            starredParaphraseIds: starredParaphraseIds
         )
     }
 
@@ -1970,6 +2073,11 @@ final class EnglishDataStore {
             self.sentenceMarginNotes = snapshot.sentenceMarginNotes
             self.wrongQuestionStreaks = snapshot.wrongQuestionStreaks
             self.examCountdownDate = snapshot.examCountdownDate
+            self.savedWritingTemplateIds = snapshot.savedWritingTemplateIds
+            self.customWritingImitations = snapshot.customWritingImitations
+            self.passageFreehandStrokes = snapshot.passageFreehandStrokes
+            self.cetAudioMirrorBaseURL = snapshot.cetAudioMirrorBaseURL
+            self.starredParaphraseIds = snapshot.starredParaphraseIds
         }
     }
 

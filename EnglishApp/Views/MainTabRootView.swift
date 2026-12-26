@@ -7,8 +7,8 @@ struct MainTabRootView: View {
     var body: some View {
         @Bindable var bindableLibrary = library
 
-        #if os(iOS)
         Group {
+            #if os(iOS)
             if #available(iOS 18.0, *) {
                 TabView(selection: $bindableLibrary.selectedTab) {
                     Tab(MainTabItem.vocab.title, systemImage: MainTabItem.vocab.icon, value: MainTabItem.vocab) {
@@ -27,13 +27,49 @@ struct MainTabRootView: View {
             } else {
                 legacyTabView(bindableLibrary: bindableLibrary)
             }
+            #else
+            legacyTabView(bindableLibrary: bindableLibrary)
+                .frame(minWidth: 960, minHeight: 680)
+            #endif
         }
         .tint(EnglishPalette.ink)
-        #else
-        legacyTabView(bindableLibrary: bindableLibrary)
-            .tint(EnglishPalette.ink)
-            .frame(minWidth: 960, minHeight: 680)
-        #endif
+        .background {
+            Button("") {
+                library.showingGlobalSpotlight = true
+            }
+            .keyboardShortcut("k", modifiers: [.command])
+            .frame(width: 0, height: 0)
+            .opacity(0)
+            .allowsHitTesting(false)
+        }
+        .sheet(isPresented: $bindableLibrary.showingGlobalSpotlight) {
+            GlobalCorpusSpotlightSheet(controller: library.spotlightController) {
+                library.showingGlobalSpotlight = false
+            }
+            #if os(macOS)
+            .frame(minWidth: 720, minHeight: 540)
+            #endif
+        }
+        .sheet(isPresented: $bindableLibrary.showingParaphraseHub) {
+            ParaphraseHubSheetView(controller: library.paraphraseController) {
+                library.showingParaphraseHub = false
+            }
+            #if os(macOS)
+            .frame(minWidth: 720, minHeight: 540)
+            #endif
+        }
+        .sheet(isPresented: $bindableLibrary.showingWritingVault) {
+            WritingImitationVaultSheetView(
+                controller: library.writingVaultController,
+                onInsertSentence: library.pendingWritingInsertCallback
+            ) {
+                library.pendingWritingInsertCallback = nil
+                library.showingWritingVault = false
+            }
+            #if os(macOS)
+            .frame(minWidth: 720, minHeight: 540)
+            #endif
+        }
     }
 
     private func legacyTabView(@Bindable bindableLibrary: LibraryStore) -> some View {

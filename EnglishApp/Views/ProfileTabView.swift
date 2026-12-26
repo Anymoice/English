@@ -237,6 +237,22 @@ struct ProfileTabView: View {
                 .buttonStyle(.plain)
             }
 
+            VStack(alignment: .leading, spacing: 5) {
+                Text("可选：四六级 / 自定义音频镜像前缀 URL（未挂载本地音频时支持单篇按需拉取缓存）")
+                    .font(.system(size: 11))
+                    .foregroundStyle(EnglishPalette.mutedInk(for: colorScheme))
+                TextField(
+                    "例如局域网或云盘直链目录前缀（留空则仅使用本地/外置目录模糊匹配）",
+                    text: Binding(
+                        get: { dataStore.cetAudioMirrorBaseURL },
+                        set: { dataStore.setCETAudioMirrorBaseURL($0) }
+                    )
+                )
+                .textFieldStyle(.roundedBorder)
+                .font(.system(size: 11.5, design: .monospaced))
+                .autocorrectionDisabled()
+            }
+
             Divider()
 
             HStack(spacing: 10) {
@@ -331,13 +347,14 @@ struct ProfileTabView: View {
 
     // MARK: - 1-Tap Markdown Study Booklet Export Card (生词本 + 长难句本 + 错题集)
     private var studyBookletExportCard: some View {
-        let wrongCount = library.wrongQuestionItems(dataStore: dataStore).count
+        let wrongItems = library.wrongQuestionItems(dataStore: dataStore)
+        let wrongCount = wrongItems.count
 
         return VStack(alignment: .leading, spacing: 11) {
             HStack(spacing: 10) {
                 EnglishSettingIconBadge(symbol: "doc.richtext", useLogoBrown: true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("导出个人 Markdown 冲刺复习册")
+                    Text("导出 A4 矢量打印讲义 (PDF) 与 Markdown 复习册")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(EnglishPalette.ink)
                     Text("汇总生词本（\(dataStore.collectedWords.count)）、长难句（\(dataStore.savedSentences.count)）与错题（\(wrongCount)）")
@@ -353,10 +370,10 @@ struct ProfileTabView: View {
                         library.exportedBookletToastMessage = "已导出至：\(res.displayPath)"
                     }
                 } label: {
-                    Text("一键导出 .md")
-                        .font(.system(size: 12.5, weight: .bold))
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 7.5)
+                    Text("导出 .md")
+                        .font(.system(size: 12, weight: .bold))
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 7)
                         .background(EnglishPalette.ink)
                         .foregroundStyle(EnglishPalette.invertedInk(for: colorScheme))
                         .clipShape(Capsule())
@@ -364,14 +381,81 @@ struct ProfileTabView: View {
                 .buttonStyle(EnglishPressButtonStyle())
             }
 
+            HStack(spacing: 7) {
+                pdfQuickExportButton(title: "生词默写单 PDF", icon: "character.book.closed") {
+                    var words = dataStore.collectedWords
+                    if words.isEmpty {
+                        words = dataStore.rowItems(inBook: dataStore.activeWordBookId)
+                            .prefix(40)
+                            .compactMap { dataStore.fullWord(forId: $0.id) }
+                    }
+                    let url = try PrintablePDFExportService.exportVocabDictationPDF(
+                        words: words,
+                        targetGoalTitle: dataStore.targetGoal.rawValue,
+                        cloudFolderURL: cloudSync.activeExportFolderURL
+                    )
+                    return url
+                }
+
+                pdfQuickExportButton(title: "无痕错题卷 PDF", icon: "doc.badge.gearshape") {
+                    let url = try PrintablePDFExportService.exportCleanWrongQuestionsPDF(
+                        items: wrongItems,
+                        targetGoalTitle: dataStore.targetGoal.rawValue,
+                        cloudFolderURL: cloudSync.activeExportFolderURL
+                    )
+                    return url
+                }
+
+                pdfQuickExportButton(title: "长难句讲义 PDF", icon: "point.3.connected.trianglepath.dotted") {
+                    let allParas = ParaphraseHubService.aggregateEntries(from: library.documents, limit: 60)
+                    let url = try PrintablePDFExportService.exportSentencesAndParaphrasesPDF(
+                        sentences: dataStore.savedSentences,
+                        paraphrases: allParas,
+                        templates: WritingTemplateVaultService.templates,
+                        targetGoalTitle: dataStore.targetGoal.rawValue,
+                        cloudFolderURL: cloudSync.activeExportFolderURL
+                    )
+                    return url
+                }
+            }
+
             if let msg = library.exportedBookletToastMessage ?? cloudSync.lastExportedMarkdownPath.map({ "最近导出：\($0)" }) {
                 Text(msg)
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(EnglishPalette.logoBrown(for: colorScheme))
+                    .textSelection(.enabled)
             }
         }
         .padding(16)
         .englishFlatCard(cornerRadius: 16)
+    }
+
+    private func pdfQuickExportButton(title: String, icon: String, builder: @escaping () throws -> URL) -> some View {
+        Button {
+            do {
+                EnglishHaptics.successNotification()
+                let url = try builder()
+                library.exportedBookletToastMessage = "已生成 A4 PDF：\(url.lastPathComponent)（\(url.deletingLastPathComponent().lastPathComponent)）"
+            } catch {
+                library.exportedBookletToastMessage = "PDF 生成失败：\(error.localizedDescription)"
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11, weight: .bold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 8)
+            .padding(.horizontal, 6)
+            .background(EnglishPalette.subtleFill(for: colorScheme))
+            .foregroundStyle(EnglishPalette.ink)
+            .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .buttonStyle(EnglishPressButtonStyle())
     }
 
     // MARK: - Live GitHub Release Update Checker & 1-Tap IPA Download Card

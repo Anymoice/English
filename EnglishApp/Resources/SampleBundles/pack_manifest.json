@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "generatedAt": "2026-12-26",
   "packs": [
     {
@@ -204,6 +204,24 @@
       "sourceType": "IELTS",
       "years": [
         2025
+      ],
+      "documentCount": 40,
+      "questionCount": 340
+    },
+    {
+      "filename": "cambridge_ielts_20.json",
+      "sourceType": "IELTS",
+      "years": [
+        2026
+      ],
+      "documentCount": 40,
+      "questionCount": 340
+    },
+    {
+      "filename": "cambridge_ielts_21.json",
+      "sourceType": "IELTS",
+      "years": [
+        2027
       ],
       "documentCount": 40,
       "questionCount": 340
